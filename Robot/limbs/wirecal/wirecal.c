@@ -78,7 +78,7 @@ static void complete(void) {
         print("  full ");        print_duty(c.full);
         if (open) print("  (still moving at the last step: full is a lower bound)");
         printCr();
-        calib_save();
+        calib_save(NULL);
     } else {
         print(st == WC_TOO_FEW ? "wirecal: too few points to analyze"
                                : "wirecal: no transition found (flat curve; drive too weak or wrong wire?)");

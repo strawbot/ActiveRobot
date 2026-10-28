@@ -14,6 +14,11 @@
 //
 // Saving rewrites the whole file through a temp file and a rename, so a
 // power loss leaves either the old or the new file, never a half-written one.
+// calib_save() itself returns immediately: every registered value and
+// writer line is staged in RAM up front, then written to the temp file one
+// line per scheduler pass (a TEA state machine, same idiom as calib_load()),
+// so N calibrated records cost N short actions instead of one action doing
+// N flash-sector erases back to back.
 
 #ifndef ROBOT_STORAGE_CALIB_H
 #define ROBOT_STORAGE_CALIB_H
@@ -40,8 +45,10 @@ typedef bool (*calib_line_fn)(const char *word, const int32_t *values, uint8_t n
 bool calib_register_writer(void (*writer)(calib_line_fn emit));
 
 // calib_save — rewrite the calibration file from the registered values.
-// Returns false (and prints why) if the fs is not mounted or full.
-bool calib_save(void);
+// Returns immediately (see the file header above); done(ok), if non-NULL,
+// is called once the file is fully written. ok is false (and the reason is
+// printed) if the fs is not mounted or full, or the final rename fails.
+void calib_save(void (*done)(bool ok));
 
 // calib_load — restore the saved values. A TEA state machine: it feeds the
 // file to the CLI one line at a time, waiting for the CLI to go idle between

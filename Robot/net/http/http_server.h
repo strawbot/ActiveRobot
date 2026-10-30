@@ -24,6 +24,40 @@ typedef struct {
     http_handler_fn        handler;    // non-NULL: dynamic handler
 } http_route_t;
 
+// ── Streaming routes ──────────────────────────────────────────────────────────
+// For requests whose body, or whose response, is too big for the request buffer
+// or for a flash-resident http_response_t: file transfer. A stream route is
+// matched (by method and URL prefix) before the route table, and handles one
+// request in four steps:
+//
+//   begin   the request line and headers are in. `url` is the request URL,
+//           NUL-terminated; content_length is 0 when there is no body. Return
+//           NULL to accept (the other callbacks then run, and finish is
+//           guaranteed), or a response to send instead (nothing else is called,
+//           and finish is not).
+//   body    the request body, in order, in as many pieces as it arrives.
+//   end     the whole request is in. Return the response: status line and
+//           headers (plus any body) as a normal http_response_t, which must stay
+//           valid until finish. If *source is set, the engine then appends the
+//           bytes it produces, until it returns 0 (or an error, <0, which cuts
+//           the connection short).
+//   finish  called exactly once after an accepted request, however it ends
+//           (sent, client gone, timed out). Release whatever begin took.
+typedef int (*http_stream_read_fn)(uint32_t offset, uint8_t *buf, uint16_t max);
+
+typedef struct {
+    const char *method;
+    const char *prefix;
+    const http_response_t *(*begin)(const char *url, uint32_t content_length);
+    void                   (*body)(const uint8_t *data, uint16_t len);
+    const http_response_t *(*end)(http_stream_read_fn *source);
+    void                   (*finish)(void);
+} http_stream_route_t;
+
+// Supply the board's stream routes. The array must remain valid for the
+// lifetime of the server.
+void http_server_set_stream_routes(const http_stream_route_t *routes, int count);
+
 // ── Standard built-in responses ───────────────────────────────────────────────
 extern const http_response_t http_404;
 extern const http_response_t http_204;

@@ -31,15 +31,27 @@
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
+// A board with little RAM overrides the two sizes from its build flags.
 #define HTTP_PORT               80
+#ifndef HTTP_MAX_CONNECTIONS
 #define HTTP_MAX_CONNECTIONS    4
+#endif
+#ifndef HTTP_REQ_BUF_SIZE
 #define HTTP_REQ_BUF_SIZE       1024    // enough for GET line + Host header
+#endif
+#define HTTP_POLL_HALFSECS      10      // tcp_poll interval, in 0.5 s units
+#define HTTP_IDLE_POLLS         3       // polls with no traffic before an unfinished request is dropped
+#define HTTP_STREAM_CHUNK       256     // bytes pulled from a stream source at a time
 
 // ── Built-in responses ────────────────────────────────────────────────────────
 
 static const char s_404[] =
     "HTTP/1.0 404 Not Found\r\n"
     "Content-Length: 0\r\nConnection: close\r\n\r\n";
+static const char s_431[] =
+    "HTTP/1.0 431 Request Header Fields Too Large\r\n"
+    "Content-Length: 0\r\nConnection: close\r\n\r\n";
+static const http_response_t http_431 = { s_431, sizeof(s_431) - 1 };
 static const char s_204[] =
     "HTTP/1.0 204 No Content\r\n"
     "Content-Length: 0\r\nConnection: close\r\n\r\n";
@@ -55,6 +67,7 @@ typedef enum {
     HTTP_SENDING,       // streaming response
     HTTP_CLOSING,       // draining then closing
     HTTP_SSE,           // persistent SSE stream — never auto-closed
+    HTTP_BODY,          // stream route: receiving the request body
 } http_state_t;
 
 typedef struct {
@@ -64,6 +77,11 @@ typedef struct {
     uint16_t         req_len;
     const char      *tx_ptr;
     uint32_t         tx_remaining;
+    const http_stream_route_t *stream;   // accepted stream route, or NULL
+    uint32_t         body_remaining;     // request body bytes still to come
+    http_stream_read_fn tx_src;          // response bytes after tx_ptr, or NULL
+    uint32_t         tx_off;             // next offset to ask tx_src for
+    uint8_t          idle;               // polls since the last traffic
 } http_conn_t;
 
 // Fixed pool — no heap allocation.
@@ -74,6 +92,8 @@ static struct tcp_pcb *listener;
 
 static const http_route_t *board_routes      = NULL;
 static int                 board_route_count = 0;
+static const http_stream_route_t *stream_routes = NULL;
+static int                 stream_route_count = 0;
 
 // ── SSE channel registry ──────────────────────────────────────────────────────
 
@@ -156,6 +176,11 @@ static http_conn_t *conn_alloc(void)
 
 static void conn_free(http_conn_t *c)
 {
+    if (c->stream && c->stream->finish) c->stream->finish();
+    c->stream       = NULL;
+    c->tx_src       = NULL;
+    c->body_remaining = 0;
+    c->idle         = 0;
     c->pcb          = NULL;
     c->state        = HTTP_IDLE;
     c->req_len      = 0;
@@ -199,6 +224,12 @@ void http_server_set_routes(const http_route_t *routes, int count)
     board_route_count = count;
 }
 
+void http_server_set_stream_routes(const http_stream_route_t *routes, int count)
+{
+    stream_routes      = routes;
+    stream_route_count = count;
+}
+
 void http_sse_bind(const char *path, http_sse_chan_t *chan)
 {
     if (sse_registry_count >= HTTP_MAX_SSE_CHANNELS) {
@@ -234,6 +265,8 @@ static const http_response_t *route_request(const char *req, uint16_t len)
     const char *q   = (const char *)memchr(url, ' ', len - mlen - 1);
     if (!q) return &http_404;
     uint16_t ulen = (uint16_t)(q - url);
+    const char *qm = (const char *)memchr(url, '?', ulen);   // routes ignore a query string
+    if (qm) ulen = (uint16_t)(qm - url);
 
     // Board route table.
     for (int i = 0; i < board_route_count; i++) {
@@ -276,10 +309,95 @@ static void send_chunk(http_conn_t *c)
         c->tx_remaining -= chunk;
     }
 
+    // Then whatever a stream route generates, a piece at a time.
+    while (c->tx_remaining == 0 && c->tx_src) {
+        uint16_t space = tcp_sndbuf(c->pcb);
+        if (space == 0) break;
+
+        uint8_t  tmp[HTTP_STREAM_CHUNK];
+        uint16_t want = space < sizeof(tmp) ? space : (uint16_t)sizeof(tmp);
+        int n = c->tx_src(c->tx_off, tmp, want);
+        if (n <= 0) { c->tx_src = NULL; break; }          // end, or an error: finish the response
+        if (tcp_write(c->pcb, tmp, (uint16_t)n, TCP_WRITE_FLAG_COPY) != ERR_OK) break;  // http_sent resumes
+        c->tx_off += (uint32_t)n;
+    }
+
     tcp_output(c->pcb);
 
-    if (c->tx_remaining == 0)
+    if (c->tx_remaining == 0 && !c->tx_src)
         c->state = HTTP_CLOSING;
+}
+
+// ── Stream routes ─────────────────────────────────────────────────────────────
+
+// Match the request line against the stream routes. On a match, the URL is
+// NUL-terminated in place and returned through *url.
+static const http_stream_route_t *stream_match(char *req, uint16_t len, char **url)
+{
+    char *sp = (char *)memchr(req, ' ', len);
+    if (!sp) return NULL;
+    size_t mlen = (size_t)(sp - req);
+    char *u = sp + 1;
+    char *sp2 = (char *)memchr(u, ' ', len - mlen - 1);
+    if (!sp2) return NULL;
+    size_t ulen = (size_t)(sp2 - u);
+
+    for (int i = 0; i < stream_route_count; i++) {
+        const http_stream_route_t *r = &stream_routes[i];
+        size_t plen = strlen(r->prefix);
+        if (strlen(r->method) == mlen && strncmp(r->method, req, mlen) == 0 &&
+            plen <= ulen && strncmp(r->prefix, u, plen) == 0) {
+            *sp2 = '\0';
+            *url = u;
+            return r;
+        }
+    }
+    return NULL;
+}
+
+static void send_response(http_conn_t *c, const http_response_t *resp)
+{
+    c->tx_ptr       = resp->data;
+    c->tx_remaining = resp->length;
+    c->state        = HTTP_SENDING;
+    send_chunk(c);
+}
+
+// The whole request has arrived: ask the route for its response.
+static void stream_complete(http_conn_t *c)
+{
+    http_stream_read_fn src = NULL;
+    const http_response_t *resp = c->stream->end(&src);
+    if (!resp) { resp = &http_404; src = NULL; }
+    c->tx_src = src;
+    c->tx_off = 0;
+    send_response(c, resp);
+}
+
+// Headers are complete and a stream route matched.
+static void stream_start(http_conn_t *c, const http_stream_route_t *r, const char *url,
+                         uint16_t header_len, uint32_t content_length, bool expect_continue)
+{
+    const http_response_t *resp = r->begin(url, content_length);
+    if (resp) { send_response(c, resp); return; }          // refused: finish() is not owed
+
+    c->stream         = r;
+    c->body_remaining = content_length;
+
+    if (expect_continue && content_length) {
+        static const char cont[] = "HTTP/1.1 100 Continue\r\n\r\n";
+        tcp_write(c->pcb, cont, sizeof(cont) - 1, TCP_WRITE_FLAG_COPY);
+        tcp_output(c->pcb);
+    }
+
+    // Body bytes that came in with the headers.
+    uint32_t have = c->req_len > header_len ? (uint32_t)(c->req_len - header_len) : 0;
+    if (have > c->body_remaining) have = c->body_remaining;
+    if (have && r->body) r->body((const uint8_t *)c->req_buf + header_len, (uint16_t)have);
+    c->body_remaining -= have;
+
+    if (c->body_remaining == 0) stream_complete(c);
+    else                        c->state = HTTP_BODY;
 }
 
 // ── LwIP callbacks ────────────────────────────────────────────────────────────
@@ -298,8 +416,17 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb,
         conn_close(c);
         return ERR_OK;
     }
+    c->idle = 0;
 
-    if (c->state == HTTP_RECEIVING) {
+    if (c->state == HTTP_BODY) {
+        // A stream route's request body: hand it on as it arrives.
+        for (struct pbuf *q = p; q && c->body_remaining; q = q->next) {
+            uint32_t n = q->len < c->body_remaining ? q->len : c->body_remaining;
+            if (c->stream->body) c->stream->body((const uint8_t *)q->payload, (uint16_t)n);
+            c->body_remaining -= n;
+        }
+        if (c->body_remaining == 0) stream_complete(c);
+    } else if (c->state == HTTP_RECEIVING) {
         // Accumulate into request buffer.
         struct pbuf *q = p;
         while (q && c->req_len < HTTP_REQ_BUF_SIZE - 1) {
@@ -318,6 +445,15 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb,
             uint32_t content_length = 0;
             const char *cl = strstr(c->req_buf, "Content-Length: ");
             if (cl) content_length = (uint32_t)strtoul(cl + 16, NULL, 10);
+
+            // ── 0. Stream routes (file transfer): body goes to the route as it arrives ──
+            bool expect = strstr(c->req_buf, "Expect: 100-continue") != NULL;
+            char *surl;
+            const http_stream_route_t *sr = stream_match(c->req_buf, c->req_len, &surl);
+            if (sr) {
+                stream_start(c, sr, surl, header_len, content_length, expect);
+                goto done;
+            }
 
             if (c->req_len < header_len + content_length) goto done;
 
@@ -399,10 +535,10 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb,
             const http_response_t *resp =
                 route_request(c->req_buf, c->req_len);
 
-            c->tx_ptr       = resp->data;
-            c->tx_remaining = resp->length;
-            c->state        = HTTP_SENDING;
-            send_chunk(c);
+            send_response(c, resp);
+        } else if (c->req_len >= HTTP_REQ_BUF_SIZE - 1) {
+            // Headers longer than the buffer: say so rather than wait for ever.
+            send_response(c, &http_431);
         }
     done:;
     }
@@ -416,11 +552,24 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb,
     return ERR_OK;
 }
 
+// Every HTTP_POLL_HALFSECS: drop a request that has gone quiet half way (a
+// client that stopped sending its headers or body, or stopped reading).
+// Persistent SSE streams turn polling off and are never dropped here.
+static err_t http_poll(void *arg, struct tcp_pcb *pcb)
+{
+    (void)pcb;
+    http_conn_t *c = (http_conn_t *)arg;
+    if (c && c->state != HTTP_IDLE && c->state != HTTP_SSE && ++c->idle >= HTTP_IDLE_POLLS)
+        conn_close(c);
+    return ERR_OK;
+}
+
 static err_t http_sent(void *arg, struct tcp_pcb *pcb, u16_t len)
 {
     (void)pcb; (void)len;
     http_conn_t *c = (http_conn_t *)arg;
     if (!c) return ERR_OK;
+    c->idle = 0;
 
     if (c->state == HTTP_SSE) {
         // For the terminal connection, drain any pending emitq data now that
@@ -473,6 +622,7 @@ static err_t http_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
     tcp_recv(newpcb, http_recv);
     tcp_sent(newpcb, http_sent);
     tcp_err(newpcb,  http_err);
+    tcp_poll(newpcb, http_poll, HTTP_POLL_HALFSECS);
 
     return ERR_OK;
 }
@@ -488,6 +638,8 @@ void http_server_init(void)
     board_routes       = NULL;
     board_route_count  = 0;
     sse_registry_count = 0;
+    stream_routes      = NULL;
+    stream_route_count = 0;
     namedAction(http_sse_keepalive);
 }
 

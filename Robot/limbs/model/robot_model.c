@@ -1,0 +1,70 @@
+// Robot/limbs/model/robot_model.c — see robot_model.h.
+
+#include "robot_model.h"
+#include "calib.h"
+#include "cli.h"
+#include "printers.h"
+
+static const struct {
+    const char  *name;
+    body_shape_t shape;
+    uint8_t      mask;
+} models[ROBOT_MODELS] = {
+    { "rect4", BODY_RECT, 0x33 },   // limbs 1, 2, 5, 6
+    { "hex4",  BODY_HEX,  0x33 },
+    { "hex6",  BODY_HEX,  0x3F },
+};
+
+static const robot_mount_t mounts[6] = {
+    { 1, +1, 0,   30, false },   // LF
+    { 2, -1, 0,  -30, false },   // RF
+    { 3, +1, 1,   90, false },   // left middle (assumed mounted like the front pair)
+    { 4, -1, 1,  -90, false },   // right middle
+    { 5, +1, 2,  150, true  },   // LR
+    { 6, -1, 2, -150, true  },   // RR
+};
+
+static uint8_t model_code;
+
+static int32_t code_get(void) { return model_code; }
+
+void robot_model_init(void) {
+    calib_register("body!", code_get);
+}
+
+uint8_t      robot_model_code(void)       { return model_code; }
+body_shape_t robot_model_shape(void)      { return models[model_code].shape; }
+uint8_t      robot_model_limb_mask(void)  { return models[model_code].mask; }
+const char  *robot_model_name(void)       { return models[model_code].name; }
+
+uint8_t robot_model_limbs(void) {
+    return (models[model_code].mask & 0x0C) ? 6 : 4;
+}
+
+bool robot_model_set(uint8_t code) {
+    if (code >= ROBOT_MODELS) return false;
+    model_code = code;
+    return true;
+}
+
+bool robot_model_mount(uint8_t limb, robot_mount_t *out) {
+    if (limb < 1 || limb > 6) return false;
+    if (!(models[model_code].mask & (1U << (limb - 1)))) return false;
+    *out = mounts[limb - 1];
+    return true;
+}
+
+void robot_model_show(void) {
+    print("body "); printDec(model_code); print(" = "); print(robot_model_name());
+    print(": "); print(robot_model_shape() == BODY_HEX ? "hexagon" : "rectangle");
+    print(", "); printDec(robot_model_limbs()); print(" limbs"); printCr();
+}
+
+void robot_model_cli_show(void) { robot_model_show(); }
+
+void robot_model_cli_set(void) {   // ( code -- )  also saved by calib_save
+    Integer c = (Integer)ret();
+    if (c < 0 || !robot_model_set((uint8_t)c)) {
+        print("body!: 0 rect4, 1 hex4, 2 hex6"); printCr();
+    }
+}   // silent on success: calib_load runs this at boot; `body` shows the result

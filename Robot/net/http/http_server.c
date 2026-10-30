@@ -621,7 +621,9 @@ static err_t http_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
 
     http_conn_t *c = conn_alloc();
     if (!c) {
-        tcp_abort(newpcb);
+        // Not tcp_abort(): lwIP aborts the connection itself when accept returns an error
+        // other than ERR_ABRT, and a second abort frees the same pcb twice (corrupting its
+        // pool: two later connections share one pcb and the active list loops on itself).
         return ERR_MEM;
     }
 

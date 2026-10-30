@@ -20,6 +20,7 @@
 #define ROBOT_CLI_TRANSPORT_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 typedef struct {
     // Attempt to drain one unit of pending output (from the shared `emitq`)
@@ -42,6 +43,18 @@ void cli_transport_claim(const cli_transport_hw_t *hw);
 // Feed one received byte into the CLI, having this transport claim
 // EmitEvent first. Call once per byte from the board's own RX action.
 void cli_transport_rx_byte(const cli_transport_hw_t *hw, uint8_t byte);
+
+// Is this the transport that currently owns the output? A transport's drain
+// (including a TX-complete chain that keeps itself going from an interrupt)
+// must do nothing unless it is: emitq is shared, and two transports pulling
+// from it at once duplicate and drop bytes.
+bool cli_transport_is_active(const cli_transport_hw_t *hw);
+
+// A transport that has lost its peer (session closed, cable pulled) gives the
+// output back to the transport that claimed first (the UART on the Nano), and
+// restarts its drain. No-op unless `hw` is the active transport. Without this,
+// output would queue up with nothing draining it and block the producer.
+void cli_transport_release(const cli_transport_hw_t *hw);
 
 // Name of whichever transport last claimed EmitEvent (i.e. is currently the
 // active output), or "none" if nothing has fed the CLI a byte yet this boot.

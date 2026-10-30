@@ -19,6 +19,7 @@
 #include "cli.h"
 #include "byteq.h"
 #include "printers.h"
+#include "cli_transport.h"
 
 #include "lwip/tcp.h"
 #include "lwip/err.h"
@@ -30,6 +31,9 @@
 #define TELNET_PORT             23
 #define TELNET_MAX_CONNECTIONS  2
 #define TELNET_POLL_INTERVAL    10      // tcp_poll units (500 ms each = 5 s)
+#define TELNET_IDLE_POLLS       60      // polls with no input before a session is dropped (5 min)
+#define TELNET_RX_QUEUE         96      // received bytes waiting to go to the CLI
+#define TELNET_RETRY_MS         20      // re-try a drain that could not finish (TCP buffer full)
 
 // ── Telnet protocol constants ─────────────────────────────────────────────────
 
@@ -67,6 +71,7 @@ typedef struct {
     struct tcp_pcb  *pcb;
     iac_state_t      iac_state;
     bool             active;
+    uint16_t         idle;          // polls since the last input
 } telnet_conn_t;
 
 static telnet_conn_t  conns[TELNET_MAX_CONNECTIONS];
@@ -77,18 +82,74 @@ static struct tcp_pcb *listener;
 static telnet_conn_t *current_conn;
 
 // ── EmitEvent target — called by TimbreOS to drain emitq to this connection ──
+//
+// The output hook runs once per printed character, so it only asks for a
+// flush; one scheduler action then moves what has piled up in emitq into TCP in
+// big pieces, with a single tcp_output() per batch (a segment per character
+// swamps the USB link layer, which refuses frames while its buffers are busy).
+//
+// Output can also be much bigger than TCP's send buffer (`help` is several KB),
+// and tcp_write() fails when that is full, so bytes are taken from emitq only
+// as fast as TCP accepts them. A producer that outruns this blocks in output()
+// (it runs other actions while it waits) and the drain resumes from
+// telnet_sent() as ACKs free room, so nothing is dropped. Bytes already taken
+// from emitq but not yet accepted by TCP wait in `out`.
+
+static uint8_t  out[128];
+static uint16_t out_len;
+static bool     flush_pending;
+static bool     retry_pending;
+
+static void telnet_emit(void);
+static const cli_transport_hw_t telnet_hw = { .emit = telnet_emit, .name = "telnet" };
+
+void telnet_flush(void);
 
 static void telnet_emit(void) {
-    if (!current_conn || !current_conn->pcb) return;
+    if (!cli_transport_is_active(&telnet_hw)) return;   // another transport owns the output
+    if (!flush_pending) { flush_pending = true; later(telnet_flush); }
+}
 
-    while (qbq(emitq)) {
-        uint8_t ch = pullbq(emitq);
-        if (ch == '\n') // replace linefeeds with CR LF
-            tcp_write(current_conn->pcb, "\r\n", 2, TCP_WRITE_FLAG_COPY);
-        else
-            tcp_write(current_conn->pcb, &ch, 1, TCP_WRITE_FLAG_COPY);
+static void telnet_retry(void) {
+    retry_pending = false;
+    telnet_emit();
+}
+
+// Push `out` into TCP. False if it did not all fit (try again later).
+static bool flush_out(struct tcp_pcb *pcb) {
+    if (out_len == 0) return true;
+    if (tcp_sndbuf(pcb) < out_len) return false;
+    if (tcp_write(pcb, out, out_len, TCP_WRITE_FLAG_COPY) != ERR_OK) return false;
+    out_len = 0;
+    return true;
+}
+
+void telnet_flush(void) {
+    flush_pending = false;
+    if (!cli_transport_is_active(&telnet_hw)) return;
+    if (!current_conn || !current_conn->pcb) return;
+    struct tcp_pcb *pcb = current_conn->pcb;
+
+    bool wrote = false;
+    for (;;) {
+        uint16_t before = out_len;
+        if (!flush_out(pcb)) break;
+        if (before) wrote = true;
+        if (!qbq(emitq)) break;
+        while (qbq(emitq) && out_len + 2 <= sizeof(out)) {
+            uint8_t ch = (uint8_t)pullbq(emitq);
+            if (ch == '\n') out[out_len++] = '\r';       // LF -> CR LF
+            out[out_len++] = ch;
+        }
     }
-    tcp_output(current_conn->pcb);
+    if (wrote) tcp_output(pcb);
+
+    // Something is left: ACKs normally resume us (telnet_sent), but make sure
+    // a drain that stalled with nothing in flight is not forgotten.
+    if ((out_len || qbq(emitq)) && !retry_pending) {
+        retry_pending = true;
+        in(msec(TELNET_RETRY_MS), telnet_retry);
+    }
 }
 
 // ── Pool helpers ──────────────────────────────────────────────────────────────
@@ -101,10 +162,15 @@ static telnet_conn_t *conn_alloc(void) {
 }
 
 static void conn_free(telnet_conn_t *c) {
-    if (current_conn == c) current_conn = NULL;
+    if (current_conn == c) {
+        current_conn = NULL;
+        out_len = 0;
+        cli_transport_release(&telnet_hw);              // output back to the UART
+    }
     c->pcb       = NULL;
     c->active    = false;
     c->iac_state = IAC_NORMAL;
+    c->idle      = 0;
 }
 
 static void conn_close(telnet_conn_t *c) {
@@ -116,6 +182,31 @@ static void conn_close(telnet_conn_t *c) {
     tcp_poll(c->pcb, NULL, 0);
     tcp_close(c->pcb);
     conn_free(c);
+}
+
+// ── Input to the CLI ──────────────────────────────────────────────────────────
+// Received bytes are queued and handed to the CLI from a scheduler action, as
+// the UART and CDC transports do, never from inside lwIP's receive callback:
+// keyIn() runs the command right there, and a command with a lot of output
+// blocks and runs other actions (including the one that services lwIP) until
+// the queue drains -- which must not happen inside lwIP.
+
+static BQUEUE(TELNET_RX_QUEUE, rxq);
+static bool rx_scheduled;
+static bool feeding;
+
+void telnet_rx_action(void);
+
+void telnet_rx_action(void) {
+    rx_scheduled = false;
+    if (feeding) return;             // a command is still running; the loop below takes the new bytes
+    feeding = true;
+    while (qbq(rxq)) {
+        cli_transport_claim(&telnet_hw);
+        autoEchoOn();                // the server echoes (WILL ECHO was negotiated)
+        keyIn((char)pullbq(rxq));
+    }
+    feeding = false;
 }
 
 // ── IAC state machine ─────────────────────────────────────────────────────────
@@ -170,24 +261,22 @@ static err_t telnet_recv(void *arg, struct tcp_pcb *pcb,
         return ERR_OK;
     }
 
-    // Point EmitEvent and current_conn at this connection for the duration
-    // of all keyIn() calls below.  Output automatically returns to sender.
-    current_conn = c;
-    when(EmitEvent, telnet_emit);
-    autoEchoOn();                   // server echoes — we negotiated WILL ECHO
+    // Hold the data until the CLI input queue has room for all of it; lwIP
+    // keeps the pbuf and offers it again shortly.
+    if (leftbq(rxq) < p->tot_len) return ERR_MEM;
 
-    struct pbuf *q = p;
-    while (q) {
+    c->idle      = 0;
+    current_conn = c;                // output returns to whoever typed last
+
+    for (struct pbuf *q = p; q; q = q->next) {
         uint8_t *buf = (uint8_t *)q->payload;
         for (uint16_t i = 0; i < q->len; i++) {
             uint8_t byte = buf[i];
-            if (iac_process(c, byte)) {
-                if (byte != 0 && byte != '\n')
-                    keyIn((char)byte);
-            }
+            if (iac_process(c, byte) && byte != 0 && byte != '\n')
+                pushbq(byte, rxq);
         }
-        q = q->next;
     }
+    if (qbq(rxq) && !rx_scheduled) { rx_scheduled = true; later(telnet_rx_action); }
 
     tcp_recved(pcb, p->tot_len);
     pbuf_free(p);
@@ -196,13 +285,16 @@ static err_t telnet_recv(void *arg, struct tcp_pcb *pcb,
 
 static err_t telnet_sent(void *arg, struct tcp_pcb *pcb, uint16_t len) {
     (void)arg; (void)pcb; (void)len;
+    telnet_emit();                                      // ACKs freed room: carry on
     return ERR_OK;
 }
 
+// Polled every 5 s whether or not anything is happening: drop a session only
+// after a long silence.
 static err_t telnet_poll(void *arg, struct tcp_pcb *pcb) {
     (void)pcb;
     telnet_conn_t *c = (telnet_conn_t *)arg;
-    if (c) conn_close(c);
+    if (c && ++c->idle >= TELNET_IDLE_POLLS) conn_close(c);
     return ERR_OK;
 }
 
@@ -255,6 +347,9 @@ void telnet_server_init(void) {
     }
     current_conn = NULL;
     listener     = NULL;
+    zerobq(rxq);
+    namedAction(telnet_rx_action);
+    namedAction(telnet_flush);
 }
 
 void telnet_server_start(void) {

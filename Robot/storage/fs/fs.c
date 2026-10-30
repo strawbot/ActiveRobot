@@ -46,6 +46,15 @@ typedef struct {
 
 static uint8_t g_buf[FS_BUF_BYTES];
 
+// The one open streamed write, see fs_write_begin().
+static struct {
+    bool     open;
+    char     name[FS_NAME_MAX];
+    uint32_t start;    // within the data region
+    uint32_t length;   // reserved
+    uint32_t written;
+} g_wr;
+
 static const fs_hw_t *g_hw;
 static uint32_t g_dir_sector;
 static uint32_t g_generation;
@@ -64,6 +73,16 @@ static uint32_t data_region_size(void) {
 static bool fs_ready(void) {
     if (!g_hw) {
         print("nanofs: not mounted"); printCr();
+        return false;
+    }
+    return true;
+}
+
+// Mutators call this: nothing else may touch the log or directory while a
+// streamed write is in flight (it would move or overwrite its region).
+static bool fs_idle(void) {
+    if (g_wr.open) {
+        print("nanofs: busy"); printCr();
         return false;
     }
     return true;
@@ -276,7 +295,7 @@ void fs_list(void) {
 }
 
 bool fs_remove(const char *name) {
-    if (!fs_ready()) return false;
+    if (!fs_ready() || !fs_idle()) return false;
     int idx = find(name);
     if (idx < 0) return false;
     remove_at(idx);
@@ -284,7 +303,7 @@ bool fs_remove(const char *name) {
 }
 
 bool fs_rename(const char *old_name, const char *new_name) {
-    if (!fs_ready()) return false;
+    if (!fs_ready() || !fs_idle()) return false;
     int idx = find(old_name);
     if (idx < 0) return false;
 
@@ -300,7 +319,7 @@ bool fs_rename(const char *old_name, const char *new_name) {
 }
 
 bool fs_copy(const char *src_name, const char *dst_name) {
-    if (!fs_ready()) return false;
+    if (!fs_ready() || !fs_idle()) return false;
     int src = find(src_name);
     if (src < 0) return false;
     fs_entry_t copy = g_entries[src];
@@ -321,7 +340,7 @@ bool fs_copy(const char *src_name, const char *dst_name) {
 }
 
 bool fs_append_line(const char *name, const char *text) {
-    if (!fs_ready()) return false;
+    if (!fs_ready() || !fs_idle()) return false;
 
     int idx = find(name);
     uint32_t old_len = (idx >= 0) ? g_entries[idx].length : 0;
@@ -394,6 +413,70 @@ bool fs_append_line(const char *name, const char *text) {
     g_entries[idx].offset = new_offset;
     g_entries[idx].length = new_len;
     return dir_persist();
+}
+
+bool fs_entry(uint32_t index, char name[FS_NAME_MAX], uint32_t *size) {
+    if (!g_hw || index >= g_entry_count) return false;
+    memcpy(name, g_entries[index].name, FS_NAME_MAX);
+    *size = g_entries[index].length;
+    return true;
+}
+
+bool fs_stats(uint32_t *files, uint32_t *max_files, uint32_t *used, uint32_t *total, uint32_t *free_now) {
+    if (!g_hw) return false;
+    uint32_t u = 0;
+    for (uint32_t i = 0; i < g_entry_count; i++) u += g_entries[i].length;
+    if (files)     *files = g_entry_count;
+    if (max_files) *max_files = FS_MAX_FILES;
+    if (used)      *used = u;
+    if (total)     *total = data_region_size();
+    if (free_now)  *free_now = data_region_size() - g_write_ptr;
+    return true;
+}
+
+bool fs_write_begin(const char *name, uint32_t length) {
+    if (!fs_ready() || !fs_idle()) return false;
+    if (strlen(name) >= FS_NAME_MAX) return false;
+    if (find(name) < 0 && g_entry_count >= FS_MAX_FILES) return false;
+    if (length > data_region_size()) return false;
+    if (g_write_ptr + length > data_region_size()) {
+        if (!compact() || g_write_ptr + length > data_region_size()) return false;
+    }
+    strcpy(g_wr.name, name);
+    g_wr.start   = g_write_ptr;
+    g_wr.length  = length;
+    g_wr.written = 0;
+    g_wr.open    = true;
+    return true;
+}
+
+bool fs_write_data(const uint8_t *data, uint32_t len) {
+    if (!g_wr.open || g_wr.written + len > g_wr.length) return false;
+    if (!g_hw->write(data_region_start() + g_wr.start + g_wr.written, data, len)) return false;
+    g_wr.written += len;
+    return true;
+}
+
+bool fs_write_end(void) {
+    if (!g_wr.open) return false;
+    g_wr.open = false;
+    if (g_wr.written != g_wr.length) { scan_tail(); return false; }
+    g_write_ptr = g_wr.start + g_wr.length;
+
+    int idx = find(g_wr.name);
+    if (idx < 0) {
+        idx = (int)g_entry_count++;
+        strcpy(g_entries[idx].name, g_wr.name);
+    }
+    g_entries[idx].offset = g_wr.start;
+    g_entries[idx].length = g_wr.length;
+    return dir_persist();
+}
+
+void fs_write_abort(void) {
+    if (!g_wr.open) return;
+    g_wr.open = false;
+    scan_tail();                  // whatever was programmed is now garbage; step over it
 }
 
 bool fs_run(const char *name) {

@@ -60,6 +60,32 @@ bool fs_run(const char *name);
 // file at once, unlike fs_run).
 int fs_read(const char *name, uint32_t offset, uint8_t *buf, uint32_t max);
 
+// fs_entry — name and size of the index'th file (0 .. count-1), for callers
+// that list files themselves. False past the last one or if not mounted.
+bool fs_entry(uint32_t index, char name[FS_NAME_MAX], uint32_t *size);
+
+// fs_stats — files in use, maximum files, bytes of file data, total data
+// bytes, and bytes free before a compaction would be needed. Any pointer may
+// be NULL. False if not mounted.
+bool fs_stats(uint32_t *files, uint32_t *max_files, uint32_t *used, uint32_t *total, uint32_t *free_now);
+
+// Whole-file write from a stream of bytes, e.g. an upload that arrives in
+// pieces. The data goes to the log tail as it comes; the directory changes
+// once, at fs_write_end(), so the old file stays intact (and a power loss or
+// a dropped connection loses only the new one). While a write is open every
+// other change to the store is refused.
+//   fs_write_begin  reserve `length` bytes for `name` (compacting if needed).
+//                   False if the name is too long, the store is full or busy,
+//                   or the volume is not mounted.
+//   fs_write_data   append bytes; at most `length` in all. False on a flash error.
+//   fs_write_end    commit: `name` now holds the bytes written (replacing any
+//                   file of that name). Fails if fewer than `length` arrived.
+//   fs_write_abort  discard an open write; harmless when none is open.
+bool fs_write_begin(const char *name, uint32_t length);
+bool fs_write_data(const uint8_t *data, uint32_t len);
+bool fs_write_end(void);
+void fs_write_abort(void);
+
 // fs_cat — print name's contents as raw text.
 bool fs_cat(const char *name);
 

@@ -32,14 +32,17 @@ void robot_model_init(void) {
     calib_register("body!", code_get);
 }
 
-uint8_t      robot_model_code(void)       { return model_code; }
-body_shape_t robot_model_shape(void)      { return models[model_code].shape; }
-uint8_t      robot_model_limb_mask(void)  { return models[model_code].mask; }
-const char  *robot_model_name(void)       { return models[model_code].name; }
+static uint8_t known(uint8_t code) { return code < ROBOT_MODELS ? code : 0; }
 
-uint8_t robot_model_limbs(void) {
-    return (models[model_code].mask & 0x0C) ? 6 : 4;
-}
+uint8_t      robot_model_code(void)       { return model_code; }
+body_shape_t robot_model_shape_of(uint8_t c) { return models[known(c)].shape; }
+const char  *robot_model_name_of(uint8_t c)  { return models[known(c)].name; }
+uint8_t      robot_model_limbs_of(uint8_t c) { return (models[known(c)].mask & 0x0C) ? 6 : 4; }
+
+body_shape_t robot_model_shape(void)      { return robot_model_shape_of(model_code); }
+const char  *robot_model_name(void)       { return robot_model_name_of(model_code); }
+uint8_t      robot_model_limbs(void)      { return robot_model_limbs_of(model_code); }
+uint8_t      robot_model_limb_mask(void)  { return models[model_code].mask; }
 
 bool robot_model_set(uint8_t code) {
     if (code >= ROBOT_MODELS) return false;
@@ -47,11 +50,15 @@ bool robot_model_set(uint8_t code) {
     return true;
 }
 
-bool robot_model_mount(uint8_t limb, robot_mount_t *out) {
+bool robot_model_mount_of(uint8_t code, uint8_t limb, robot_mount_t *out) {
     if (limb < 1 || limb > 6) return false;
-    if (!(models[model_code].mask & (1U << (limb - 1)))) return false;
+    if (!(models[known(code)].mask & (1U << (limb - 1)))) return false;
     *out = mounts[limb - 1];
     return true;
+}
+
+bool robot_model_mount(uint8_t limb, robot_mount_t *out) {
+    return robot_model_mount_of(model_code, limb, out);
 }
 
 void robot_model_show(void) {

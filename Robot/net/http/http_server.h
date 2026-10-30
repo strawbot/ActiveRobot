@@ -54,8 +54,13 @@ typedef struct {
     void                   (*finish)(void);
 } http_stream_route_t;
 
-// Supply the board's stream routes. The array must remain valid for the
-// lifetime of the server.
+// Add a set of stream routes (up to HTTP_MAX_STREAM_SETS sets; each array must stay
+// valid for the lifetime of the server). Routes are matched in the order added.
+// http_server_set_stream_routes() discards the sets added so far and installs this one.
+#ifndef HTTP_MAX_STREAM_SETS
+#define HTTP_MAX_STREAM_SETS  3
+#endif
+void http_server_add_stream_routes(const http_stream_route_t *routes, int count);
 void http_server_set_stream_routes(const http_stream_route_t *routes, int count);
 
 // ── Standard built-in responses ───────────────────────────────────────────────

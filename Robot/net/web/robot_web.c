@@ -6,6 +6,7 @@
 #include "tea.h"
 #include "robot_web.h"
 #include "robot_files.h"
+#include "web_slice.h"
 #include "robot_model.h"
 #include "posture.h"
 #include "muscle.h"
@@ -36,40 +37,66 @@ static int tenths(float deg) {
 // ── GET /model ────────────────────────────────────────────────────────────────
 // {"model":2,"name":"hex6","shape":"hex","limbs":6,
 //  "mounts":[{"limb":1,"side":1,"row":0,"angle":30,"mirror":0},...]}
+//
+// Generated a piece at a time (web_slice.h) instead of built into a buffer of its own. The
+// model code is read once, when the request starts, so a response describes one model even
+// if `body!` runs while it is being sent; one /model response at a time.
 
-#define MODEL_HDR \
-    "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n" \
-    "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+static const char model_header_text[] =
+    "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+    "Cache-Control: no-store\r\nConnection: close\r\n\r\n";
+static const http_response_t model_header = { model_header_text, sizeof(model_header_text) - 1 };
 
-static char model_buf[sizeof(MODEL_HDR) + 60 + 6 * 60];
-static http_response_t model_resp;
+static const char busy_text[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+static const http_response_t resp_busy = { busy_text, sizeof(busy_text) - 1 };
 
-static const http_response_t *handle_model(const char *req, uint16_t len) {
-    (void)req; (void)len;
-    char *p = put_str(model_buf, MODEL_HDR);
-    p = put_str(p, "{\"model\":");   p = put_int(p, robot_model_code());
-    p = put_str(p, ",\"name\":\"");  p = put_str(p, robot_model_name());
-    p = put_str(p, "\",\"shape\":\""); p = put_str(p, robot_model_shape() == BODY_HEX ? "hex" : "rect");
-    p = put_str(p, "\",\"limbs\":"); p = put_int(p, robot_model_limbs());
-    p = put_str(p, ",\"mounts\":[");
+static uint8_t model_snap;     // the model code this response describes
+static bool    model_busy;
+
+static int model_read(uint32_t offset, uint8_t *buf, uint16_t max) {
+    slice_t s;
+    slice_init(&s, buf, max, offset);
+    slice_str(&s, "{\"model\":");   slice_num(&s, model_snap);
+    slice_str(&s, ",\"name\":\"");  slice_str(&s, robot_model_name_of(model_snap));
+    slice_str(&s, "\",\"shape\":\""); slice_str(&s, robot_model_shape_of(model_snap) == BODY_HEX ? "hex" : "rect");
+    slice_str(&s, "\",\"limbs\":"); slice_num(&s, robot_model_limbs_of(model_snap));
+    slice_str(&s, ",\"mounts\":[");
     bool first = true;
     for (uint8_t limb = 1; limb <= 6; limb++) {
         robot_mount_t m;
-        if (!robot_model_mount(limb, &m)) continue;
-        if (!first) *p++ = ',';
+        if (!robot_model_mount_of(model_snap, limb, &m)) continue;
+        if (!first) slice_ch(&s, ',');
         first = false;
-        p = put_str(p, "{\"limb\":");  p = put_int(p, m.limb);
-        p = put_str(p, ",\"side\":");  p = put_int(p, m.side);
-        p = put_str(p, ",\"row\":");   p = put_int(p, m.row);
-        p = put_str(p, ",\"angle\":"); p = put_int(p, m.angle_deg);
-        p = put_str(p, ",\"mirror\":"); *p++ = m.mirror ? '1' : '0';
-        *p++ = '}';
+        slice_str(&s, "{\"limb\":");  slice_num(&s, m.limb);
+        slice_str(&s, ",\"side\":");  slice_int(&s, m.side);
+        slice_str(&s, ",\"row\":");   slice_num(&s, m.row);
+        slice_str(&s, ",\"angle\":"); slice_int(&s, m.angle_deg);
+        slice_str(&s, ",\"mirror\":"); slice_ch(&s, m.mirror ? '1' : '0');
+        slice_ch(&s, '}');
     }
-    p = put_str(p, "]}");
-    model_resp.data   = model_buf;
-    model_resp.length = (uint32_t)(p - model_buf);
-    return &model_resp;
+    slice_str(&s, "]}");
+    return s.n;
 }
+
+static const http_response_t *model_begin(const char *url, uint32_t content_length) {
+    (void)content_length;
+    if (strncmp(url, "/model", 6) != 0 || (url[6] != '\0' && url[6] != '?')) return &http_404;
+    if (model_busy) return &resp_busy;
+    model_busy = true;
+    model_snap = robot_model_code();
+    return NULL;
+}
+
+static const http_response_t *model_end(http_stream_read_fn *source) {
+    *source = model_read;
+    return &model_header;
+}
+
+static void model_finish(void) { model_busy = false; }
+
+static const http_stream_route_t model_routes[] = {
+    { "GET", "/model", model_begin, NULL, model_end, model_finish },
+};
 
 // ── GET /events ───────────────────────────────────────────────────────────────
 
@@ -95,7 +122,7 @@ static void events_tick(void) {
     p = put_str(p, "]}\n\n");
     http_sse_push(&events_chan, buf, (uint16_t)(p - buf));
 
-    in(msec(ROBOT_WEB_EVENT_MS), events_tick);
+    after(msec(ROBOT_WEB_EVENT_MS), events_tick);   // after(), not in(): in() would run this inside the timer interrupt, and lwIP must only be called from the main loop
 }
 
 static void events_connect(void) {
@@ -108,7 +135,6 @@ static void events_connect(void) {
 
 const http_route_t robot_web_routes[] = {
     { "GET", "/",            &robot_page_response, NULL },
-    { "GET", "/model",       NULL,                 handle_model },
     { "GET", "/favicon.ico", &http_204,            NULL },
 };
 const int robot_web_route_count = sizeof(robot_web_routes) / sizeof(robot_web_routes[0]);
@@ -116,5 +142,6 @@ const int robot_web_route_count = sizeof(robot_web_routes) / sizeof(robot_web_ro
 void robot_web_init(void) {
     events_chan.on_connect = events_connect;
     http_sse_bind("/events", &events_chan);
-    http_server_set_stream_routes(robot_files_routes, robot_files_route_count);
+    http_server_add_stream_routes(model_routes, 1);
+    http_server_add_stream_routes(robot_files_routes, robot_files_route_count);
 }

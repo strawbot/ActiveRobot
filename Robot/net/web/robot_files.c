@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "robot_files.h"
+#include "web_slice.h"
 #include "fs.h"
 
 // ── Answers without a body ───────────────────────────────────────────────────
@@ -28,8 +29,6 @@ typedef enum { OP_NONE, OP_LIST, OP_DOWNLOAD, OP_UPLOAD } op_t;
 static op_t    op;
 static char    name[FS_NAME_MAX];     // the file being downloaded or uploaded
 static bool    upload_failed;         // a flash write failed part way
-static char    header[200];           // a download's response header
-static http_response_t header_resp;
 
 static bool take(op_t what) {
     if (op != OP_NONE) return false;
@@ -72,67 +71,65 @@ static bool file_size(const char *file, uint32_t *size) {
 }
 
 // ── Text for the listing ─────────────────────────────────────────────────────
-// The listing is regenerated for every piece the engine asks for and sliced to
-// the bytes wanted: no buffer for the whole thing, and the cost is nothing at
-// 32 files.
-
-typedef struct { uint8_t *out; uint16_t max, n; uint32_t skip; } slice_t;
-
-static void put_ch(slice_t *s, char c) {
-    if (s->skip) { s->skip--; return; }
-    if (s->n < s->max) s->out[s->n++] = (uint8_t)c;
-}
-static void put_str(slice_t *s, const char *t) { while (*t) put_ch(s, *t++); }
-static void put_num(slice_t *s, uint32_t v) {
-    char tmp[11]; int n = 0;
-    do { tmp[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n) put_ch(s, tmp[--n]);
-}
-static void put_json(slice_t *s, const char *t) {     // names are user data: escape them
-    put_ch(s, '"');
-    for (; *t; t++) {
-        unsigned char c = (unsigned char)*t;
-        if (c == '"' || c == '\\') { put_ch(s, '\\'); put_ch(s, (char)c); }
-        else if (c >= 32 && c < 127) put_ch(s, (char)c);
-        else put_ch(s, '?');
-    }
-    put_ch(s, '"');
-}
+// Generated afresh for every piece the engine asks for (see web_slice.h): no buffer for the
+// whole listing, and the cost is nothing at 32 files.
 
 static int list_read(uint32_t offset, uint8_t *buf, uint16_t max) {
-    slice_t s = { buf, max, 0, offset };
+    slice_t s;
+    slice_init(&s, buf, max, offset);
     uint32_t files, maxf, used, total, freen;
     if (!fs_stats(&files, &maxf, &used, &total, &freen)) return -1;
 
-    put_str(&s, "{\"files\":[");
+    slice_str(&s, "{\"files\":[");
     char n[FS_NAME_MAX]; uint32_t size;
     for (uint32_t i = 0; fs_entry(i, n, &size); i++) {
-        if (i) put_ch(&s, ',');
-        put_str(&s, "{\"name\":"); put_json(&s, n);
-        put_str(&s, ",\"size\":"); put_num(&s, size);
-        put_ch(&s, '}');
+        if (i) slice_ch(&s, ',');
+        slice_str(&s, "{\"name\":"); slice_json(&s, n);
+        slice_str(&s, ",\"size\":"); slice_num(&s, size);
+        slice_ch(&s, '}');
     }
-    put_str(&s, "],\"used\":");  put_num(&s, used);
-    put_str(&s, ",\"total\":");  put_num(&s, total);
-    put_str(&s, ",\"free\":");   put_num(&s, total - used);
-    put_str(&s, ",\"max\":");    put_num(&s, maxf);
-    put_ch(&s, '}');
+    slice_str(&s, "],\"used\":");  slice_num(&s, used);
+    slice_str(&s, ",\"total\":");  slice_num(&s, total);
+    slice_str(&s, ",\"free\":");   slice_num(&s, total - used);
+    slice_str(&s, ",\"max\":");    slice_num(&s, maxf);
+    slice_ch(&s, '}');
     return s.n;
 }
 
-static int file_read(uint32_t offset, uint8_t *buf, uint16_t max) {
-    return fs_read(name, offset, buf, max);       // 0 at the end, -1 on an error
+// A download is its own header followed by the file, both produced here: the header carries
+// the name and size, so it is regenerated per piece rather than kept.
+static uint32_t dl_size;
+
+static void dl_header(slice_t *s) {
+    slice_str(s, "HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ");
+    slice_num(s, dl_size);
+    slice_str(s, "\r\nContent-Disposition: attachment; filename=\"");
+    slice_str(s, name);
+    slice_str(s, "\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+}
+
+static int dl_read(uint32_t offset, uint8_t *buf, uint16_t max) {
+    slice_t s;
+    slice_init(&s, buf, max, offset);
+    dl_header(&s);
+    uint32_t hlen = s.total;
+    if (offset >= hlen) return fs_read(name, offset - hlen, buf, max);   // header already sent
+    if (s.n < max) {                                                      // header ends in this piece
+        int r = fs_read(name, 0, buf + s.n, (uint32_t)(max - s.n));
+        if (r < 0) return -1;
+        return (int)s.n + r;
+    }
+    return s.n;
 }
 
 // ── GET ──────────────────────────────────────────────────────────────────────
 
 static const http_response_t *get_begin(const char *url, uint32_t content_length) {
     (void)content_length;
-    if (strcmp(url, "/fs") == 0) return take(OP_LIST) ? NULL : &r503;
+    if (url[3] == '\0' || url[3] == '?') return take(OP_LIST) ? NULL : &r503;   // "/fs" (query ignored)
 
     if (!is_file_url(url) || !parse_name(url)) return &r400;
-    uint32_t size;
-    if (!file_size(name, &size)) return &r404;
+    if (!file_size(name, &dl_size)) return &r404;
     return take(OP_DOWNLOAD) ? NULL : &r503;
 }
 
@@ -140,26 +137,16 @@ static const char list_header_text[] =
     "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
 static const http_response_t list_header = { list_header_text, sizeof(list_header_text) - 1 };
 
-static char *add(char *p, const char *t) { while (*t) *p++ = *t++; return p; }
+static const char empty_text[] = "";
+static const http_response_t empty_resp = { empty_text, 0 };
 
 static const http_response_t *get_end(http_stream_read_fn *source) {
     if (op == OP_LIST) {
         *source = list_read;
         return &list_header;
     }
-    uint32_t size = 0;
-    file_size(name, &size);
-    char *p = add(header, "HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ");
-    char digits[11]; int n = 0;
-    do { digits[n++] = (char)('0' + size % 10); size /= 10; } while (size);
-    while (n) *p++ = digits[--n];
-    p = add(p, "\r\nContent-Disposition: attachment; filename=\"");
-    p = add(p, name);
-    p = add(p, "\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
-    header_resp.data   = header;
-    header_resp.length = (uint32_t)(p - header);
-    *source = file_read;
-    return &header_resp;
+    *source = dl_read;            // header and file both come from the source
+    return &empty_resp;
 }
 
 // ── PUT ──────────────────────────────────────────────────────────────────────

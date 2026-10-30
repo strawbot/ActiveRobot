@@ -148,7 +148,7 @@ void telnet_flush(void) {
     // a drain that stalled with nothing in flight is not forgotten.
     if ((out_len || qbq(emitq)) && !retry_pending) {
         retry_pending = true;
-        in(msec(TELNET_RETRY_MS), telnet_retry);
+        after(msec(TELNET_RETRY_MS), telnet_retry);   // after(): lwIP is only called from the main loop
     }
 }
 

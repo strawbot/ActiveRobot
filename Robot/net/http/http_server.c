@@ -92,8 +92,9 @@ static struct tcp_pcb *listener;
 
 static const http_route_t *board_routes      = NULL;
 static int                 board_route_count = 0;
-static const http_stream_route_t *stream_routes = NULL;
-static int                 stream_route_count = 0;
+static const http_stream_route_t *stream_sets[HTTP_MAX_STREAM_SETS];
+static int                 stream_set_counts[HTTP_MAX_STREAM_SETS];
+static int                 stream_set_n = 0;
 
 // ── SSE channel registry ──────────────────────────────────────────────────────
 
@@ -224,10 +225,18 @@ void http_server_set_routes(const http_route_t *routes, int count)
     board_route_count = count;
 }
 
+void http_server_add_stream_routes(const http_stream_route_t *routes, int count)
+{
+    if (stream_set_n >= HTTP_MAX_STREAM_SETS) return;
+    stream_sets[stream_set_n]       = routes;
+    stream_set_counts[stream_set_n] = count;
+    stream_set_n++;
+}
+
 void http_server_set_stream_routes(const http_stream_route_t *routes, int count)
 {
-    stream_routes      = routes;
-    stream_route_count = count;
+    stream_set_n = 0;
+    http_server_add_stream_routes(routes, count);
 }
 
 void http_sse_bind(const char *path, http_sse_chan_t *chan)
@@ -342,14 +351,16 @@ static const http_stream_route_t *stream_match(char *req, uint16_t len, char **u
     if (!sp2) return NULL;
     size_t ulen = (size_t)(sp2 - u);
 
-    for (int i = 0; i < stream_route_count; i++) {
-        const http_stream_route_t *r = &stream_routes[i];
-        size_t plen = strlen(r->prefix);
-        if (strlen(r->method) == mlen && strncmp(r->method, req, mlen) == 0 &&
-            plen <= ulen && strncmp(r->prefix, u, plen) == 0) {
-            *sp2 = '\0';
-            *url = u;
-            return r;
+    for (int k = 0; k < stream_set_n; k++) {
+        for (int i = 0; i < stream_set_counts[k]; i++) {
+            const http_stream_route_t *r = &stream_sets[k][i];
+            size_t plen = strlen(r->prefix);
+            if (strlen(r->method) == mlen && strncmp(r->method, req, mlen) == 0 &&
+                plen <= ulen && strncmp(r->prefix, u, plen) == 0) {
+                *sp2 = '\0';
+                *url = u;
+                return r;
+            }
         }
     }
     return NULL;
@@ -442,9 +453,10 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb,
         if (hdr_end) {
             uint16_t header_len = (uint16_t)(hdr_end - c->req_buf) + 4;
 
+            // Content-Length by hand: strtoul drags in newlib's reentrancy block (~600 bytes of RAM).
             uint32_t content_length = 0;
             const char *cl = strstr(c->req_buf, "Content-Length: ");
-            if (cl) content_length = (uint32_t)strtoul(cl + 16, NULL, 10);
+            if (cl) for (cl += 16; *cl >= '0' && *cl <= '9'; cl++) content_length = content_length * 10 + (uint32_t)(*cl - '0');
 
             // ── 0. Stream routes (file transfer): body goes to the route as it arrives ──
             bool expect = strstr(c->req_buf, "Expect: 100-continue") != NULL;
@@ -638,8 +650,7 @@ void http_server_init(void)
     board_routes       = NULL;
     board_route_count  = 0;
     sse_registry_count = 0;
-    stream_routes      = NULL;
-    stream_route_count = 0;
+    stream_set_n       = 0;
     namedAction(http_sse_keepalive);
 }
 

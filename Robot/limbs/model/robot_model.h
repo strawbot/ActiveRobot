@@ -51,6 +51,14 @@ const char  *robot_model_name(void);            // "rect4", "hex4", "hex6"
 // Mount of a limb in the current model; false if that limb is not part of it.
 bool robot_model_mount(uint8_t limb, robot_mount_t *out);
 
+// The same questions about any model code (for a response that must describe one model
+// throughout, whatever happens to the current one meanwhile). Codes >= ROBOT_MODELS
+// are treated as 0.
+body_shape_t robot_model_shape_of(uint8_t code);
+uint8_t      robot_model_limbs_of(uint8_t code);
+const char  *robot_model_name_of(uint8_t code);
+bool         robot_model_mount_of(uint8_t code, uint8_t limb, robot_mount_t *out);
+
 void robot_model_show(void);
 
 // CLI words

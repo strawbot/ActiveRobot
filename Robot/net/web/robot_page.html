@@ -257,10 +257,15 @@ var have=!!old;
 if(have&&!confirm('Replace '+f.name+'?')){return;}
 if(demoMatch){fmsg('Demo: nothing was uploaded.');return;}
 $('upb').disabled=true;fmsg('Uploading '+f.name+'...');
+(function put(tries){
 fetch('/fs/'+f.name,{method:'PUT',body:f}).then(function(r){
+if(r.status===503&&tries>0){setTimeout(function(){put(tries-1);},1000);return;}
 var why={503:'the board is busy, try again',507:'not enough room'};
 fmsg(r.ok?'Uploaded '+f.name+'.':'Upload failed: '+(why[r.status]||r.status)+'.',!r.ok);
-}).catch(function(){fmsg('Upload failed.',true);}).then(function(){$('upb').disabled=false;$('up').value='';loadFiles();});
+done();
+}).catch(function(){fmsg('Upload failed.',true);done();});
+})(5);
+function done(){$('upb').disabled=false;$('up').value='';loadFiles();}
 }
 $('upb').onclick=upload;
 

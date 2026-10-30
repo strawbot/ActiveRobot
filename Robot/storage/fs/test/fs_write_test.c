@@ -121,6 +121,27 @@ int main(void) {
     CHECK(same("big3", pattern + 1, 3000));
     CHECK(same("big2", pattern, 3000));
 
+    // fs_write_room tells the three cases apart without compacting
+    CHECK(fs_write_room(100) == FS_ROOM_NOW);           // big3 + big2 left a little at the tail
+    CHECK(fs_write_room(1000) == FS_ROOM_NONE);         // 6000 live, 144 left, and nothing to reclaim
+    CHECK(fs_write_room(6000) == FS_ROOM_NONE);         // never
+    CHECK(fs_write_room(100000) == FS_ROOM_NONE);
+    CHECK(fs_remove("big2"));
+    CHECK(fs_write_room(3000) == FS_ROOM_COMPACT);      // tail is full, big3 and "log" (3007 B) are live
+    CHECK(fs_write_room(3138) == FS_ROOM_NONE);         // 3007 live + 3138 > 6144 region
+    CHECK(fs_write_room(3137) == FS_ROOM_COMPACT);
+    CHECK(fs_compact());
+    CHECK(fs_write_room(3137) == FS_ROOM_NOW);
+    CHECK(same("big3", pattern + 1, 3000));
+    CHECK(fs_write_begin("busy", 10));
+    CHECK(fs_write_room(1) == FS_ROOM_NONE && !fs_compact());   // a write is open
+    fs_write_abort();
+    CHECK(fs_copy("big3", "twin"));                     // shared bytes count once
+    CHECK(fs_write_room(3137) == FS_ROOM_NOW);
+    CHECK(fs_remove("twin"));
+    CHECK(put("big2", pattern, 3000, 536));
+    CHECK(same("big2", pattern, 3000));
+
     // survives a remount
     fs_bind_hw(&hw);
     CHECK(same("big3", pattern + 1, 3000));

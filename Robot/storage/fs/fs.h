@@ -82,6 +82,20 @@ bool fs_stats(uint32_t *files, uint32_t *max_files, uint32_t *used, uint32_t *to
 //                   file of that name). Fails if fewer than `length` arrived.
 //   fs_write_abort  discard an open write; harmless when none is open.
 bool fs_write_begin(const char *name, uint32_t length);
+
+// Whether fs_write_begin(name, length) would have to compact first, a slow
+// flash erase that a caller with little stack or time (a network callback) may
+// prefer to run from somewhere else:
+//   FS_ROOM_NOW      it fits at the log tail; begin will not compact.
+//   FS_ROOM_COMPACT  it fits only after fs_compact().
+//   FS_ROOM_NONE     it will not fit even compacted (or the store is busy or
+//                    not mounted); begin would fail.
+// fs_compact repacks the log, reclaiming what deleted and replaced files left
+// behind. False if the volume is not mounted, a streamed write is open, or
+// a flash operation failed.
+typedef enum { FS_ROOM_NOW, FS_ROOM_COMPACT, FS_ROOM_NONE } fs_room_t;
+fs_room_t fs_write_room(uint32_t length);
+bool fs_compact(void);
 bool fs_write_data(const uint8_t *data, uint32_t len);
 bool fs_write_end(void);
 void fs_write_abort(void);

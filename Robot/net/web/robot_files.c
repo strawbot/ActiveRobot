@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "tea.h"
 #include "robot_files.h"
 #include "web_slice.h"
 #include "fs.h"
@@ -21,6 +22,11 @@ STATUS(r404, "404 Not Found");
 STATUS(r500, "500 Internal Server Error");
 STATUS(r503, "503 Service Unavailable");
 STATUS(r507, "507 Insufficient Storage");
+
+// "Not now": the store is compacting, ask again.
+static const char r503_retry_text[] =
+    "HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+static const http_response_t r503_retry = { r503_retry_text, sizeof(r503_retry_text) - 1 };
 
 // ── One transfer at a time ───────────────────────────────────────────────────
 
@@ -151,9 +157,32 @@ static const http_response_t *get_end(http_stream_read_fn *source) {
 
 // ── PUT ──────────────────────────────────────────────────────────────────────
 
+// Compacting the store is a run of flash erases, and this callback sits on top
+// of lwIP's receive path and a small stack. So begin never compacts: when the
+// upload fits only after a compaction it answers 503 + Retry-After and has the
+// main loop do the work; the client's retry then finds room.
+static bool compact_pending;
+
+static void compact_action(void) {
+    compact_pending = false;
+    if (op == OP_NONE) fs_compact();
+}
+
 static const http_response_t *put_begin(const char *url, uint32_t content_length) {
     if (!parse_name(url)) return &r400;
     if (op != OP_NONE) return &r503;
+    switch (fs_write_room(content_length)) {
+    case FS_ROOM_NONE:
+        return &r507;
+    case FS_ROOM_COMPACT:
+        if (!compact_pending) {
+            compact_pending = true;
+            after(msec(50), compact_action);     // lets this answer go out first
+        }
+        return &r503_retry;
+    case FS_ROOM_NOW:
+        break;
+    }
     if (!fs_write_begin(name, content_length)) return &r507;
     take(OP_UPLOAD);
     upload_failed = false;

@@ -269,6 +269,26 @@ static bool compact(void) {
     return dir_persist();
 }
 
+// Bytes the live files occupy once packed: the sum of the regions no other
+// entry contains (fs_copy shares bytes, so a plain sum of lengths over-counts).
+// What compact() will leave in g_write_ptr; O(n^2) with no arrays, so it is
+// cheap enough to ask from a network callback.
+static uint32_t live_bytes(void) {
+    uint32_t total = 0;
+    for (uint32_t i = 0; i < g_entry_count; i++) {
+        const fs_entry_t *e = &g_entries[i];
+        bool inside = false;
+        for (uint32_t j = 0; j < g_entry_count && !inside; j++) {
+            const fs_entry_t *o = &g_entries[j];
+            if (j == i || e->offset < o->offset || e->offset + e->length > o->offset + o->length) continue;
+            // identical regions: the lower index is the one that counts
+            inside = e->offset != o->offset || e->length != o->length || j < i;
+        }
+        if (!inside) total += e->length;
+    }
+    return total;
+}
+
 void fs_list(void) {
     if (!fs_ready()) return;
     uint32_t used = 0;
@@ -440,7 +460,7 @@ bool fs_write_begin(const char *name, uint32_t length) {
     if (find(name) < 0 && g_entry_count >= FS_MAX_FILES) return false;
     if (length > data_region_size()) return false;
     if (g_write_ptr + length > data_region_size()) {
-        if (!compact() || g_write_ptr + length > data_region_size()) return false;
+        if (live_bytes() + length > data_region_size() || !compact()) return false;
     }
     strcpy(g_wr.name, name);
     g_wr.start   = g_write_ptr;
@@ -448,6 +468,16 @@ bool fs_write_begin(const char *name, uint32_t length) {
     g_wr.written = 0;
     g_wr.open    = true;
     return true;
+}
+
+fs_room_t fs_write_room(uint32_t length) {
+    if (!g_hw || g_wr.open) return FS_ROOM_NONE;
+    if (g_write_ptr + length <= data_region_size()) return FS_ROOM_NOW;
+    return live_bytes() + length <= data_region_size() ? FS_ROOM_COMPACT : FS_ROOM_NONE;
+}
+
+bool fs_compact(void) {
+    return fs_ready() && fs_idle() && compact();
 }
 
 bool fs_write_data(const uint8_t *data, uint32_t len) {

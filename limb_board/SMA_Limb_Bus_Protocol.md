@@ -15,10 +15,10 @@ the physical layer (§2–3), the choice of token mode over bus mode (§13.6),
 the capacitor-coupled gate timeout (§9.2), or firmware update mechanics
 (§14.2/14.4). Those stand as written.
 
-**Not covered here:** bus mode's addressed-message framing (§14.3-14.4) —
-this spec only formalizes token-mode traffic. The topology/parameter-file
-mechanism that discovery results feed into is also out of scope; §7 below
-just states the handoff shape.
+**Not covered here:** bus mode's addressed-message framing (§14.3-14.4)
+itself — §8 below builds a feature on top of it without redesigning it. The
+topology/parameter-file mechanism that discovery results feed into is also
+out of scope; §7 below just states the handoff shape.
 
 ---
 
@@ -299,7 +299,151 @@ vehicle) — including file format, how a sparse/partial result maps onto
 live discovery — is explicitly not designed here. That's the next layer's
 job; this protocol only needs to hand it a clean, position-addressed list.
 
-## 8. Open items (tracked, not resolved here)
+## 8. Maintenance mode (Layer 3 bus-mode feature)
+
+Covers two capabilities raised as extensions beyond the original brief:
+remote firmware update without ever storing a full image on the body, and
+an interactive CLI session with one node's own firmware, both reached from
+a host through the body. Both turn out to be the same mechanism — an
+addressed, open-ended byte-stream session with exactly one node — so they
+share one definition here instead of being two separate modes.
+
+### 8.1 Why this can't be a token-mode command
+
+PING/CALIBRATE/SET all complete within one node's fixed, bounded slot in a
+20 ms frame (§13.4) — that boundedness is what makes the per-frame fail-safe
+(§6) and the capacitor-coupled gate timeout (§9.2) sufficient for safety. A
+firmware stream or an interactive CLI exchange is open-ended: it can run for
+seconds, is paced by a human's typing or a host's upload rate, and has no
+natural per-frame boundary. Forcing it into a token-mode slot means either
+blocking the whole chain behind one node indefinitely, or inventing a second
+timing discipline inside what's supposed to be a single fixed-latency slot.
+Neither is worth it when the architecture doc already has a mode shaped for
+exactly this kind of traffic — bus mode (§14.3) — and already reserves a
+"Layer 3: Bus features" slot in its own layering table (§14) for "further
+features as they are needed." Maintenance mode is that layer-3 feature, not
+a fourth mode alongside token/bus/muscle-activation.
+
+Concretely, a shoulder must already be running bus mode, not token mode,
+before a maintenance session can open on it:
+
+- **Continuous power** (pass switches held closed in bus mode) removes the
+  hold-up-capacitor concern entirely. Token mode's per-node C1 only has to
+  survive one frame's worth of starvation (≤17 ms, §13.3); an interactive
+  session can run far longer than that, but a node held open under
+  continuous-power bus mode has no starvation to survive in the first place.
+- **Addressed messages** (§14.3) mean a session opened with one node is
+  invisible to its siblings on the same shoulder — they see the traffic on
+  the shared wire but drop it as not theirs, same as any other bus-mode
+  message. Other nodes on that shoulder can keep receiving ordinary
+  addressed SET commands and keep actuating normally while one neighbor is
+  mid-session, since bus mode already allows overlapping muscle activation
+  (§14.4) — a maintenance session on node K doesn't have to mean the rest of
+  the limb goes idle.
+
+The cost is scoped, not new: putting a shoulder into bus mode at all already
+gives up token mode's structural guarantees (bounded peak bus current,
+built-in fail-safe behavior, "almost no parsing") for as long as it stays
+there — that tradeoff is accepted in §13.6's own comparison, not introduced
+here. Maintenance mode just gives a concrete reason to pay it, scoped to one
+shoulder for as long as a session is open on it.
+
+### 8.2 Entry, addressing, and safety while a session is open
+
+- A maintenance session targets exactly one logical address (§5's
+  `(shoulder, position)` pair, as assigned during that shoulder's bus-mode
+  enumeration) — never a broadcast, except the firmware-update broadcast
+  variant in §8.4.
+- `MAINT_OPEN(address)`: the controller's request to open a session. The
+  targeted node ACKs and, on entry, forces both of its own muscles off and
+  holds them off for the session's duration — a node never runs SET
+  commands and a maintenance session at the same time. This is the one hard
+  rule the rest of §8 leans on: the project's own cooperative-multitasking
+  model (CLAUDE.md) means a long-running maintenance command can starve
+  other tasks on that node if it doesn't yield promptly, and a muscle PWM
+  loop is not something to find out was starved after the fact. Parking the
+  muscles for the session removes the failure mode instead of trying to
+  bound it.
+- `MAINT_CLOSE(address)`: ends the session; the node un-parks and resumes
+  normal bus-mode SET handling.
+- **Idle timeout:** if no maintenance traffic (§8.3 or §8.4) addressed to a
+  node arrives for some bounded interval — long enough for a human to pause
+  mid-session, short enough that a dropped host connection doesn't leave a
+  node parked indefinitely — the node closes the session itself, as if it
+  had received `MAINT_CLOSE`, and resumes normal operation. This is
+  maintenance mode's own fail-safe, separate from §6's per-frame counters,
+  because maintenance mode doesn't run on a 20 ms cadence at all. The exact
+  interval is unpicked — see §9.
+
+### 8.3 CLI tunneling
+
+`MAINT_CLI_OPEN(address)` / `MAINT_CLI_DATA(address, len, bytes)` /
+`MAINT_CLI_CLOSE(address)`. `MAINT_CLI_DATA` carries raw bytes in either
+direction — host keystrokes downstream, the node's own CLI output upstream
+— with no interpretation by the body at all. The body does not run its own
+command dispatch on this traffic; it is a pure relay between whichever
+transport the host is already using (console, telnet — the project's
+existing CLI-transport abstraction, which the recent "cli transports: only
+the active transport drains emitq" work already generalizes) and the
+addressed frames on the limb bus. From the host's side this should look
+like picking a new transport target ("node `(shoulder, position)`'s CLI")
+exactly as telnet or the console already are transport choices; the body
+never parses the bytes, so whatever TimbreOS/CLI build runs on that node is
+fully in charge of its own command set, independent of whatever the body's
+own CLI supports.
+
+This is what makes the body-hosted OS and a node-hosted OS genuinely
+separate systems joined by a dumb pipe, rather than the body needing to know
+anything about node firmware internals. It's also why CLI tunneling and
+firmware update are defined as the same mechanism (§8's opening paragraph):
+both are "stop running SET traffic on this node, open an addressed byte pipe
+to it, run it until done or idle-timeout." A future third use of the same
+mechanism — streaming telemetry logs off a node, say — would slot in the
+same way, without a fourth mode.
+
+### 8.4 Firmware update, as pass-through
+
+The body should not store node firmware images (per the earlier discussion:
+pass-through scales with image size and needs no image-versioning
+subsystem on the body, at the cost of needing a host attached to push an
+update — acceptable, since nothing here claims a human could or should
+trigger a reflash with no host present at all). §14.2 already streams an
+image to one token-held node without needing an address; this formalizes
+the same idea as explicit, chunked, addressed maintenance-mode messages,
+and keeps the body a relay rather than a store:
+
+- `MAINT_FW_BEGIN(address, module_type, fw_version, total_size, whole_image_crc16)`
+  — the node checks `module_type` against its own compiled-in type and
+  refuses (session stays closed) if it doesn't match. Defined once here
+  rather than twice because the broadcast variant below needs the same
+  check.
+- `MAINT_FW_CHUNK(address, seq, data[≤N bytes], crc16)` — one flash-page-
+  sized chunk, written as it arrives; the node ACKs or NAKs each chunk by
+  `seq` so the controller (really: the host, with the body relaying) can
+  retry just that chunk rather than the whole image. The body holds at most
+  one chunk in flight at a time — it never assembles or caches the image.
+- `MAINT_FW_END(address)` — triggers the whole-image CRC check and reboot
+  into the new application that §9.3/§14.2 already specify (the bootloader
+  stays in control until that check passes). No new rule here; this just
+  names the message that triggers behavior already designed.
+- **Broadcast variant** (§14.4's "broadcast download", formalized): the same
+  three messages sent to a broadcast address instead of one node's address.
+  Every node compares the `module_type`/`fw_version` in `MAINT_FW_BEGIN`
+  against its own and only a matching node continues to engage with the
+  `CHUNK`/`END` traffic that follows; a non-matching node ignores the rest
+  of that session. A token pass afterward (an ordinary §4.1 PING, run as
+  part of the next discovery/health pass) confirms each node's new version,
+  same as §14.4 already describes.
+
+Chunk and whole-image integrity use CRC-16, not the CRC8 of §2: these
+payloads are far larger than a muscle-activation frame, and a corrupted
+firmware image is a much worse outcome than a dropped muscle pulse (which
+just gets corrected next frame — §13.2's "faults are short-lived" does not
+apply to a bricked node). CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) is a
+reasonable, equally simple choice; no evidence either way yet that a
+stronger check is warranted, same caveat §9 carries for CRC8.
+
+## 9. Open items (tracked, not resolved here)
 
 - **Tier 1's physical channel** (§1, §3): whether/how D12 ends up wired for
   a real upstream byte stream. Until resolved, build and test against Tier
@@ -312,3 +456,19 @@ job; this protocol only needs to hand it a clean, position-addressed list.
   picked a width/polynomial); revisit only if real-world frame error rates
   on actual hardware turn out to need more than 8 bits of protection — no
   evidence either way yet.
+- **Maintenance-mode byte-level framing** (§8) is intentionally specified
+  only at the message level here (`MAINT_*` names and arguments), unlike
+  §2–4's exact byte layouts. The actual opcode values, a length field (now
+  genuinely needed, unlike token mode's fixed-length frames), and how
+  `MAINT_*` messages nest inside bus mode's own addressed-message envelope
+  (§14.3) are a small, mostly mechanical follow-up once this shape is
+  agreed, not done here.
+- **Maintenance session idle-timeout value** (§8.2) is picked as "a few
+  seconds" with no measurement behind it — needs real tuning once a session
+  can actually be tried on hardware, against both human typing pauses and
+  how long a dropped host connection should be tolerated.
+- **Hosting TimbreOS + CLI on a node at all** is assumed plausible here on a
+  rough size comparison to board-NanoR4's build (minus lwIP/HTTP, which a
+  node has no use for) against either MCU candidate's flash/RAM — not
+  checked against real linker-map numbers for a minimal kernel+CLI+printers
+  build. Worth confirming before this section is relied on.

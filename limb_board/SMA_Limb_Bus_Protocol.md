@@ -22,28 +22,47 @@ out of scope; §7 below just states the handoff shape.
 
 ---
 
-## 1. Relationship to the current open hardware decision
+## 1. The upstream link: UART over current pulses
 
-The architecture doc leaves open "what feeds the limb UART's receive pin
-(D12), since node replies are read as current today" (§15, open decisions).
-In other words: the controller→node (downstream) UART link is settled
-hardware; a byte-serial node→controller (upstream) UART link is **not**
-settled — today the only confirmed upstream channel is the current-sense
-back-channel (§3, §9.1), read as pulses on the controller's own shunt, and
-the explicit "answer yes/no with one or two probe pulses" idiom already used
-for firmware-version check in §14.1 step 4.
+The previous version of this spec left the node→controller (upstream) byte
+channel as an open hardware question — the architecture doc flags "what
+feeds the limb UART's receive pin (D12), since node replies are read as
+current today" (§15, open decisions). This resolves it rather than waiting
+on it: use a real UART peripheral on both ends, and make the physical
+medium (current modulation instead of voltage) a small piece of analog
+glue around that peripheral, invisible to firmware above it.
 
-This spec is written to work fully on that confirmed channel alone (Tier 0
-below). It also defines a richer reply payload (Tier 1) for if/when a true
-upstream byte channel is resolved (the dedicated current-sink reply slot of
-§3, or whatever D12 ends up wired to). Tier 1 is explicitly provisional until
-that hardware decision lands — treat it as a format reservation, not a
-claim that it works today.
+UART, not I²C, for this link specifically: I²C's protocol model wants two
+independent lines (clock plus data); after the downstream voltage line,
+the only degree of freedom left for the node to signal with is current on
+the shared return — a single channel. UART only needs one line because it
+self-clocks off the start bit, the same trick the downstream link already
+uses (break + sync byte for autobaud, §2), so it maps onto a single channel
+the way I²C doesn't, and it keeps both directions built the same way.
 
-## 2. Downstream frame format
+This does **not** change the wake-ack. A node's very first signal after
+power returns is still the raw ~10 µs current pulse of §13.1 step 2/§9.1,
+sent before its UART peripheral's clock has even settled — that pulse
+answers "did this node's power and oscillator come up at all," a question
+that has to be answered before any byte-framed exchange is possible, and
+adding a real upstream UART doesn't change that. What changes is everything
+*after* settle: replies to PING/CALIBRATE/SET (§4) are now real UART
+frames (§2's same byte shape), not a count of pulses.
+
+Hardware realization (§3) is two small pieces: a current-sink stage on the
+node, driven directly by its UART TX pin instead of by bit-banged software
+timing; and, on the controller, routing the existing per-port comparator
+output (§15.3) through the existing port-select decoder (§15.1) into the
+Nano R4's real UART RX pin. Nothing above the UART peripheral on either end
+needs to know this isn't a plain wire.
+
+## 2. Frame format
 
 Applies to the message a node receives in its token-mode slot (§13.1 step
-3), after break, sync byte, wake, and the ~50 µs settle wait.
+3), after break, sync byte, wake, and the ~50 µs settle wait. The same byte
+shape is used for the reply direction too (§3): TYPE (echoed) ‖ FRAME_CNT
+(echoed) ‖ a command-specific PAYLOAD ‖ CRC8, sent back over the upstream
+UART link instead of counted as pulses.
 
 ```
 byte 0       byte 1          bytes 2..N-2        byte N-1
@@ -80,41 +99,51 @@ because §13.5 already says "no valid message, no pass" — a CRC failure
 means the node treats the message as not having arrived at all: both
 muscles off, pass switch left open, for that frame. See §6.
 
-## 3. Upstream (node → controller) encoding
+## 3. Upstream realization: current-sink TX, comparator RX
 
-### Tier 0 — current-pulse vocabulary (always available)
+**Node side.** The node's UART TX pin drives a small current-sink stage
+(one transistor, one resistor — the same part class the architecture doc
+specced in §3 and removed once muscle current alone proved sufficient for
+wake-ack, §9.1) instead of a voltage line; the node must never drive bus
+voltage itself, since the controller's push-pull driver owns that. Polarity
+is inverted from the naive reading: **idle (mark / "1") = no current, "0" =
+a current pulse.** That keeps idle background current low — the same
+property the architecture doc's current-sense back-channel already wants
+("the only background current is the nodes' logic, a few mA total," §3) —
+and it falls out of plain on-off keying for free once inverted this way:
+the start bit (always 0) announces the byte with a pulse, the stop bit(s)
+(1) go quiet again, with no special-casing needed in firmware.
 
-Reuses the existing probe-pulse idiom (§9.1, §14.1) rather than inventing a
-new channel. A node replies by driving zero, one, or two short (~10 µs)
-current pulses on muscle A within its reply window (the same bounded window
-already budgeted into the ~0.23 ms per-node overhead of §13.4):
+**Controller side.** The per-port current shunt and comparator already
+exist (§15.3) — a comparator's output is already a clean digital
+logic-level signal by construction, so no new analog design is needed
+there, only new wiring: route the currently-selected port's comparator
+output through the same 74HC138 decoder that already does per-port
+selection for the downstream direction (§15.1), into the Nano R4's real
+UART RX pin (D12). One decoder, used symmetrically for both directions
+instead of only the forward one.
 
-| Pulses seen | Meaning |
-|---|---|
-| 0 (within the reply window, after a wake-ack was seen) | fault: node woke but produced no response to the command |
-| 1 | ACK / healthy |
-| 2, spaced ~200 µs apart | NAK / node reports a fault condition of its own (e.g. failed app CRC, running from bootloader, or a muscle it just probed read outside expected range) |
+**Duplex.** Stays half-duplex by schedule, not simultaneous — a node's
+reply follows its message within the same slot, as token mode already
+structures it (§13.1). The two physical quantities (voltage, current) are
+independent enough that true simultaneous operation isn't ruled out in
+principle, but sensing a 10–20 mA blip while the main driver is
+simultaneously slewing the bus 21 V↔0 V risks swamping the comparator in
+switching transients for no real benefit, since nothing in this protocol
+needs a node to talk while being talked to.
 
-This is exactly the vocabulary §14.1 step 4 already uses for the firmware
-version check ("yes or no with one or two probe pulses"); this spec just
-names it and reuses it for every command, not only that one case.
-
-### Tier 1 — byte-serial reply (provisional, pending the D12 decision)
-
-If a true upstream byte channel exists, a node may follow its Tier 0 pulse
-reply with a byte-serial reply frame, same shape as §2 (TYPE echoed,
-FRAME_CNT echoed, a TYPE-specific payload, CRC8). §4 gives the Tier 1
-payload for each command where one is useful. Until the upstream channel is
-resolved, assume Tier 1 is absent and design body-side logic against Tier 0
-alone.
+**What this retires:** the Tier 0 / Tier 1 split from the previous version
+of this doc. There is one upstream channel, used uniformly for every reply
+in §4 and for maintenance mode's CLI/firmware traffic (§8) — no more
+provisional payload, no more open D12 question.
 
 ## 4. Command set
 
-| TYPE | Name | Downstream payload | Tier-0 reply | Tier-1 reply payload (provisional) |
-|---|---|---|---|---|
-| 0x01 | PING | none (0 bytes) | 1 pulse (OK) / 2 pulses (fault) / none (unresponsive) | health byte + fault-flags byte + fw-version byte |
-| 0x02 | CALIBRATE | 1 byte: target (0=A, 1=B, 2=both) | 1 pulse (probe pulse issued) / 2 pulses (refused — e.g. already faulted) | n/a — see §4.2 |
-| 0x03 | SET | 4 bytes: on-time A (2B), on-time B (2B) | 1 pulse (accepted) / 2 pulses (rejected, e.g. exceeds pulse ceiling before clamping) | n/a |
+| TYPE | Name | Downstream payload | Reply payload (upstream UART frame, §3) |
+|---|---|---|---|
+| 0x01 | PING | none (0 bytes) | health byte + fault-flags byte + fw-version byte |
+| 0x02 | CALIBRATE | 1 byte: target (0=A, 1=B, 2=both) | status byte (accepted / refused) + fault-flags byte — see §4.2 |
+| 0x03 | SET | 4 bytes: on-time A (2B), on-time B (2B) | status byte (accepted / clamped / refused) |
 
 Values 0x00 and 0xFF are deliberately unused (0x00 so an all-zero stuck line
 can never be read as a valid TYPE; 0xFF reserved for a future broadcast-slot
@@ -132,22 +161,23 @@ falls directly out of the existing token-mode mechanics, at no extra cost:
   budgeted into every frame, not an application-chosen timeout — the
   controller isn't guessing how long to wait, it's reading a window whose
   length token mode already fixes for every other reason.
-- **Present / working:** wake-ack seen, PING delivered, Tier-0 ACK (1 pulse)
-  returned inside the reply window (same fixed-length window, §3).
+- **Present / working:** wake-ack seen, PING delivered, a CRC-good reply
+  frame (§3) comes back inside the reply window with health = OK.
 - **Present / broken or faulty:** wake-ack seen (so something is
-  electrically there and capable of powering up) but either no pulse
-  response at all, or a 2-pulse NAK. Both sub-cases are "broken/faulty" for
-  body-side purposes; Tier 1's fault-flags byte (if available) distinguishes
-  them further.
+  electrically there and capable of powering up) but either no reply frame
+  arrives, the reply fails CRC, or health ≠ OK. All three sub-cases are
+  "broken/faulty" for body-side purposes; the fault-flags byte distinguishes
+  them further whenever it's populated.
 
 All three outcomes resolve inside the same fixed per-node slot time
 (wake window + message + reply window) that §13.4 already accounts for —
 PING adds no new timing budget, it just defines what "no answer" at each
 stage means.
 
-A node answers NAK (2 pulses) to PING if its own self-check fails: failed
-app CRC at boot (running from bootloader, §9.3), a muscle reading persistently
-out of expected resistance range, or a latched overcurrent/short condition.
+A node reports a fault health code in its PING reply if its own self-check
+fails: failed app CRC at boot (running from bootloader, §9.3), a muscle
+reading persistently out of expected resistance range, or a latched
+overcurrent/short condition.
 
 ### 4.2 CALIBRATE
 
@@ -163,8 +193,9 @@ requested muscle(s) at a moment the controller can attribute unambiguously
 to that node and that muscle — which token mode already guarantees, since
 only one node is powered and only one muscle pulses at a time. The
 controller reads the resulting current/voltage itself and derives
-resistance; CALIBRATE's Tier-0 reply (1 pulse / 2 pulses) only confirms the
-node accepted the command and actually issued the pulse(s).
+resistance; CALIBRATE's reply only confirms the node accepted the command
+and actually issued the pulse(s) — it never carries a resistance value
+itself.
 
 Naming note: this is unrelated to `Robot/storage/calib` (the body-side
 persisted-value store for the existing shift-register board). Same English
@@ -196,10 +227,10 @@ exceed 4.0 ms** (FIRMWARE_NOTES.md, "pulse ceiling"), itself backstopped by
 the capacitor-coupled gate's hardware timeout (~4–6.5 ms, architecture §9.2)
 so a corrupted command still can't cook a wire even if both the CRC and the
 firmware clamp somehow failed. A commanded on-time above 4.0 ms is clamped,
-not rejected — SET's 2-pulse NAK reply is for cases the node refuses
-outright (e.g. it's latched a fault and won't drive the muscle at all), not
-for ordinary clamping, which happens silently every frame if ever
-commanded.
+not rejected — SET's "refused" reply status is for cases the node refuses
+outright (e.g. it's latched a fault and won't drive the muscle at all).
+Ordinary clamping is reported as "clamped" rather than swallowed silently,
+now that there's a real reply payload to say so.
 
 ## 5. Addressing and per-shoulder discovery
 
@@ -235,8 +266,8 @@ for each shoulder s (0 .. N_shoulders-1):
                                                           # answer either
             continue to next shoulder
         send PING to the node that just woke
-        record (s, position) -> PING result (§4.1) and, if Tier 1 is
-            available, its fault-flags/fw-version
+        record (s, position) -> PING result, fault-flags, and fw-version
+            (all from the one reply frame, §3)
         position += 1
         # node's pass switch closes on its own once its slot ends (§13.1
         # step 4) — no explicit CLOSE_PASS command in token mode
@@ -287,7 +318,7 @@ Discovery (§5) produces, per shoulder, an ordered list of records:
 
 ```
 { shoulder, position, ping_result (present_working | present_faulty | not_here),
-  fault_flags (Tier 1, if available), fw_version (Tier 1, if available) }
+  fault_flags, fw_version }
 ```
 
 terminated by the first `not_here` on that shoulder. This is the whole
@@ -445,9 +476,18 @@ stronger check is warranted, same caveat §9 carries for CRC8.
 
 ## 9. Open items (tracked, not resolved here)
 
-- **Tier 1's physical channel** (§1, §3): whether/how D12 ends up wired for
-  a real upstream byte stream. Until resolved, build and test against Tier
-  0 only.
+- **Upstream link is a schematic change, not yet laid out:** the node-side
+  current-sink TX stage and the controller-side comparator→decoder→D12
+  wiring (§3) are both real additions to hardware that hasn't been drawn
+  yet. Flagged for whoever does `sma_node` and controller schematic
+  capture.
+- **Achievable upstream baud rate is unmeasured:** bounded by the
+  comparator/current-path's real settling time on actual hardware, which
+  nobody has characterized yet. HART's 1200 baud is a believable floor
+  given the architecture doc's own PSI5/HART precedent (§3); the ceiling is
+  unknown. Because this is now a UART peripheral's baud setting rather than
+  bit-banged timing, tuning it later needs a different number, not a
+  protocol change.
 - **Break/wake/message timing constants** (50 µs settle, ~1 ms reply
   deadline, etc.) are carried over from the architecture doc's own "should
   be confirmed on real nodes" caveat (§15, open decisions) — this spec
@@ -472,3 +512,26 @@ stronger check is warranted, same caveat §9 carries for CRC8.
   node has no use for) against either MCU candidate's flash/RAM — not
   checked against real linker-map numbers for a minimal kernel+CLI+printers
   build. Worth confirming before this section is relied on.
+
+## 10. Bench bring-up
+
+The final node MCU (STM32G431 or MSPM0G3507, per the sibling `sma_node` MCU
+selection) doesn't need to be on hand to start validating this protocol.
+Everything in §2–§7 — frame parsing, CRC, command dispatch, discovery —
+only needs a UART peripheral and some GPIO, so any STM32 dev board with a
+spare UART can stand in for the node side for firmware-level testing. This
+substitution is purely a bench convenience; it doesn't reopen or depend on
+the MCU decision made for the real `sma_node` board, since nothing tested
+this way exercises the current-mode analog control peripherals that
+decision was actually about.
+
+What a substitute board can't skip is the analog front end in §3 — the
+current-sink TX stage (node side) and the shunt-plus-comparator RX stage
+(controller side) are circuits, not firmware, and have to exist on a
+breadboard regardless of which MCU drives them. The controller side of that
+is mostly already real: the NanoR4 is the actual target controller board,
+so its own per-port shunt/comparator (§15.3) and port-select decoder
+(§15.1) are the right thing to bring up directly rather than substitute.
+The node side's current-sink stage is the smaller, cheaper piece to
+breadboard fresh alongside whichever STM32 substitute is used for this
+first pass.

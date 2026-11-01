@@ -1,0 +1,267 @@
+status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4656 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 18 mV  raw 76
+  A1 ISNS_B  AN000 P000 = 304 mV  raw 1072
+  A2 ISNS_C  AN001 P001 = 167 mV  raw 610
+  A3 VIN_S   AN002 P002 = 1510 mV  raw 5304  -> VIN 9998 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5050 = 1435 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4639 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4657 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 18 mV  raw 74
+  A1 ISNS_B  AN000 P000 = 319 mV  raw 1126
+  A2 ISNS_C  AN001 P001 = 169 mV  raw 604
+  A3 VIN_S   AN002 P002 = 1591 mV  raw 5594  -> VIN 10562 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5037 = 1431 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4651 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4657 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 15 mV  raw 68
+  A1 ISNS_B  AN000 P000 = 332 mV  raw 1162
+  A2 ISNS_C  AN001 P001 = 172 mV  raw 594
+  A3 VIN_S   AN002 P002 = 1672 mV  raw 5902  -> VIN 11106 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5038 = 1432 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4650 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4655 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 19 mV  raw 78
+  A1 ISNS_B  AN000 P000 = 342 mV  raw 1190
+  A2 ISNS_C  AN001 P001 = 168 mV  raw 608
+  A3 VIN_S   AN002 P002 = 1738 mV  raw 6112  -> VIN 11550 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5040 = 1432 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4648 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4657 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 17 mV  raw 68
+  A1 ISNS_B  AN000 P000 = 355 mV  raw 1242
+  A2 ISNS_C  AN001 P001 = 172 mV  raw 596
+  A3 VIN_S   AN002 P002 = 1810 mV  raw 6382  -> VIN 12041 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5050 = 1435 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4639 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4658 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 20 mV  raw 72
+  A1 ISNS_B  AN000 P000 = 366 mV  raw 1286
+  A2 ISNS_C  AN001 P001 = 168 mV  raw 594
+  A3 VIN_S   AN002 P002 = 1893 mV  raw 6666  -> VIN 12584 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5050 = 1435 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4639 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: status
+
+74HC595 control pins
+  SER   D11 P109 = 0
+  SRCLK D13 P111 = 0
+  RCLK  D9  P303 = 0
+frame timer: ok
+outputs (latched, bit0=QA .. bit7=QH)
+  chip 0 = 0x 02  00000010   on: 2
+  chip 1 = 0x 00  00000000   on:
+  chip 2 = 0x 00  00000000   on:
+ADC reference 4655 mV  (auto, internal ref 1433 mV; vref-auto to stop, vref-cal to recalibrate)
+analog taps (mV at the pin, raw 14-bit code); adc init err = 0
+  A0 ISNS_A  AN009 P014 = 17 mV  raw 72
+  A1 ISNS_B  AN000 P000 = 379 mV  raw 1327
+  A2 ISNS_C  AN001 P001 = 173 mV  raw 608
+  A3 VIN_S   AN002 P002 = 1965 mV  raw 6914  -> VIN 13002 mV (R_BOT 17760 ohm; vin-cal to calibrate)
+adc internals
+  ADCSR= C2 40 ADCER= 00 26 ADANSA0= 02 07 ADEXICR= 02 00
+  internal ref raw 5055 = 1436 mV  (auto: the reference defines AVCC0)  implied AVCC0 @1.43V 4634 mV
+
+muscle frame 4096 counts, fitted limbs 1 2 5 6 
+ L1 fwd  #1 	0 %	off
+ L1 back #2 	0 %	off
+ L1 lift #3 	0 %	off
+ L1 bend #4 	0 %	off
+ L2 fwd  #5 	0 %	off
+ L2 back #6 	0 %	off
+ L2 lift #7 	0 %	off
+ L2 bend #8 	0 %	off
+ L5 fwd  #17 	0 %	off
+ L5 back #18 	0 %	off
+ L5 lift #19 	0 %	off
+ L5 bend #20 	0 %	off
+ L6 fwd  #21 	0 %	off
+ L6 back #22 	0 %	off
+ L6 lift #23 	0 %	off
+ L6 bend #24 	0 %	off
+ar: 

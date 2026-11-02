@@ -292,6 +292,9 @@ static void build_reply(const limb_frame_t *req, limb_frame_t *rep) {
 static void stage3_node(void) {
     console_puts("stage3: node mode\r\n");
     uint8_t buf[LIMB_FRAME_MAX];
+    uint32_t seen = 0; /* recv_byte() got at least a TYPE byte */
+    uint32_t good = 0; /* full frame parsed, CRC OK, reply sent */
+    uint32_t last_print = HAL_GetTick();
 
     for (;;) {
         /* Real node power-up isn't modeled on this bench rig -- the wake
@@ -303,9 +306,18 @@ static void stage3_node(void) {
         link_uart_init(); /* switches PA9/PA10 to USART1 AF7 for the rest of this round */
 
         if (!recv_byte(&buf[0], 5)) {
+            if (HAL_GetTick() - last_print >= 1000) {
+                last_print = HAL_GetTick();
+                console_puts("seen=");
+                console_put_u32(seen);
+                console_puts(" good=");
+                console_put_u32(good);
+                console_puts("\r\n");
+            }
             HAL_Delay(5);
             continue; /* no message this round -- try the next wake window */
         }
+        seen++;
         uint8_t type = buf[0];
         uint8_t plen = limb_payload_len_for_type(type);
         size_t remaining = 1u + plen + 1u; /* frame_cnt, payload, crc */
@@ -315,11 +327,20 @@ static void stage3_node(void) {
 
         limb_frame_t req, rep;
         if (got == 2u + plen + 1u && limb_frame_parse(buf, got, &req)) {
+            good++;
             build_reply(&req, &rep);
             uint8_t out[LIMB_FRAME_MAX];
             size_t n = limb_frame_build(&rep, out);
             HAL_UART_Transmit(&huart1, out, (uint16_t)n, 20);
             HAL_GPIO_TogglePin(LED_PORT, LED_PIN); /* good frame indicator */
+        }
+        if (HAL_GetTick() - last_print >= 1000) {
+            last_print = HAL_GetTick();
+            console_puts("seen=");
+            console_put_u32(seen);
+            console_puts(" good=");
+            console_put_u32(good);
+            console_puts("\r\n");
         }
         HAL_Delay(5);
     }

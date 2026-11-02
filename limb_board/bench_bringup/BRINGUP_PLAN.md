@@ -29,12 +29,14 @@ controller side — it is not just a wiring task. This is bench-bringup item
 
 ## Bench inventory assumed
 
-- 1x Nucleo-F446RE (user-confirmed; see pin table) — bench-labeled
-  **board 007**, the substitute node for stages 1–3. Stage 4 (discovery
+- 1x Nucleo-F446RE (user-confirmed; see pin table), the substitute node
+  for stages 1–3 — wired and ready for Stage 1 testing. Stage 4 (discovery
   against a second node) needs a second node-side board — not yet on hand,
   flagged as a materials gap, not a blocker for stages 1–3.
-- NanoR4 board (the real controller), with its limb-port shunt/comparator
-  and 74HC138 decoder hardware as specced in architecture §15.1/§15.3.
+- NanoR4 board (the real controller) — bench-labeled **board 007**
+  (USB serial `ActiveRobot0072`, UART `B3`) — with its limb-port
+  shunt/comparator and 74HC138 decoder hardware as specced in architecture
+  §15.1/§15.3.
 - Oscilloscope, logic analyzer, bench power supply, breadboard + basic
   discrete parts (transistors, resistors) — all confirmed on hand.
 

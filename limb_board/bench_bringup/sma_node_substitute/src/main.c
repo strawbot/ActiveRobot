@@ -22,6 +22,14 @@
 #define BRINGUP_STAGE 3
 #endif
 
+/* This project has no stm32f4xx_it.c, so without this the startup file's
+ * weak default (an infinite loop) handles SysTick -- HAL_Init() enables
+ * that interrupt unconditionally, so the whole firmware would hang on the
+ * first tick, 1 ms after boot. */
+void SysTick_Handler(void) {
+    HAL_IncTick();
+}
+
 #define LIMB_UART_BAUD 250000u /* architecture §2/§15.1 */
 
 static UART_HandleTypeDef huart1;
@@ -166,6 +174,21 @@ static size_t strlen_(const char *s) {
     return n;
 }
 
+static void console_put_u32(uint32_t v) {
+    char buf[11];
+    int i = (int)sizeof(buf);
+    buf[--i] = '\0';
+    if (v == 0) {
+        buf[--i] = '0';
+    } else {
+        while (v > 0) {
+            buf[--i] = (char)('0' + (v % 10));
+            v /= 10;
+        }
+    }
+    HAL_UART_Transmit(&huart2, (const uint8_t *)&buf[i], (uint16_t)(sizeof(buf) - 1 - (size_t)i), 100);
+}
+
 static void console_puts(const char *s) {
     HAL_UART_Transmit(&huart2, (const uint8_t *)s, (uint16_t)strlen_(s), 100);
 }
@@ -176,6 +199,7 @@ static void stage1_loopback(void) {
     static const uint8_t pattern[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     uint8_t rx[8];
     uint32_t ok = 0, fail = 0;
+    uint32_t last_print = HAL_GetTick();
 
     for (;;) {
         HAL_UART_Transmit(&huart1, pattern, sizeof(pattern), 50);
@@ -194,10 +218,17 @@ static void stage1_loopback(void) {
         } else {
             fail++;
         }
+        if (HAL_GetTick() - last_print >= 1000) {
+            last_print = HAL_GetTick();
+            console_puts("ok=");
+            console_put_u32(ok);
+            console_puts(" fail=");
+            console_put_u32(fail);
+            console_puts("\r\n");
+        }
         HAL_GPIO_TogglePin(LED_PORT, LED_PIN);
         HAL_Delay(fail > 0 ? 50 : 200); /* fast blink on any mismatch so far */
     }
-    (void)ok;
 }
 
 /* ================= Stage 2: current-pulse test ================= */

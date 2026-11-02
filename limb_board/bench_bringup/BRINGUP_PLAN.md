@@ -113,7 +113,10 @@ board, not this breadboard stage) in series with the current path.
 
 **Pass:** pulses appear only during intended "0" bits/start bit, idle
 period shows ~0 mA, pulse amplitude and width match the 10–20 mA / UART
-bit-time expectation from protocol §3.
+bit-time expectation from protocol §3. Also sweep the bench supply across
+a range (not just ~20 V) while doing this and note what breaks first — see
+"Voltage dependencies" below; this is the cheapest stage to gather that
+data in.
 
 ### Stage 3 — full frame + CRC round trip
 
@@ -151,6 +154,38 @@ discovery algorithm end-to-end, not just a single node's frame handling.
 **Pass:** discovery on the test shoulder returns exactly 2 positions with
 correct PING results, and removing the second node's power makes discovery
 correctly stop at 1.
+
+## Voltage dependencies (bus voltage is not yet fixed)
+
+Per the sibling protocol-design session: the 20–21 V figure used elsewhere
+in this plan is a current bench value, not a settled constant — final bus
+voltage trades off against time-slot count (higher voltage → shorter
+on-time per muscle → more slots fit a 20 ms frame → fewer nodes needed, or
+the reverse) and will be tuned at the bench. Everything below is wired or
+sized against *today's* ~20 V figure; this table is what to re-check before
+treating any of it as final, and what to actually measure while stages 2/3
+are on the bench anyway.
+
+| Item | Why it's voltage-dependent | What to do |
+|---|---|---|
+| Comparator threshold (trimpot divider, new stage above) | If the current-sink is a plain resistor, pulse amplitude is I ≈ V_bus / R_sink — it scales with bus voltage. A trip point tuned for "10–20 mA at 20 V" will misread presence at a different bench voltage. **Most urgent** — this is being actively wired. | Prefer a current-regulated sink (not a plain resistor) if parts allow, so pulse amplitude stays ~constant across the sweep. Otherwise treat the pot as "re-tune per voltage," not a one-time setting, and say so on the breadboard/BOM note. |
+| Downstream divider into UART RX (120 kΩ/22 kΩ, architecture §2) | Fixed ratio (÷6.45, i.e. ×0.155): at 20 V → ~3.10 V into the RX pin. Below ~13 V the divided output drops under a typical 3.3 V-logic V_IH (~2.0 V) and framing degrades; above ~21.3 V it exceeds 3.3 V and risks the pin's absolute-max rating (not 5 V-tolerant unless confirmed otherwise). | Safe window with this ratio is roughly **13–21 V bus**. If the voltage tuning lands outside that, the divider ratio needs to change, not just the pot. |
+| Hold-up capacitor sizing | Stored energy is ½CV², sized against ~20–21 V. Lower bus voltage can starve node logic during the quiet window even though the ratio looks fine on paper. | No specific C value in this plan yet — flag for whoever sizes it, and re-check by experiment if bench testing goes meaningfully below ~20 V. |
+| Pulse-ceiling clamp (4.0 ms, `FIRMWARE_NOTES.md`) | Thermal/energy-derived at a specific operating voltage. Not a bench-bringup fix. | Note only: this constant needs re-deriving once a real operating voltage is chosen, not before. |
+| Gate-clamp zener on the P-FET chain-isolation switch (~12 V, architecture) | Only at risk if voltage sweeps go *up* from 21 V, not down. | Check this first if the bench sweep goes above 21 V; not a concern for downward sweeps. |
+
+**Fine as-is:** the capacitor-coupled gate timeout RC network runs off the
+3.3 V logic rail, not the bus — no voltage-range dependency, no change
+needed.
+
+**Practical ask folded into Stage 2/3:** while bringing up the current-pulse
+and frame round-trip stages, sweep the bench supply across a reasonable
+range (not just 20 V) and record what breaks first (comparator misread,
+RX divider out of range, logic brownout) — that's the actual data that
+answers "what's the acceptable bus-voltage range," not a number picked in
+advance. Record constants-tuned-at-which-voltage here as that data comes in,
+so whoever settles the final operating voltage knows exactly what to
+re-check.
 
 ## Protocol §9 open items — what this resolves vs. what stays open
 

@@ -535,3 +535,35 @@ so its own per-port shunt/comparator (§15.3) and port-select decoder
 The node side's current-sink stage is the smaller, cheaper piece to
 breadboard fresh alongside whichever STM32 substitute is used for this
 first pass.
+
+## 11. Future extension (not needed now): multi-level signalling
+
+Idea, not a plan — flagged for later, not something the current bring-up
+work should chase. §1/§3 use binary OOK on the upstream current link: one
+comparator, one threshold, one bit per symbol. The same current-sense path
+could instead carry multiple discrete current levels per symbol — e.g. two
+comparators at two thresholds classify the pulse into one of four levels,
+carrying 2 bits per symbol instead of 1, roughly doubling the effective
+upstream bitrate without changing the symbol rate. This is the same idea as
+PAM-4 line coding used in high-speed SerDes links.
+
+Cost of going this route, which is why it's deferred rather than designed
+now:
+
+- The node's current-sink stage would need to source several distinct,
+  well-controlled current levels (e.g. a small resistor-selectable sink
+  bank or a crude DAC) instead of just on/off — materially more analog
+  complexity than §3's one-transistor-one-resistor sink.
+- Each extra level eats into noise margin: four levels packed into the same
+  current range the bench work is already characterizing (§10's voltage
+  sweep) leaves thinner margin per level than today's single on/off
+  threshold, right as that same bring-up work is finding how much margin
+  the link actually has across the voltage range. Multi-level signalling
+  should not be attempted before that margin is well understood at the
+  simpler binary encoding.
+- The controller side needs one comparator (or an ADC read) per added
+  level, so the "existing comparator" gap §10 already identified compounds
+  instead of being a one-time fix.
+
+Worth a second look once the binary link is solid and higher upstream
+bitrate is actually a bottleneck — not before.

@@ -202,9 +202,21 @@ static void stage1_loopback(void) {
     uint32_t last_print = HAL_GetTick();
 
     for (;;) {
-        HAL_UART_Transmit(&huart1, pattern, sizeof(pattern), 50);
-        HAL_StatusTypeDef st = HAL_UART_Receive(&huart1, rx, sizeof(rx), 50);
-        int match = (st == HAL_OK);
+        /* One byte at a time, not a bulk Transmit() then Receive(): on a
+         * real wire loopback the RX side receives each byte as it's sent,
+         * concurrently with the blocking Transmit() call above it. A bulk
+         * Receive() afterward starts polling only once all 8 bytes have
+         * already landed and overwritten DR (1-byte deep) seven times
+         * over, so it only ever sees the last byte and times out waiting
+         * for the rest. */
+        int match = 1;
+        for (size_t i = 0; i < sizeof(pattern); i++) {
+            HAL_UART_Transmit(&huart1, &pattern[i], 1, 50);
+            if (HAL_UART_Receive(&huart1, &rx[i], 1, 50) != HAL_OK) {
+                match = 0;
+                break;
+            }
+        }
         if (match) {
             for (size_t i = 0; i < sizeof(pattern); i++) {
                 if (rx[i] != pattern[i]) {

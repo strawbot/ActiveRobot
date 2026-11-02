@@ -29,7 +29,8 @@ controller side — it is not just a wiring task. This is bench-bringup item
 
 ## Bench inventory assumed
 
-- 1x Nucleo-F446RE (user-confirmed; see pin table). Stage 4 (discovery
+- 1x Nucleo-F446RE (user-confirmed; see pin table) — bench-labeled
+  **board 007**, the substitute node for stages 1–3. Stage 4 (discovery
   against a second node) needs a second node-side board — not yet on hand,
   flagged as a materials gap, not a blocker for stages 1–3.
 - NanoR4 board (the real controller), with its limb-port shunt/comparator

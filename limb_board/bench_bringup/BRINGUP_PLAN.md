@@ -125,14 +125,18 @@ data in.
 
 Two steps, cheapest first:
 
-1. **Protocol-only checkpoint (optional, no NanoR4 needed):** if a second
-   Nucleo-F446RE becomes available, use it as a bench stand-in controller
-   driving a canned downstream frame at 3.3 V logic directly into the
-   node's USART1_RX, skipping the 21 V physical layer entirely. Validates
-   frame parsing (§2), CRC-8/SMBUS (§2, check value `0xF4` for
-   `"123456789"`), and PING/CALIBRATE/SET dispatch (§4) in isolation from
-   the analog work above. Not required if stage 3 goes straight to the
-   real NanoR4.
+1. **Protocol-only checkpoint — DONE (2026-11-02):** ran this against the
+   real NanoR4 (board 007) instead of a second Nucleo, as a disposable
+   Arduino-framework firmware (`limb_board/bench_bringup/
+   limb_controller_bench/`) sending a canned PING directly into the
+   node's USART1_RX at 3.3 V logic, skipping the 21 V physical layer
+   entirely. **Passed**: NanoR4 `ok=86 fail=16 got=6` (all fails were
+   before the node firmware was up, zero since), node `seen=93 good=81`.
+   Validates frame parsing (§2), CRC-8/SMBUS (§2, check value `0xF4` for
+   `"123456789"`), and PING dispatch (§4) in isolation from the analog
+   work above. Board 007 is running this disposable firmware, not its
+   real TimbreOS build — reflash that back before any other use of the
+   board.
 2. **Real controller:** wire the node into the actual NanoR4 limb port
    (downstream voltage divider per architecture §2, 120 kΩ/22 kΩ into the
    node's UART RX) and the Stage 2 current-sink stage's output through the

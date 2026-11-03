@@ -788,6 +788,11 @@ all, now with a number behind it instead of just the mechanism.
 
 ### 9.10 Raising the baud rate -- tried, reverted, and why
 
+> **Update:** the verdict below ("not a safe, isolated knob") held for the
+> node's old byte-at-a-time RX. With the node's RX on DMA (§9.13) 500000
+> and 1000000 both pass every transfer test; only 2000000 still fails.
+> The original text is kept as the record of what was found first.
+
 §9.7 named the raw baud rate as the real next limit once pipelining
 closed the gap to it. Tried raising it on the bench rig: doubled
 (500000) and quadrupled (1000000) `LIMB_UART_BAUD` on both boards
@@ -876,7 +881,18 @@ each needs only one `BOOT_CHECK`-sector-sized erase of `APP_UPPER`
 127 KB (130048 bytes) is 1024 bytes under one 128 KB sector, just
 barely still a single-sector case on this board's layout.
 
-### 9.12 DMA RX on board-Nucleo446 -- attempted, reverted, real bug found
+### 9.12 DMA RX on board-Nucleo446 -- first attempt (reverted; diagnosis was wrong, see §9.13)
+
+> **Correction (§9.13 has the full story):** the "working theory" below --
+> that this was the frame-assembler resync gap -- was **wrong as the
+> cause**. The actual bug was in my own port: an undersized second
+> buffer (a 256-byte `limb_rxq` between the DMA ring and the assembler,
+> into which each HT interrupt drained ~1000 bytes through `byteq.c`'s
+> no-overflow-check `pushbq()`). It was found by being asked whether the
+> code double-buffers. The assembler's lack of a resync is still a real
+> gap (it is why the link wedges until reset after *any* corrupted
+> frame), but it was the amplifier here, not the trigger. The SWD
+> observations below are accurate; the inference drawn from them is not.
 
 §9.10's overrun finding pointed at the obvious hardware fix: the node's
 USART1 RX was byte-at-a-time interrupt-driven (one RXNE interrupt per
@@ -915,7 +931,7 @@ limb_bus.c`'s own maintenance-frame counters told a different story:
 `g_limb_bus_maint_ok`/`_bad` showed 2 frames failing their CRC16 check
 for every 1 that passed.
 
-**Working theory, not fully confirmed:** this is likely the same gap
+**Working theory at the time -- superseded, see the correction above:** this is likely the same gap
 §9.10 already flagged, now triggered more easily rather than a new
 defect in the DMA wiring itself. The assembler has no timeout of its
 own -- if a chunk transfer's ack never arrives (the controller's own
@@ -947,3 +963,91 @@ both left the link in the *same* "needs a full reset" state rather than
 degrading gracefully. Closing that gap first (fed on protocol work, not
 wiring) should be the next thing done before retrying either DMA or a
 higher baud rate -- not a parallel option to try instead of it.
+
+### 9.13 DMA RX, done right -- three questions, and what it bought
+
+Three pointed questions after §9.12 (*are you double buffering? is the
+host streaming or one buffer at a time? is the ack timeout too short?*)
+each turned out to matter. Answered from the code:
+
+**1. Double buffering -- yes on the node, and the second stage was the
+bug.** Node RX was DMA ring (2048 B) -> `limb_rxq` (256 B) -> assembler.
+`limb_usart1_dma_drain()` copied each HT batch (~1000 B) into a 256 B
+queue with no overflow check, corrupting every chunk-sized frame (a
+chunk crosses the 1024 B HT boundary mid-frame) -- which also explains
+§9.12's 2-bad-CRC16-per-1-good counters, and the wedge that followed
+(a corrupted length field leaves the assembler waiting for bytes that
+never come). **Fix:** no second stage. `limb_usart1_rx_action()` feeds
+`limb_bus_feed_rx()` straight out of the ring; the ISRs (DMA HT/TC =
+the *count* signal, USART IDLE = the *timeout* signal) only *kick* that
+consumer, and only the consumer moves `dma_rx_head`, so there is no
+ISR/consumer race on it either. On the controller side TX is
+**single-buffered**: one static `tx_maint_buf` (plus a second static
+copy in `limb_bus_send_fw_chunk()` -- a copy chain, not double
+buffering). Pipelined mode stays safe by gating each send on
+TX-complete, which leaves an idle gap between chunks (see below).
+
+**2. Streaming vs. one at a time.** `limb-fw-test`: strictly one chunk
+in flight, wait for its ack. `limb-fw-pipeline`: streams -- the next
+chunk goes as soon as the previous one's bytes have physically left,
+acks counted but not waited on -- but still one buffer at the driver
+level.
+
+**3. Timeouts.** A chunk's ack wait is 200 ms against ~52 ms real
+round trip at 250000 baud: fine. **`END`'s was too short:** 200 ms,
+but when the node falls back to the synchronous 16 KB `UPDATE_META`
+erase (pre-erase only re-arms at boot, so any second-or-later transfer
+without a reboot), the ack legitimately arrives later -- measured
+**205 ms**, 5 ms over, so a transfer that had fully succeeded (data
+SWD-verified) was reported as `FAIL -- timeout`. Raised to 1000 ms in
+`limb_fw_test.c`. `BEGIN`'s 3000 ms covers the slow-path 128 KB sector
+erase, measured 1.0-1.94 s here (inside the part's datasheet range),
+so it has roughly 1 s of margin, not a lot.
+
+**What DMA RX bought -- same 4 KB image, 4 x 1024 B chunks, pipelined,
+both ends set to the same baud, data SWD-verified on every passing row,
+`limb-fw-test`/`-pipeline`/`-redpath`/`-timeout` all passing:**
+
+| Baud | CHUNK phase | TOTAL | Result |
+|---|---|---|---|
+| 250000 (spec) | 174 ms | 185 ms | pass |
+| 500000 | 91 ms | 101 ms | pass |
+| 1000000 | 50 ms | 59 ms | pass |
+| 2000000 | -- | -- | **fail**: pings pass, the first 21-byte `BEGIN` doesn't land, link wedges until reset |
+
+Before DMA RX, 500000 wedged the link under the same burst and 1000000
+received nothing (§9.10). **1000000 (4x the spec rate) is the highest
+rate proven end-to-end**; the repo default stays at the spec 250000
+because this is a direct-wired breadboard bench, not the real
+current-sink/comparator path (still uncharacterized,
+`SMA_Limb_Bus_Protocol.md` §9). Moving both `LIMB_UART_BAUD` constants
+to 1000000 is a one-line change per board.
+
+The 2000000 failure is **not isolated**: it could be the wiring (500 ns
+bit time on jumper wires), NanoR4's RX/TX (still interrupt-per-byte
+through FSP, only small acks come back, but ~5 us per byte is tight), or
+the node. Not enough visibility to say which.
+
+**Next limit, now visible:** at 1000000, 12.5 ms per 1024 B chunk against
+10.4 ms of raw wire time -- the ~2 ms idle gap per chunk (TX-complete ->
+`later()` -> next send) is now ~17% of the chunk time, where at 250000
+it was ~5%. Double-buffering the controller's TX (queue the next frame
+before the last finishes) would close it. Modeled at 1000000, a real 127
+KB image is ~1.8 s and its 80 KB compressed form ~1.1 s (vs. ~5.7 s /
+~3.6 s at 250000, §9.11) -- modeled from the 12.5 ms/KB measured rate
+plus the `END` estimate, not measured at those sizes, and bench-only.
+
+**Still open, and still the thing that turns any transient into an
+outage:** the maintenance-frame assembler has no timeout/resync, so one
+corrupted or lost byte wedges the link until reset (seen again at
+2000000). Worth fixing before relying on any rate above spec.
+
+**Operational hazard learned the hard way during this work:** flashing
+the node over SWD while `UPDATE_META` is pending makes the boot-check
+stub copy the staged *synthetic test image* over the app on reset --
+the node then runs garbage (PC wild, `APP_LOWER`'s header showing the
+test image's size/CRC). It cost one bogus "500000 fails even for ping"
+result before the registers gave it away. The stub did exactly its
+job (an accidental end-to-end proof that copy-down works); the fix is
+procedural: clear `UPDATE_META` (`flash erase_sector 0 1 1`) before
+every reflash, which every flash in this section did after that.

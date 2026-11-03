@@ -470,6 +470,21 @@ and keeps the body a relay rather than a store:
   part of the next discovery/health pass) confirms each node's new version,
   same as §14.4 already describes.
 
+  **Matching nodes do not ACK/NAK individual `CHUNK`s in broadcast mode**,
+  unlike the addressed case above — every matching node replying to the
+  same chunk at once would collide on the shared upstream link, which has
+  no arbitration. The host sends chunks on a fixed cadence instead, with
+  no in-session retry; a chunk a given node missed or failed CRC on just
+  means that node's image ends up incomplete or its final CRC32 check
+  fails, so it never sets its pending-commit marker and stays on its old
+  firmware. This is exactly what the post-broadcast PING pass is for: it
+  is the *only* per-node confirmation that exists for a broadcast session,
+  not an optional extra. Any node whose reported `fw_version` didn't
+  advance is a straggler — re-flash it individually (the addressed path
+  above, which does have per-chunk retry) rather than retrying the
+  broadcast, since broadcast has no way to retry for one node without
+  resending to all of them.
+
 Chunk integrity uses CRC-16 (CRC-16/CCITT-FALSE, poly 0x1021, init
 0xFFFF), not the CRC8 of §2 — these payloads are far larger than a
 muscle-activation frame, so a stronger per-chunk check than CRC8 earns its

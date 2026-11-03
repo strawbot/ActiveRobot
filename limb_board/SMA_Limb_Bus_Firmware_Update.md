@@ -574,3 +574,214 @@ retry semantics don't exist yet (every node would need to reply to the
 same chunk, which the current one-reply-at-a-time model doesn't
 support) -- so there's no real timing model for the broadcast case yet,
 only the single-node, single-bus one measured here.
+
+### 9.6 Bigger chunks, measured ("what gain from Zmodem-sized frames?")
+
+Raised `LIMB_MAINT_CHUNK_MAX` from 128 to 1024 bytes (`limb_bus.h`) --
+Zmodem-sized, per the question that prompted this -- and re-measured on
+a 4096-byte test image (4 chunks at the new size, chosen to keep a
+clean comparison against §9.1's chunk *count*, not just a different
+image entirely):
+
+```
+BEGIN(req+erase+ack)                    =    1 ms
+4x CHUNK(req+write+ack), 1024 B ea      =  207 ms
+END(req+CRC32-readback+write_meta+ack)  =    8 ms
+TOTAL                                    =  226 ms
+```
+
+Two real measurements (128 B and 1024 B chunks) are enough to fit a
+proper per-chunk cost model instead of guessing from one: `T(S) = A +
+B*S`, where `A` is a fixed per-chunk cost (ack dispatch, scheduling) and
+`B` is a combined per-byte cost. Solving against the two data points
+(7.4 ms at S=128 from §9.1-9.2, 51.75 ms at S=1024 above):
+
+```
+A ≈ 1.0 ms/chunk
+B ≈ 0.0495 ms/byte  (≈ 20.2 KB/s)
+```
+
+`B` is the real finding here: it's *higher* than the raw link's pure
+transmission rate (0.04 ms/byte, 25 KB/s) by about 25%. The gap is
+almost certainly flash word-programming time -- `hw_write_range()`
+programs 32-bit words in a loop, and that cost scales with chunk size
+too, not just with frame count. §9.1's original model (fit from one
+data point plus the *assumed* link rate) didn't know this and
+over-stated the expected gain; two real points correct it.
+
+Consequence: **bigger chunks only buy back the `A` term**, which was
+already small (14% of a 128 B chunk's cost, under 2% of a 1024 B
+chunk's). Going from 128 B to 1024 B chunks saves roughly `(P/128 -
+P/1024) * A` -- for the 1024-byte image in §9.1, ~7ms (59ms -> ~52ms,
+~12%, not the ~23% a single-data-point model guessed); for a 32 KB
+image, ~19ms out of ~1.89s (~1%). **Past a few hundred bytes, chunk
+size stops mattering much** -- `B`, not `A`, is now the floor, and
+chunk size doesn't touch `B` at all.
+
+Prerequisite fix made alongside this, not optional: both boards' RX
+byte-queues (`limb_uart.c`/`limb_uart_usart1.c`) were `BQUEUE(32,
+limb_rxq)` -- sized for the original 7-byte bus-mode frames, with a
+stale comment to match, and `byteq.c`'s `pushbq()` has no overflow
+check at all (it silently wraps and corrupts on overflow). 141-byte
+maintenance frames already exceeded that and apparently never hit it in
+practice (the trickle-in-one-byte-at-a-time-plus-`later()`-drain
+pattern keeps the real backlog far below 32 even then) -- but pushing
+chunk size toward 1000+ bytes meant trusting that margin further with
+no actual guarantee behind it. Widened both to 256 as headroom, not a
+proof the backlog can never exceed that either.
+
+### 9.7 The real next lever: don't wait for each chunk's ack
+
+§9.6's `B` (~0.0495 ms/byte) is bytes-on-the-wire plus flash-program
+time -- but *waiting for an ack before sending the next chunk* adds a
+third cost the per-byte model doesn't capture: the full round trip of
+the node receiving, flash-writing, and transmitting its ack back,
+before the controller's own ack-dispatch logic lets the next `CHUNK`
+go out. None of that has to be in the critical path -- the controller
+only actually needs to know the *previous chunk's own bytes* have
+finished transmitting before it's safe to reuse the send buffer
+(`Robot/io/limb_bus/limb_bus.c`'s `tx_maint_buf`, and the FSP driver on
+NanoR4 holds a pointer into it rather than copying, per
+`limb_uart.c`'s own long-standing comment on why a stack buffer there
+would be unsafe) -- nothing about *acks* needs to gate sending.
+
+Added `limb_uart_tx_complete_event` (`board-NanoR4/Board/limb_uart.c`),
+fired on `UART_EVENT_TX_COMPLETE`, and a new CLI word,
+`limb-fw-pipeline`, that streams every `CHUNK` gated only on that event
+-- not on `MAINT_FW_ACK` -- while still counting whatever acks arrive
+asynchronously (a diagnostic, not a gate), and still waits for `END`'s
+own ack as the one pass/fail gate that matters, exactly as the real
+protocol already requires. **This is a bench-only exploration, not a
+proposed protocol change**: it deliberately trusts the wire during the
+burst, where the real `MAINT_FW_CHUNK` ack/retry design (protocol §8.4)
+exists specifically to not have to. See the file's own header comment.
+
+**Measured, same 4096-byte image, 4 chunks at 1024 B, reset between
+runs so both start from the same pre-erased state:**
+
+```
+                         wait-for-ack (§9.6)   pipelined (gated on TX-complete)
+BEGIN                           1 ms                   1 ms
+4x CHUNK                      207 ms                 174 ms
+END                             8 ms                   8 ms
+TOTAL                         226 ms                 185 ms
+```
+
+~16% faster on the `CHUNK` phase, ~18% overall. Confirmed via SWD
+readback (same discipline as every other measurement in this doc, not
+just trusting the printed `PASS`) that `UPDATE_META` and `APP_UPPER`'s
+header and first 16 bytes matched the sent image exactly -- **despite
+only 3 of the 4 chunks' acks having arrived by the time `END` was
+sent**, printed by the test itself as a diagnostic. Nothing was lost;
+the controller genuinely moved ahead of the node's replies and the data
+still landed correctly, on this short, clean, direct-wired bench link.
+
+**Why ~43.5 ms/chunk (174/4), not less:** that's within a few percent
+of pure transmission time for a 1037-byte wire frame at the raw
+250000-baud rate (1037/25000 = 41.5 ms) -- i.e. pipelining removed
+essentially *all* of the node's response-path latency from the
+critical path, leaving mostly just "how long it takes this MCU to push
+these bytes out of its own UART." **That is the real next limit**: not
+the ack round-trip (gone), not chunk-count overhead (already small per
+§9.6), but the raw bit rate of the link itself. The only ways past it
+from here are a higher baud rate, or less overhead per byte sent
+(already only ~1.25% at 1024 B chunks -- not much left to gain there).
+
+**Caveat on raising the baud rate, flagged rather than tried:**
+`SMA_Limb_Bus_Protocol.md` §9 already lists "achievable upstream baud
+rate is unmeasured" as an open item, bounded by the real current-sink/
+comparator signal path's settling time -- not yet built. This bench
+rig's direct GPIO-to-GPIO wiring at 250000 baud says nothing about what
+that real analog path can sustain; a bench-measured higher baud on
+*this* wiring would not transfer to the real hardware's eventual signal
+path, and testing it here risks a false sense of margin. Raising the
+baud rate is the next lever, but it has to be characterized on the real
+signal path, not this bench's direct wires, before it means anything.
+
+### 9.8 Where this leaves the floor
+
+Stacking every change in this session in order -- background-prepared
+flash (§9.1-9.2), 1024-byte chunks (§9.6), and pipelined sending
+(§9.7) -- against the original, fully-naive 128-byte-chunk-with-erase-
+and-wait baseline: **1243 ms -> 185 ms for the same scale of transfer**
+(the 1024-byte image's original number against the 4096-byte image's
+final one is a 4x-bigger payload in *less* time than the original
+1-byte-fourth-the-size transfer took). None of these changes moved a
+single byte faster on the wire; they only stopped paying costs that
+didn't need to be in the critical path at all. What's left -- pipelined
+`CHUNK`'s ~43.5 ms per 1024 B -- is now genuinely bytes-on-the-wire
+limited, within a few percent of this bench's 250000-baud link's
+theoretical maximum. The next real limit is the baud rate itself, and
+answering "how much higher can it go" needs the real signal path
+characterized, which is still open work, not a bench software change.
+
+### 9.9 Broadcast timing, now that §9.5's gap is resolved
+
+`SMA_Limb_Bus_Protocol.md` §8.4 (commit `72916c6`) resolved the gap §9.5
+flagged: matching nodes do **not** ACK/NAK `CHUNK` in broadcast mode at
+all (simultaneous replies from every matching node would collide on the
+shared, unarbitrated upstream link) -- the host sends chunks on a fixed
+cadence with no in-session retry, and the post-broadcast PING pass is
+the only per-node correctness check that exists. A straggler gets
+re-flashed individually, never re-broadcast.
+
+That rule turns out to make broadcast's timing *simpler* to model than
+the addressed case, not harder, because it's structurally the same
+thing §9.7's `limb-fw-pipeline` experiment already measured: no
+per-chunk ack in the critical path, bytes sent at a steady cadence. The
+difference is *why* there's no ack -- §9.7 chose to ignore acks that
+would have arrived; broadcast mode has no acks to ignore in the first
+place, by design, for a different reason (collision avoidance, not
+speed) -- but the resulting wire timing is the same shape.
+
+**Broadcast's per-chunk cadence floor is therefore §9.7's measured
+~43.5 ms per 1024 B** (pure transmission time, since that's what
+pipelining showed the floor to be once ack-waiting is removed): a safe
+fixed cadence just needs to be at least that, since §9.6's model showed
+flash-program time (~9 ms of the ~43.5 ms) finishes well inside one
+transmission window regardless -- a node is never still writing the
+previous chunk by the time the next one's bytes arrive, addressed or
+broadcast, with or without an ack to wait for.
+
+**The one genuinely different thing about broadcast's timing, and the
+actual point of it:** this cadence is paid **once per chunk, for every
+matching node simultaneously** -- not once per node. Updating 1 node or
+10 nodes on the same bus via broadcast costs the *same* transfer time;
+it is not "per-node time x node count" the way serial addressed updates
+on one bus necessarily are (§9.5). For `N` segments sharing a bus, each
+needing `C` chunks:
+
+```
+broadcast transfer time  ≈ BEGIN + C x ~43.5ms + END        (independent of N)
+addressed, serial         ≈ N x (BEGIN + C x ~43.5-51.75ms + END)
+```
+
+**Plus the verification pass, which *is* per-node:** `N` individual
+PING round trips afterward (§4.1, token/bus-mode addressing is still
+per-node -- no broadcast PING exists), to confirm each node's
+`fw_version` actually advanced. This session didn't independently
+time a single PING round trip (only confirmed it completes inside its
+existing 100ms CLI timeout, `limb_bus_cli_ping()`'s
+`after(msec(100), ping_timeout)`) -- §9.6's dispatch-overhead term `A`
+(~1.0 ms, fit from `CHUNK`'s ack-processing cost) is a plausible
+order-of-magnitude stand-in for a PING's own round trip, given similar
+mechanics, but isn't a direct measurement of it and shouldn't be
+quoted as one. Worth a real `get_ticks()`-timed measurement of
+`limb_bus_cli_ping()` before this broadcast estimate is trusted as more
+than a shape.
+
+**So, for a full broadcast update of `N` segments on one bus:**
+
+```
+total ≈ [BEGIN + C x ~43.5ms + END]  +  N x [PING round trip, ~1-2ms order-of-magnitude, not yet measured]
+         \_______ once, all N nodes together _______/     \___ per node, sequential _____/
+```
+
+For any realistic segment count (a handful per limb, not hundreds), the
+one-time broadcast transfer term dominates completely -- the
+verification pass adds single-digit milliseconds times `N`, not
+anything that changes the scale of the result. Broadcasting a real
+image to every segment on a limb should cost about what updating *one*
+of them costs today, plus a cheap confirmation pass -- which is the
+whole reason §14.4's broadcast variant exists in the architecture at
+all, now with a number behind it instead of just the mechanism.

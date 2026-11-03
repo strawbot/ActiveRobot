@@ -87,8 +87,13 @@ typedef struct {
 // recovery with no separate abort/reset message needed. What the token
 // guards against is the other direction: a delayed/duplicated frame
 // from the *old* session arriving after a *new* one has already begun.
-#define LIMB_MAINT_CHUNK_MAX   128U
-#define LIMB_MAINT_PAYLOAD_MAX 136U // CHUNK's token(4) + offset(4) + LIMB_MAINT_CHUNK_MAX
+// 1024, not 128: a deliberate experiment per the Zmodem-sized-frames
+// question -- see limb_board/SMA_Limb_Bus_Firmware_Update.md §9.6 for
+// the measured effect of this change (fewer, bigger chunks -- same
+// per-chunk fixed overhead paid fewer times) and §9.7/9.8 for the next
+// levers tried after it (RX queue depth, pipelining).
+#define LIMB_MAINT_CHUNK_MAX   1024U
+#define LIMB_MAINT_PAYLOAD_MAX 1032U // CHUNK's token(4) + offset(4) + LIMB_MAINT_CHUNK_MAX
 // TYPE + LEN_LO + LEN_HI + payload + CRC16_LO + CRC16_HI
 #define LIMB_MAINT_FRAME_MAX   (3U + LIMB_MAINT_PAYLOAD_MAX + 2U)
 

@@ -785,3 +785,93 @@ image to every segment on a limb should cost about what updating *one*
 of them costs today, plus a cheap confirmation pass -- which is the
 whole reason §14.4's broadcast variant exists in the architecture at
 all, now with a number behind it instead of just the mechanism.
+
+### 9.10 Raising the baud rate -- tried, reverted, and why
+
+§9.7 named the raw baud rate as the real next limit once pipelining
+closed the gap to it. Tried raising it on the bench rig: doubled
+(500000) and quadrupled (1000000) `LIMB_UART_BAUD` on both boards
+(`board-NanoR4/Board/limb_uart.c`, `board-Nucleo446/Board/
+limb_uart_usart1.c` -- both ends must agree).
+
+**1000000 (4x): completely non-functional.** Zero bytes received on
+either side, even for a plain `limb-ping`.
+
+**500000 (2x): worse than it looks.** A plain `limb-ping` worked fine.
+`limb-fw-pipeline`'s sustained chunk burst did not -- and critically, it
+didn't just drop a frame and recover: **the link went completely dead,
+recoverable only by a full device reset**, not by retrying. That's a
+materially different (and worse) failure mode than "some bytes got
+corrupted."
+
+Traced one real, independent bug this surfaced: `limb_uart_usart1.c`'s
+IRQ handler never checked or cleared the USART overrun (ORE) flag.
+Fixed (now clears it) -- a genuine latent gap worth keeping regardless
+of baud rate, since nothing before this ever stressed the link hard
+enough at 250000 to trigger it in ~a hundred prior test runs this
+session. **The fix alone did not make 500000 reliable** -- the burst
+still wedged the link the same way. That points at something deeper:
+`Robot/io/limb_bus/limb_bus.c`'s maintenance-frame assembler has no
+timeout or resync if a bit error corrupts a frame's `LEN` field into
+another *plausible* value (within `LIMB_MAINT_PAYLOAD_MAX`, just
+wrong) -- it would then sit in `RX_MAINT_PAYLOAD` waiting for however
+many bytes that corrupted length claims, indefinitely, if that many
+real bytes never arrive. Not root-caused further than that in this
+pass; flagged as the real next thing to fix before any higher baud rate
+-- or honestly, before trusting 250000 under worse conditions than this
+clean bench wire -- can be trusted either.
+
+**Reverted both boards to 250000** (the architecture-specified rate)
+and re-ran the full test suite (`limb-ping`, `limb-fw-pipeline`,
+`limb-fw-redpath`, `limb-fw-timeout`) to confirm a clean return to the
+known-good baseline -- all pass, same numbers as §9.7's measurement.
+
+This is exactly the caution §9.7 already raised, now with a concrete
+example behind it rather than just a hypothetical: a bench-measured
+baud ceiling on direct GPIO wiring doesn't even survive *this* bench
+reliably past 2x, let alone say anything about the real current-sink/
+comparator signal path. Raising the baud rate is not a safe, isolated
+knob to turn until the frame-assembler resync gap above is closed --
+this found a real protocol-robustness debt, not just a wiring limit.
+
+### 9.11 Image size vs. update time, so the numbers above mean something concrete
+
+Everything in §9.1-9.9 is a *rate*; here's what that rate means for an
+actual image size, using the best configuration proven reliable in
+this pass (1024-byte chunks, pipelined/no-ack-wait sending, both
+regions background-prepared) -- CRC32-readback cost per byte in `END`
+is extrapolated from only two real measurements 4x apart (1024 B -> 4
+ms, 4096 B -> 8 ms, §9.2/§9.6) and should be re-measured directly
+before being trusted at the larger sizes below, flagged rather than
+hidden:
+
+| Image size | Chunks (1024 B) | `BEGIN` | `CHUNK` | `END` | **Total** | Basis |
+|---|---|---|---|---|---|---|
+| 1 KB | 1 | ~2 ms | ~52 ms | ~4 ms | **~58 ms** | modeled (§9.6 single-chunk rate -- pipelining needs >=2 chunks to help at all) |
+| 4 KB | 4 | 1 ms | 174 ms | 8 ms | **185 ms** | **measured** (§9.7) |
+| 8 KB | 8 | ~2 ms | ~348 ms | ~13 ms | **~0.36 s** | modeled |
+| 32 KB | 32 | ~2 ms | ~1392 ms | ~45 ms | **~1.44 s** | modeled |
+| 80 KB (real, compressed -- see below) | 80 | ~2 ms | ~3480 ms | ~109 ms | **~3.59 s** | modeled |
+| 127 KB (real, uncompressed -- see below) | 127 | ~2 ms | ~5525 ms | ~172 ms | **~5.70 s** | modeled |
+
+**80 KB and 127 KB are not hypothetical** -- they're the compressed and
+uncompressed size of a real compiled project firmware `.bin` (close to
+this session's own `nano_r4_limb` build, ~131 KB flash). A simple
+compression pass took it from 127 KB to 80 KB, ~37% smaller -- comfortably
+past the 20%-or-better bar §9.3 set for compression to be worth its
+added complexity, now with a real number behind that bar instead of an
+assumption. Modeled update time drops from **~5.70s to ~3.59s**, a
+~37% reduction that tracks the compression ratio almost exactly --
+because `CHUNK` transfer (linear in bytes moved) now dominates the
+total so completely that compression's benefit comes through almost
+undiluted, exactly the condition §9.3 said would have to hold for
+compression to be worth doing at all. This doesn't change what §9.3
+already flagged as open (where decompression and the integrity check
+have to move to) -- it just says, concretely, what's at stake: roughly
+two seconds per update, per node, for an image this size.
+
+Both real-firmware rows comfortably fit `APP_LOWER_SIZE` (224 KB) and
+each needs only one `BOOT_CHECK`-sector-sized erase of `APP_UPPER`
+(224 KB, and this board's erase unit is 128 KB sectors) to stage --
+127 KB (130048 bytes) is 1024 bytes under one 128 KB sector, just
+barely still a single-sector case on this board's layout.

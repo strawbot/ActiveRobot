@@ -443,7 +443,7 @@ image to one token-held node without needing an address; this formalizes
 the same idea as explicit, chunked, addressed maintenance-mode messages,
 and keeps the body a relay rather than a store:
 
-- `MAINT_FW_BEGIN(address, module_type, fw_version, total_size, whole_image_crc16)`
+- `MAINT_FW_BEGIN(address, module_type, fw_version, total_size, whole_image_crc32)`
   — the node checks `module_type` against its own compiled-in type and
   refuses (session stays closed) if it doesn't match. Defined once here
   rather than twice because the broadcast variant below needs the same
@@ -453,10 +453,14 @@ and keeps the body a relay rather than a store:
   `seq` so the controller (really: the host, with the body relaying) can
   retry just that chunk rather than the whole image. The body holds at most
   one chunk in flight at a time — it never assembles or caches the image.
-- `MAINT_FW_END(address)` — triggers the whole-image CRC check and reboot
-  into the new application that §9.3/§14.2 already specify (the bootloader
-  stays in control until that check passes). No new rule here; this just
-  names the message that triggers behavior already designed.
+- `MAINT_FW_END(address)` — triggers the whole-image CRC32 check against
+  `whole_image_crc32`. On success the node records a pending-commit marker
+  and reboots; a minimal self-check/copy-down stub (never a full
+  persistent bootloader — see `SMA_Limb_Bus_Firmware_Update.md`, which
+  supersedes §9.3/§14.2's bootloader-stays-in-control model) does the
+  actual flash copy and re-validates before starting the new application.
+  No new rule here beyond that pointer; this just names the message that
+  triggers it.
 - **Broadcast variant** (§14.4's "broadcast download", formalized): the same
   three messages sent to a broadcast address instead of one node's address.
   Every node compares the `module_type`/`fw_version` in `MAINT_FW_BEGIN`
@@ -466,13 +470,18 @@ and keeps the body a relay rather than a store:
   part of the next discovery/health pass) confirms each node's new version,
   same as §14.4 already describes.
 
-Chunk and whole-image integrity use CRC-16, not the CRC8 of §2: these
-payloads are far larger than a muscle-activation frame, and a corrupted
-firmware image is a much worse outcome than a dropped muscle pulse (which
-just gets corrected next frame — §13.2's "faults are short-lived" does not
-apply to a bricked node). CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) is a
-reasonable, equally simple choice; no evidence either way yet that a
-stronger check is warranted, same caveat §9 carries for CRC8.
+Chunk integrity uses CRC-16 (CRC-16/CCITT-FALSE, poly 0x1021, init
+0xFFFF), not the CRC8 of §2 — these payloads are far larger than a
+muscle-activation frame, so a stronger per-chunk check than CRC8 earns its
+keep, and 16 bits is transport-only (a bad chunk is retried via its `seq`
+before it ever reaches image-level validation). Whole-image integrity —
+the one check that actually decides whether a device boots or bricks —
+uses **CRC32**, not CRC-16: the cost of a false "valid" on a multi-KB
+image is total device loss, and 32 vs. 16 bits costs nothing meaningful
+on either candidate MCU. See `SMA_Limb_Bus_Firmware_Update.md` for where
+this CRC32 is actually checked (the app's own header, and the
+pending-commit record the boot-check stub verifies before and after
+copying).
 
 ## 9. Open items (tracked, not resolved here)
 

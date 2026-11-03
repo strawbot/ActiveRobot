@@ -8,11 +8,13 @@
  * deadline) -- those belong in the real sma_node firmware, not this bench
  * rig. Not a TimbreOS port.
  *
- * Build one of three stages via -D BRINGUP_STAGE=1|2|3 (see platformio.ini):
+ * Build one of four stages via -D BRINGUP_STAGE=1|2|3|4 (see platformio.ini):
  *   1 = UART loopback      (PA9/D8 wired straight to PA10/D2)
  *   2 = current-pulse test (raw GPIO pulse train on PA9, for scope bring-up
  *       of the breadboarded current-sink stage, no UART involved)
  *   3 = node mode           (wake-ack pulse, then receive/dispatch/reply)
+ *   4 = edge-count margin test (plain GPIO toggle/count on PA9/PA10,
+ *       bypassing UART framing entirely -- see stage4_edge_test() below)
  */
 
 #include "stm32f4xx_hal.h"
@@ -296,15 +298,21 @@ static void stage3_node(void) {
     uint32_t good = 0; /* full frame parsed, CRC OK, reply sent */
     uint32_t last_print = HAL_GetTick();
 
-    for (;;) {
-        /* Real node power-up isn't modeled on this bench rig -- the wake
-         * window (architecture §13.1 step 2) is simulated by looping and
-         * re-announcing periodically rather than waiting for the bus to
-         * actually re-power this board. */
-        link_tx_as_gpio();
-        wake_ack_pulse();
-        link_uart_init(); /* switches PA9/PA10 to USART1 AF7 for the rest of this round */
+    /* Real node power-up isn't modeled on this bench rig -- the wake
+     * window (architecture §13.1 step 2) is a one-shot announce here, not
+     * a continuous re-announce. This used to run every idle pass through
+     * the loop below (every ~10 ms): link_tx_as_gpio()/link_uart_init()
+     * each do several GPIO register writes (MODER/OTYPER/PUPDR/AFR) on
+     * PA9, which is also the controller's RX line -- that churn was
+     * injecting a steady stream of edges the controller's UART picked up
+     * as spurious start bits, swamping the real reply with self-inflicted
+     * noise. One announce at entry is enough; after that USART1 stays in
+     * AF mode permanently. */
+    link_tx_as_gpio();
+    wake_ack_pulse();
+    link_uart_init(); /* switches PA9/PA10 to USART1 AF7 for the rest of this function */
 
+    for (;;) {
         if (!recv_byte(&buf[0], 5)) {
             if (HAL_GetTick() - last_print >= 1000) {
                 last_print = HAL_GetTick();
@@ -346,6 +354,127 @@ static void stage3_node(void) {
     }
 }
 
+/* ================= Stage 4: edge-count margin test =================
+ * Bypasses UART framing entirely: PA9 (D8, link TX) is a free-running GPIO
+ * output, toggled a fixed number of times at a chosen rate; PA10 (D2, link
+ * RX) is a GPIO input with an EXTI interrupt that just counts every edge.
+ * Comparing the far side's edge count against what was actually sent, at
+ * increasing rates, finds the wire's real bandwidth margin independent of
+ * any UART timing assumption. Mirrors the NanoR4 controller's own
+ * board-NanoR4/Board/edge_test.c (D11/D12 via ICU IRQ3) so either board can
+ * drive or count in either direction.
+ *
+ * Line-based text commands over the debug console (USART2):
+ *   tx <count> <half_us>  -- toggle PA9 `count` times, `half_us` between
+ *                            each transition; prints "tx done count=N"
+ *   rxarm                 -- arm PA10's EXTI interrupt, counter reset to 0
+ *   rxclr                 -- reset the counter to 0 without disarming
+ *   rxget                 -- print "edges=N"
+ */
+#define EDGE_RX_PORT GPIOA
+#define EDGE_RX_PIN GPIO_PIN_10
+
+static volatile uint32_t edge_count;
+
+void HAL_GPIO_EXTI_Callback(uint16_t pin) {
+    if (pin == EDGE_RX_PIN) {
+        edge_count++;
+    }
+}
+
+void EXTI15_10_IRQHandler(void) {
+    HAL_GPIO_EXTI_IRQHandler(EDGE_RX_PIN);
+}
+
+static int console_readline(char *buf, size_t max) {
+    size_t n = 0;
+    for (;;) {
+        uint8_t c;
+        if (HAL_UART_Receive(&huart2, &c, 1, HAL_MAX_DELAY) != HAL_OK) {
+            continue;
+        }
+        if (c == '\r') {
+            continue;
+        }
+        if (c == '\n') {
+            buf[n] = '\0';
+            return (int)n;
+        }
+        if (n + 1 < max) {
+            buf[n++] = (char)c;
+        }
+    }
+}
+
+static uint32_t parse_u32(const char **p) {
+    while (**p == ' ') {
+        (*p)++;
+    }
+    uint32_t v = 0;
+    while (**p >= '0' && **p <= '9') {
+        v = v * 10 + (uint32_t)(**p - '0');
+        (*p)++;
+    }
+    return v;
+}
+
+static void edge_tx_burst(uint32_t count, uint32_t half_us) {
+    GPIO_PinState lv = GPIO_PIN_RESET;
+    for (uint32_t i = 0; i < count; i++) {
+        lv = (lv == GPIO_PIN_RESET) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+        HAL_GPIO_WritePin(LINK_TX_PORT, LINK_TX_PIN, lv);
+        delay_us(half_us);
+    }
+    console_puts("tx done count=");
+    console_put_u32(count);
+    console_puts("\r\n");
+}
+
+static void edge_rx_arm(void) {
+    GPIO_InitTypeDef gi = {0};
+    gi.Pin = EDGE_RX_PIN;
+    gi.Mode = GPIO_MODE_IT_RISING_FALLING;
+    gi.Pull = GPIO_NOPULL;
+    HAL_GPIO_Init(EDGE_RX_PORT, &gi);
+    edge_count = 0;
+    HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+    console_puts("armed\r\n");
+}
+
+static void stage4_edge_test(void) {
+    console_puts("stage4: edge-count margin test\r\n");
+    link_tx_as_gpio(); /* PA9 idle-high GPIO output, no UART involved */
+
+    char line[32];
+    for (;;) {
+        console_readline(line, sizeof(line));
+        const char *p = line;
+        if (line[0] == 't' && line[1] == 'x') {
+            p += 2;
+            uint32_t count = parse_u32(&p);
+            uint32_t half_us = parse_u32(&p);
+            edge_tx_burst(count, half_us);
+        } else if (line[0] == 'r' && line[1] == 'x' && line[2] == 'a') {
+            edge_rx_arm();
+        } else if (line[0] == 'r' && line[1] == 'x' && line[2] == 'c') {
+            __disable_irq();
+            edge_count = 0;
+            __enable_irq();
+            console_puts("cleared\r\n");
+        } else if (line[0] == 'r' && line[1] == 'x' && line[2] == 'g') {
+            __disable_irq();
+            uint32_t v = edge_count;
+            __enable_irq();
+            console_puts("edges=");
+            console_put_u32(v);
+            console_puts("\r\n");
+        } else {
+            console_puts("?\r\n");
+        }
+    }
+}
+
 int main(void) {
     HAL_Init();
     SystemClock_Config();
@@ -358,6 +487,8 @@ int main(void) {
     stage1_loopback();
 #elif BRINGUP_STAGE == 2
     stage2_pulse_test();
+#elif BRINGUP_STAGE == 4
+    stage4_edge_test();
 #else
     stage3_node();
 #endif

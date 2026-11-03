@@ -58,6 +58,7 @@ void postmortem_failure(Long reason, uint32_t caller, uint32_t ipsr) {
 }
 
 void postmortem_init(void) {
+    namedAction(thread_beat);
     if (!hw) return;
     have_prev = hw->load(W_MAGIC) == PM_MAGIC;
     if (have_prev)

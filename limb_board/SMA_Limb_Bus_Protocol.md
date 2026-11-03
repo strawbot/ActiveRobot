@@ -505,13 +505,23 @@ copying).
   picked a width/polynomial); revisit only if real-world frame error rates
   on actual hardware turn out to need more than 8 bits of protection — no
   evidence either way yet.
-- **Maintenance-mode byte-level framing** (§8) is intentionally specified
-  only at the message level here (`MAINT_*` names and arguments), unlike
-  §2–4's exact byte layouts. The actual opcode values, a length field (now
-  genuinely needed, unlike token mode's fixed-length frames), and how
-  `MAINT_*` messages nest inside bus mode's own addressed-message envelope
-  (§14.3) are a small, mostly mechanical follow-up once this shape is
-  agreed, not done here.
+- **Maintenance-mode byte-level framing — resolved for `MAINT_FW_*`,
+  still open for the rest of §8:** `Robot/io/limb_bus/limb_bus.h` now
+  defines the actual wire format for `MAINT_FW_BEGIN`/`CHUNK`/`END` (and
+  the node's `MAINT_FW_ACK` reply): a second, variable-length frame shape
+  — `TYPE(1) + LEN_LO(1) + LEN_HI(1) + payload(<=132 bytes) + CRC16_LO(1)
+  + CRC16_HI(1)`, little-endian throughout — distinguished from §2–4's
+  fixed short frames purely by `TYPE` (0x10-0x1F is reserved for this
+  whole family). See that header's own comment for the exact payload
+  layout of each type and the reasoning (why a second frame shape at all,
+  why CRC16 is reused uniformly across BEGIN/CHUNK/END rather than only
+  for CHUNK). Still **not** resolved: `MAINT_OPEN`/`MAINT_CLOSE`/
+  `MAINT_CLI_*` have no byte-level framing yet (only `MAINT_FW_*` does),
+  and none of this says how any `MAINT_*` frame nests inside bus mode's
+  own addressed-message envelope (§14.3) — today's bench rig is a single
+  direct-wired node with no addressing at all, same gap §0 of
+  `SMA_Limb_Bus_Firmware_Update.md` already flags for token-mode
+  chaining.
 - **Maintenance session idle-timeout value** (§8.2) is picked as "a few
   seconds" with no measurement behind it — needs real tuning once a session
   can actually be tried on hardware, against both human typing pauses and

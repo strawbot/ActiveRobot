@@ -1,10 +1,66 @@
 // Robot/io/limb_bus/limb_bus_node.c — see limb_bus_node.h.
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "limb_bus_node.h"
 #include "limb_bus.h"
+#include "limb_bus_update_receiver.h"
 #include "tea.h"
+
+// Little-endian decode -- matches limb_bus.h's MAINT_FW_* payload layout.
+static uint32_t le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static void send_fw_ack(bool ok) {
+    uint8_t status = ok ? 0x00U : 0x01U;
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, &status, 1U);
+}
+
+static void maint_dispatch(void) {
+    const limb_bus_maint_frame_t *f = limb_bus_last_maint_frame();
+
+    switch (f->type) {
+    case LIMB_TYPE_MAINT_FW_BEGIN: {
+        if (f->payload_len != 16U) {
+            send_fw_ack(false);
+            return;
+        }
+        uint32_t module_type = le32(&f->payload[0]);
+        uint32_t fw_version = le32(&f->payload[4]);
+        uint32_t total_size = le32(&f->payload[8]);
+        uint32_t whole_image_crc32 = le32(&f->payload[12]);
+        bool ok = limb_bus_update_begin(module_type, fw_version, total_size, whole_image_crc32);
+        send_fw_ack(ok);
+        break;
+    }
+
+    case LIMB_TYPE_MAINT_FW_CHUNK: {
+        if (f->payload_len < 4U) {
+            send_fw_ack(false);
+            return;
+        }
+        uint32_t offset = le32(&f->payload[0]);
+        bool ok = limb_bus_update_chunk(offset, &f->payload[4], (uint32_t)(f->payload_len - 4U));
+        send_fw_ack(ok);
+        break;
+    }
+
+    case LIMB_TYPE_MAINT_FW_END: {
+        bool ok = limb_bus_update_end();
+        send_fw_ack(ok);
+        // On success, the design doc's §4 model is: ack, then reset, so
+        // the boot-check stub can do the actual copy-down. Left to the
+        // board/caller, not here -- see limb_bus_update_receiver.h's own
+        // note on why a vendor reset primitive doesn't belong in Robot/.
+        break;
+    }
+
+    default:
+        break; // unrecognized maintenance type -- no reply
+    }
+}
 
 static void node_dispatch(void) {
     const limb_bus_frame_t *req = limb_bus_last_frame();
@@ -44,4 +100,5 @@ static void node_dispatch(void) {
 void limb_bus_node_init(void) {
     limb_bus_set_node_role(true);
     when(limb_bus_frame_event, node_dispatch);
+    when(limb_bus_maint_frame_event, maint_dispatch);
 }

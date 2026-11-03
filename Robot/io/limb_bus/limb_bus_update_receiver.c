@@ -85,10 +85,17 @@ static bool staged_image_crc32(uint32_t *out_crc) {
         if (n > READBACK_CHUNK) n = READBACK_CHUNK;
         if (!g_hw.read_range(off, buf, n)) return false;
 
-        // Zero out whatever part of the crc32 field falls in this piece.
-        uint32_t ov_start = (field_off > off) ? field_off - off : 0;
-        uint32_t ov_end = (field_end < off + n) ? field_end - off : n;
-        if (ov_start < ov_end) memset(buf + ov_start, 0, ov_end - ov_start);
+        // Zero out whatever part of the crc32 field falls in this piece,
+        // if any -- the overlap check has to come first: once off is
+        // past field_end, "field_end - off" below would underflow (both
+        // are uint32_t) into a huge length and hand memset() a bogus
+        // size instead of just correctly finding no overlap.
+        uint32_t chunk_end = off + n;
+        if (field_off < chunk_end && field_end > off) {
+            uint32_t ov_start = (field_off > off) ? field_off - off : 0;
+            uint32_t ov_end_abs = (field_end < chunk_end) ? field_end : chunk_end;
+            memset(buf + ov_start, 0, ov_end_abs - off - ov_start);
+        }
 
         crc = crc32_raw(crc, buf, n);
     }

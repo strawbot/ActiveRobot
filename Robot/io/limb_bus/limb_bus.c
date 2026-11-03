@@ -27,6 +27,20 @@ static uint8_t crc8(const uint8_t *data, size_t len) {
     return crc;
 }
 
+// CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, not reflected) -- the
+// maintenance-frame transport check, see limb_bus.h's header comment on
+// the MAINT_FW_* frame family.
+static uint16_t crc16(const uint8_t *data, size_t len) {
+    uint16_t crc = 0xFFFFU;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= (uint16_t)data[i] << 8;
+        for (int bit = 0; bit < 8; bit++) {
+            crc = (crc & 0x8000U) ? (uint16_t)((crc << 1) ^ 0x1021U) : (uint16_t)(crc << 1);
+        }
+    }
+    return crc;
+}
+
 // A frame's payload length depends on TYPE *and* direction: a request
 // (controller -> node) and its reply (node -> controller) carry different
 // payload sizes for the same TYPE byte (protocol SS4). The receive
@@ -61,14 +75,34 @@ static uint8_t payload_len_for_type(uint8_t type) {
 }
 
 // ── receive assembly ────────────────────────────────────────────
-typedef enum { RX_TYPE, RX_FRAME_CNT, RX_PAYLOAD, RX_CRC } rx_state_t;
+// RX_TYPE is shared by both frame shapes -- it's the one byte that
+// decides which state path follows (LIMB_TYPE_IS_MAINT). RX_FRAME_CNT.
+// .RX_CRC are the short (bus-mode) frame's states, unchanged from
+// before this file grew maintenance frames; RX_MAINT_* are the new,
+// variable-length maintenance-frame states.
+typedef enum {
+    RX_TYPE, RX_FRAME_CNT, RX_PAYLOAD, RX_CRC,
+    RX_MAINT_LEN_LO, RX_MAINT_LEN_HI, RX_MAINT_PAYLOAD,
+    RX_MAINT_CRC_LO, RX_MAINT_CRC_HI,
+} rx_state_t;
 static rx_state_t rx_state;
 static uint8_t rx_buf[LIMB_BUS_FRAME_MAX];
 static uint8_t rx_len;  // bytes accumulated so far in rx_buf (TYPE..payload)
 static uint8_t rx_plen; // payload length for the frame in progress
 
+// rx_maint_buf holds TYPE+LEN_LO+LEN_HI+payload (everything crc16()
+// covers) as it arrives; rx_maint_len is the declared payload length
+// from LEN_LO/LEN_HI, rx_maint_got the payload bytes received so far.
+static uint8_t rx_maint_buf[3U + LIMB_MAINT_PAYLOAD_MAX];
+static uint16_t rx_maint_len;
+static uint16_t rx_maint_got;
+static uint8_t rx_maint_crc_lo;
+
 Event limb_bus_frame_event;
 static limb_bus_frame_t last_frame;
+
+Event limb_bus_maint_frame_event;
+static limb_bus_maint_frame_t last_maint_frame;
 
 static void rx_reset(void) {
     rx_state = RX_TYPE;
@@ -79,6 +113,8 @@ static void rx_reset(void) {
 static uint32_t g_limb_bus_frames_ok, g_limb_bus_frames_bad;
 static uint8_t g_last_bad_buf[LIMB_BUS_FRAME_MAX];
 static uint8_t g_last_bad_len, g_last_bad_got, g_last_bad_want;
+
+static uint32_t g_limb_bus_maint_ok, g_limb_bus_maint_bad;
 
 void limb_bus_bind_hw(const limb_bus_hw_t *ops) {
     hw = ops;
@@ -93,6 +129,11 @@ void limb_bus_feed_rx(uint8_t byte) {
     case RX_TYPE:
         if (byte == 0x00U || byte == 0xFFU) {
             return; // protocol SS4: deliberately unused TYPE values
+        }
+        if (LIMB_TYPE_IS_MAINT(byte)) {
+            rx_maint_buf[0] = byte;
+            rx_state = RX_MAINT_LEN_LO;
+            break;
         }
         rx_plen = payload_len_for_type(byte);
         rx_buf[0] = byte;
@@ -135,6 +176,56 @@ void limb_bus_feed_rx(uint8_t byte) {
         rx_reset();
         break;
     }
+
+    case RX_MAINT_LEN_LO:
+        rx_maint_buf[1] = byte;
+        rx_state = RX_MAINT_LEN_HI;
+        break;
+
+    case RX_MAINT_LEN_HI:
+        rx_maint_buf[2] = byte;
+        rx_maint_len = (uint16_t)(rx_maint_buf[1] | ((uint16_t)byte << 8));
+        rx_maint_got = 0;
+        if (rx_maint_len > LIMB_MAINT_PAYLOAD_MAX) {
+            // Can't possibly be a well-formed frame -- resync on TYPE
+            // rather than walking off the end of rx_maint_buf.
+            g_limb_bus_maint_bad++;
+            rx_reset();
+            break;
+        }
+        rx_state = (rx_maint_len > 0U) ? RX_MAINT_PAYLOAD : RX_MAINT_CRC_LO;
+        break;
+
+    case RX_MAINT_PAYLOAD:
+        rx_maint_buf[3U + rx_maint_got++] = byte;
+        if (rx_maint_got == rx_maint_len) {
+            rx_state = RX_MAINT_CRC_LO;
+        }
+        break;
+
+    case RX_MAINT_CRC_LO:
+        rx_maint_crc_lo = byte;
+        rx_state = RX_MAINT_CRC_HI;
+        break;
+
+    case RX_MAINT_CRC_HI: {
+        size_t hdr_len = 3U + (size_t)rx_maint_len;
+        uint16_t want = crc16(rx_maint_buf, hdr_len);
+        uint16_t got = (uint16_t)(rx_maint_crc_lo | ((uint16_t)byte << 8));
+        if (want == got) {
+            last_maint_frame.type = rx_maint_buf[0];
+            last_maint_frame.payload_len = rx_maint_len;
+            for (uint16_t i = 0; i < rx_maint_len; i++) {
+                last_maint_frame.payload[i] = rx_maint_buf[3U + i];
+            }
+            g_limb_bus_maint_ok++;
+            (*limb_bus_maint_frame_event)();
+        } else {
+            g_limb_bus_maint_bad++;
+        }
+        rx_reset();
+        break;
+    }
     }
 }
 
@@ -154,10 +245,18 @@ void limb_bus_debug_status(void) {
         print(" want="); printDec0(g_last_bad_want);
         printCr();
     }
+    print("limb_bus: maint_ok="); printDec0(g_limb_bus_maint_ok);
+    print(" maint_bad="); printDec0(g_limb_bus_maint_bad);
+    print(" last maint type="); printDec0(last_maint_frame.type);
+    printCr();
 }
 
 const limb_bus_frame_t *limb_bus_last_frame(void) {
     return &last_frame;
+}
+
+const limb_bus_maint_frame_t *limb_bus_last_maint_frame(void) {
+    return &last_maint_frame;
 }
 
 // ── send ────────────────────────────────────────────────────────
@@ -180,6 +279,65 @@ void limb_bus_send_frame(uint8_t type, uint8_t frame_cnt, const uint8_t *payload
     if (hw && hw->send) {
         hw->send(tx_buf, crc_len + 1U);
     }
+}
+
+// Static for the same reason as tx_buf above -- the board's send() hook
+// may only retain a pointer for its TX-empty interrupt to drain from
+// later. One maintenance frame in flight at a time (protocol §8.4's
+// "body holds at most one chunk in flight") is all this ever needs.
+static uint8_t tx_maint_buf[3U + LIMB_MAINT_PAYLOAD_MAX + 2U];
+
+void limb_bus_send_maint_frame(uint8_t type, const uint8_t *payload, uint16_t len) {
+    if (len > LIMB_MAINT_PAYLOAD_MAX) {
+        return;
+    }
+    tx_maint_buf[0] = type;
+    tx_maint_buf[1] = (uint8_t)(len & 0xFFU);
+    tx_maint_buf[2] = (uint8_t)(len >> 8);
+    for (uint16_t i = 0; i < len; i++) {
+        tx_maint_buf[3U + i] = payload[i];
+    }
+    size_t hdr_len = 3U + (size_t)len;
+    uint16_t crc = crc16(tx_maint_buf, hdr_len);
+    tx_maint_buf[hdr_len] = (uint8_t)(crc & 0xFFU);
+    tx_maint_buf[hdr_len + 1U] = (uint8_t)(crc >> 8);
+    if (hw && hw->send) {
+        hw->send(tx_maint_buf, hdr_len + 2U);
+    }
+}
+
+// Little-endian encode -- matches limb_bus.h's MAINT_FW_* payload layout.
+static void put_le32(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v & 0xFFU);
+    p[1] = (uint8_t)((v >> 8) & 0xFFU);
+    p[2] = (uint8_t)((v >> 16) & 0xFFU);
+    p[3] = (uint8_t)((v >> 24) & 0xFFU);
+}
+
+void limb_bus_send_fw_begin(uint32_t module_type, uint32_t fw_version,
+                             uint32_t total_size, uint32_t whole_image_crc32) {
+    uint8_t payload[16];
+    put_le32(&payload[0], module_type);
+    put_le32(&payload[4], fw_version);
+    put_le32(&payload[8], total_size);
+    put_le32(&payload[12], whole_image_crc32);
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_BEGIN, payload, sizeof(payload));
+}
+
+void limb_bus_send_fw_chunk(uint32_t offset, const uint8_t *data, uint16_t len) {
+    static uint8_t payload[4U + LIMB_MAINT_CHUNK_MAX];
+    if (len > LIMB_MAINT_CHUNK_MAX) {
+        return;
+    }
+    put_le32(&payload[0], offset);
+    for (uint16_t i = 0; i < len; i++) {
+        payload[4U + i] = data[i];
+    }
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_CHUNK, payload, (uint16_t)(4U + len));
+}
+
+void limb_bus_send_fw_end(void) {
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_END, (const uint8_t *)0, 0U);
 }
 
 static uint8_t next_frame_cnt;

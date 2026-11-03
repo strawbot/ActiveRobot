@@ -34,6 +34,67 @@ typedef struct {
     uint8_t payload_len;
 } limb_bus_frame_t;
 
+// ── Maintenance-mode frames (MAINT_FW_BEGIN/CHUNK/END, SMA_Limb_Bus_
+// Protocol.md §8.4) ─────────────────────────────────────────────────────
+//
+// A second, variable-length frame format, deliberately separate from the
+// fixed TYPE+FRAME_CNT+payload(<=4)+CRC8 format above: a firmware chunk
+// is far larger than anything PING/CALIBRATE/SET ever carries, and
+// widening the frame-level assembler's one shared buffer/state machine
+// to the chunk size for every frame would cost RAM and a CRC8-vs-CRC16
+// branch on every single PING too. This was the open "maintenance-mode
+// byte-level framing" item in SMA_Limb_Bus_Protocol.md §9 -- resolved
+// here. Both formats are distinguished purely by TYPE: 0x01-0x03 (above)
+// means the fixed short frame follows; 0x10-0x1F means this one does.
+// They share one physical byte stream and one limb_bus_feed_rx() entry
+// point, same wire, same UART, just two frame shapes on it.
+//
+// Wire layout: TYPE(1) + LEN_LO(1) + LEN_HI(1) + payload(LEN bytes,
+// LEN <= LIMB_MAINT_PAYLOAD_MAX) + CRC16_LO(1) + CRC16_HI(1), all
+// little-endian. CRC16 is CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF,
+// not reflected) over TYPE+LEN_LO+LEN_HI+payload -- the same variant
+// SMA_Limb_Bus_Protocol.md §8.4 already names for MAINT_FW_CHUNK's
+// transport integrity; reused uniformly across all four MAINT_FW_* types
+// here rather than inventing a second transport check just for
+// BEGIN/END, which are both small and no less worth protecting in
+// transit. This is purely a transport-layer check -- it catches a
+// mangled byte on the wire. The check that actually decides whether a
+// device boots or bricks is the whole-image CRC32 in
+// limb_bus_update_receiver.c's limb_bus_update_end(), unrelated to this
+// one.
+//
+// MAINT_FW_BEGIN payload (16 bytes): module_type(u32) + fw_version(u32)
+//   + total_size(u32) + whole_image_crc32(u32), all little-endian.
+// MAINT_FW_CHUNK payload (4 + up to LIMB_MAINT_CHUNK_MAX bytes):
+//   offset(u32 little-endian) + up to LIMB_MAINT_CHUNK_MAX bytes of data.
+// MAINT_FW_END payload: empty (0 bytes).
+// MAINT_FW_ACK payload (1 byte): status, 0 = ok, nonzero = failed. Sent
+//   by the node in reply to each of the three requests above -- the host
+//   sends one at a time and waits for this, per protocol §8.4's "body
+//   holds at most one chunk in flight at a time."
+#define LIMB_MAINT_CHUNK_MAX   128U
+#define LIMB_MAINT_PAYLOAD_MAX 132U // CHUNK's offset(4) + LIMB_MAINT_CHUNK_MAX
+// TYPE + LEN_LO + LEN_HI + payload + CRC16_LO + CRC16_HI
+#define LIMB_MAINT_FRAME_MAX   (3U + LIMB_MAINT_PAYLOAD_MAX + 2U)
+
+#define LIMB_TYPE_MAINT_FW_BEGIN 0x10U
+#define LIMB_TYPE_MAINT_FW_CHUNK 0x11U
+#define LIMB_TYPE_MAINT_FW_END   0x12U
+#define LIMB_TYPE_MAINT_FW_ACK   0x18U
+
+// LIMB_TYPE_IS_MAINT — true for any TYPE byte that starts a long
+// (LEN+CRC16) frame rather than a short (FRAME_CNT+CRC8) one. 0x10-0x1F
+// is reserved for this whole family, not just the four types defined so
+// far (MAINT_OPEN/CLOSE and CLI tunneling, protocol §8.2/§8.3, are
+// unbuilt but belong in the same range when they land).
+#define LIMB_TYPE_IS_MAINT(t) ((t) >= 0x10U && (t) <= 0x1FU)
+
+typedef struct {
+    uint8_t type;
+    uint8_t payload[LIMB_MAINT_PAYLOAD_MAX];
+    uint16_t payload_len;
+} limb_bus_maint_frame_t;
+
 // Board-supplied hook. Fire-and-forget: the hardware/ISR drives completion,
 // this driver does not wait for it.
 typedef struct {
@@ -56,7 +117,9 @@ void limb_bus_set_node_role(bool is_node);
 // limb_bus_feed_rx — call once per byte as the board's UART delivers it
 // (e.g. from a `later()`-scheduled RX-drain action, not from the ISR
 // itself). Assembles and CRC-validates a frame internally; fires
-// limb_bus_frame_event once a good one lands.
+// limb_bus_frame_event or limb_bus_maint_frame_event once a good one
+// lands, depending on which of the two frame shapes the TYPE byte
+// selected (see LIMB_TYPE_IS_MAINT above).
 void limb_bus_feed_rx(uint8_t byte);
 
 // Fires (no arguments) when limb_bus_last_frame() holds a freshly
@@ -66,6 +129,31 @@ extern Event limb_bus_frame_event;
 // limb_bus_last_frame — the most recently validated frame. Valid only
 // when called from (or after) a limb_bus_frame_event handler.
 const limb_bus_frame_t *limb_bus_last_frame(void);
+
+// Fires (no arguments) when limb_bus_last_maint_frame() holds a freshly
+// validated maintenance-mode frame. Separate from limb_bus_frame_event
+// since the two frame shapes are unrelated traffic; only one handler at
+// a time each, per tea.h's when()/never().
+extern Event limb_bus_maint_frame_event;
+
+// limb_bus_last_maint_frame — the most recently validated maintenance
+// frame. Valid only when called from (or after) a
+// limb_bus_maint_frame_event handler.
+const limb_bus_maint_frame_t *limb_bus_last_maint_frame(void);
+
+// limb_bus_send_maint_frame — build (LEN+CRC16 included) and send one
+// maintenance-mode frame. len must be <= LIMB_MAINT_PAYLOAD_MAX.
+void limb_bus_send_maint_frame(uint8_t type, const uint8_t *payload, uint16_t len);
+
+// Controller-side senders for the three MAINT_FW_* requests -- thin
+// payload-encoding wrappers over limb_bus_send_maint_frame(), same
+// relationship limb_bus_send_ping() has to limb_bus_send_frame(). Not
+// yet called from any board (no controller drives a real update over
+// the wire yet); here so one exists to call once one does.
+void limb_bus_send_fw_begin(uint32_t module_type, uint32_t fw_version,
+                             uint32_t total_size, uint32_t whole_image_crc32);
+void limb_bus_send_fw_chunk(uint32_t offset, const uint8_t *data, uint16_t len);
+void limb_bus_send_fw_end(void);
 
 // limb_bus_send_frame — build (CRC included) and send one frame of the
 // given type. Used directly by a node role to send a reply; the
@@ -85,8 +173,9 @@ void limb_bus_cli_ping(void);
 // limb_bus_debug_status — CLI word: print frames_ok/frames_bad CRC
 // counters, the last validated frame's type/frame_cnt, and (once
 // frames_bad > 0) the last rejected frame's raw bytes and the CRC byte it
-// got vs wanted. Independent of the ping/timeout machinery -- works for
-// either role.
+// got vs wanted -- for short frames, plus the equivalent maint_ok/
+// maint_bad CRC16 counters for maintenance-mode frames. Independent of
+// the ping/timeout machinery -- works for either role.
 void limb_bus_debug_status(void);
 
 #endif // ROBOT_IO_LIMB_BUS_H

@@ -45,4 +45,16 @@ typedef struct {
     uint32_t reserved;
 } limb_app_header_t;
 
+// The pending-commit record written to UPDATE_META by the update receiver
+// (limb_bus_update_receiver.c) once a staged image's whole-image CRC32
+// checks out, and cleared by the board-local boot-check stub once it has
+// copied that image down and re-verified it. Same four-word shape as
+// limb_app_header_t (board-Nucleo446/boot_check/main.c's hdr_t reuses one
+// C struct for both, keyed only by which magic is stored) -- kept as a
+// distinct name here because the two mean different things at this layer:
+// one describes "the app that's running", the other "a copy waiting to be
+// applied".
+#define LIMB_UPDATE_META_MAGIC 0x4C4D4554U // 'LMET'
+typedef limb_app_header_t limb_update_meta_t;
+
 #endif // ROBOT_IO_LIMB_BUS_UPDATE_H

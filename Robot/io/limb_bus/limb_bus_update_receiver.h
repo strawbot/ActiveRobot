@@ -37,11 +37,23 @@
 // chunks arrive instead would break the moment any chunk is retried
 // (MAINT_FW_CHUNK's own per-chunk NAK/retry, per the protocol doc) since
 // CRC32 isn't something you can simply "undo" a double-hashed chunk from.
+// UPDATE_META's hooks are split the same way APP_UPPER's always were
+// (erase_range/write_range, not one combined call) rather than one
+// "erase-then-write" write_meta -- so the same background-prepare
+// treatment §9 of the design doc gave APP_UPPER (keep it pre-erased on
+// the node's own idle time, skip the live erase during an active
+// session) applies here too: erase_meta() runs from the background
+// prepare task when UPDATE_META is dirty; write_meta_raw() only
+// programs, assuming the caller (this module) already knows it's
+// erased, either from that background task or a just-performed
+// erase_meta() call.
 typedef struct {
     bool (*erase_range)(uint32_t offset, uint32_t len);
     bool (*write_range)(uint32_t offset, const uint8_t *data, uint32_t len);
     bool (*read_range)(uint32_t offset, uint8_t *out, uint32_t len);
-    bool (*write_meta)(const limb_update_meta_t *rec);
+    bool (*read_meta)(limb_update_meta_t *out);
+    bool (*erase_meta)(void);
+    bool (*write_meta_raw)(const limb_update_meta_t *rec);
 } limb_bus_update_hw_t;
 
 // limb_bus_update_receiver_bind_hw — call once, before any Begin.
@@ -94,7 +106,9 @@ bool limb_bus_update_chunk(uint32_t token, uint32_t offset, const uint8_t *data,
 // limb_bus_update_end — MAINT_FW_END's logic. token must match the
 // current session's. Re-reads the staged image and checks its
 // whole-image CRC32 against what Begin declared. On success, writes the
-// UPDATE_META pending-commit record and returns true -- the caller
+// UPDATE_META pending-commit record (skipping its own erase when the
+// background prepare task already found it clean, same as Begin does
+// for APP_UPPER) and returns true -- the caller
 // resets the device afterward (this module has no business calling a
 // vendor reset primitive) once it has sent whatever ACK the wire
 // protocol defines. On a stale token or CRC mismatch, returns false and

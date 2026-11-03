@@ -28,6 +28,17 @@ static uint32_t g_session_token;
 // moment a Begin actually starts using it.
 static bool g_upper_ready;
 
+// Same idea as g_upper_ready, for UPDATE_META -- see prepare_meta()
+// below. In the normal lifecycle this is almost always already true by
+// the time an app boots: the boot-check stub itself clears UPDATE_META
+// as part of every one of its own branches (successful copy-down,
+// stale-staged-image discard, no-valid-staged-image discard -- see
+// board-Nucleo446/boot_check/main.c), so the only way this app ever
+// finds it dirty at boot is an abnormal case the stub's own logic
+// didn't already resolve. Still checked, not assumed, for the same
+// reason is_upper_dirty() checks rather than assumes.
+static bool g_meta_ready;
+
 #define READBACK_CHUNK 64U // also used by staged_image_crc32() below
 
 // is_upper_dirty — a plain read-back, not a flash register query:
@@ -53,6 +64,16 @@ static bool is_upper_dirty(void) {
         }
     }
     return false;
+}
+
+// is_meta_dirty — UPDATE_META erased reads back as every field at its
+// all-1s sentinel; anything else means a leftover record is sitting
+// there that must be erased before a fresh one can be programmed.
+static bool is_meta_dirty(void) {
+    limb_update_meta_t rec;
+    if (!g_hw.read_meta(&rec)) return true; // can't tell -- assume dirty, stay safe
+    return !(rec.magic == 0xFFFFFFFFU && rec.size == 0xFFFFFFFFU &&
+              rec.crc32 == 0xFFFFFFFFU && rec.reserved == 0xFFFFFFFFU);
 }
 
 static void idle_timeout(void) {
@@ -98,6 +119,16 @@ static void prepare_upper(void) {
     // its own erase (the slow path) rather than ever trusting a bad one.
 }
 
+// prepare_meta — same idea as prepare_upper(), for UPDATE_META: erase it
+// in the background, on the node's own time, so limb_bus_update_end()
+// below can skip its own erase in the common case. See that function's
+// header-comment note on measured effect (§9 of the design doc).
+static void prepare_meta(void) {
+    if (g_hw.erase_meta()) {
+        g_meta_ready = true;
+    }
+}
+
 void limb_bus_update_receiver_bind_hw(const limb_bus_update_hw_t *hw) {
     g_hw = *hw;
 }
@@ -108,18 +139,27 @@ void limb_bus_update_receiver_init(uint32_t app_slot_size, uint32_t own_module_t
     g_in_progress = false;
     g_session_token = LIMB_UPDATE_SESSION_NONE;
 
-    // Boot sequence this implements: the app is already running by the
-    // time this call happens (the board-local stub validated it and
-    // jumped here first) -- so what's left is "if APP_UPPER is dirty,
-    // set a task to clear it." If it's already clean (the common case:
-    // nothing has written to it since the last time it was), skip
-    // scheduling anything at all rather than pay a read-back's worth of
-    // nothing for an erase that was never going to happen anyway.
+    // Boot sequence this implements, for both regions this module ever
+    // writes to: the app is already running by the time this call
+    // happens (the board-local stub validated it and jumped here
+    // first) -- so what's left is "if it's dirty, set a task to clear
+    // it." If it's already clean (the common case for both: nothing has
+    // written to APP_UPPER since the last Begin consumed it, and the
+    // stub itself already clears UPDATE_META in every one of its own
+    // branches), skip scheduling anything at all rather than pay for an
+    // erase that was never going to happen anyway.
     if (is_upper_dirty()) {
         g_upper_ready = false;
         later(prepare_upper);
     } else {
         g_upper_ready = true;
+    }
+
+    if (is_meta_dirty()) {
+        g_meta_ready = false;
+        later(prepare_meta);
+    } else {
+        g_meta_ready = true;
     }
 }
 
@@ -221,5 +261,11 @@ bool limb_bus_update_end(uint32_t token) {
         .crc32 = g_whole_image_crc32,
         .reserved = 0,
     };
-    return g_hw.write_meta(&rec);
+
+    if (g_meta_ready) {
+        g_meta_ready = false; // about to write into it
+    } else if (!g_hw.erase_meta()) {
+        return false;
+    }
+    return g_hw.write_meta_raw(&rec);
 }

@@ -403,47 +403,117 @@ point in time, not by moving any byte faster.
 
 ### 9.2 Where the time goes now
 
-With `BEGIN` no longer the dominant cost, `END` is: 194 ms of 256 ms,
-~76% of the total. The likely reason, still not independently
-re-measured in isolation: `limb_bus_update_end()`'s `write_meta()`
-erases `UPDATE_META` (one 16 KB sector) before writing the pending-
-commit record, and a 16 KB sector erase on this part is plausibly in
-that range on its own -- inferred from the code path, not proven. If
-update speed matters enough to chase further, `END`'s erase is the next
-candidate for the same treatment §9.1 gave `BEGIN`'s: `UPDATE_META`
-could just as well be kept pre-erased on the node's own time the moment
-it's safe to do so (right after the *previous* pending record was
-consumed and cleared by the boot-check stub), the same way `APP_UPPER`
-now is. Not done in this pass.
+`END`'s `UPDATE_META` erase got the same treatment `BEGIN`'s `APP_UPPER`
+erase did in §9.1: `limb_bus_update_end()` now skips its own erase when
+a background task (`prepare_meta()`, scheduled the same way
+`prepare_upper()` is -- a dirty-check at boot via `read_meta()`, then
+`later()` only if needed) has already found `UPDATE_META` clean.
+**Re-measured after that fix, same rig, same 1024-byte image:**
 
-The 8 `CHUNK`s' 59 ms is unchanged and is still the part that scales
-with image size: ~7.4 ms per 128-byte round-trip, ~17.4 KB/s, ~69% of
-the raw 250000-baud link's ~25 KB/s byte rate (8N1).
+```
+BEGIN(req+erase+ack)              =    2 ms   (unchanged from §9.1)
+8x CHUNK(req+write+ack), 128 B ea =   59 ms   (unchanged)
+END(req+CRC32-readback+write_meta+ack) =    4 ms   (was 194 ms)
+TOTAL                              =   66 ms   (was 256 ms, 1243 ms originally)
+```
 
-### 9.3 Compression, now that erase is out of the critical path
+Confirms §9.1's inference: `END`'s extra cost really was `UPDATE_META`'s
+own erase, not the CRC32 readback or the ack round-trip -- both of
+which, it turns out, cost on the order of single-digit milliseconds.
+Re-verified `limb-fw-redpath` and `limb-fw-timeout` (§7's companion
+red-path tests) both still pass with this change in place.
 
-Once `BEGIN`'s erase stopped dominating, the remaining number -- now
-mostly `CHUNK` transfer plus `END`'s readback -- carries more real
-signal about where bytes-on-the-wire actually cost time, which is
-exactly the condition under which compressing the image before sending
-it would show up as a real win rather than being lost in the noise of a
-~1-second erase. Not analyzed or built here, but worth recording the
-shape of the tradeoff for whoever picks it up:
+In the steady state (the common case -- see `g_meta_ready`'s own doc
+comment in `limb_bus_update_receiver.c` on why `UPDATE_META` is usually
+*already* clean by the time an app boots: the boot-check stub itself
+clears it in every one of its own branches), `BEGIN`'s and `END`'s only
+remaining per-attempt costs are a handful of flash word-programs and a
+CRC32 readback -- both genuinely proportional to image size, not fixed
+overhead. **The 8 `CHUNK`s' 59 ms is unchanged and is now ~89% of the
+total** -- the part that scales with image size: ~7.4 ms per 128-byte
+round-trip, ~17.4 KB/s, ~69% of the raw 250000-baud link's ~25 KB/s byte
+rate (8N1). With both erases off the critical path, this is close to
+as fast as this mechanism gets without moving fewer bytes or raising
+the baud rate -- which is exactly the condition under which the
+compression question in §9.3 is worth asking at all.
 
-- Compression shrinks what moves through `CHUNK` (today's ~17.4 KB/s
-  phase) -- a real, direct win proportional to the compression ratio.
-- It does **not** shrink `END`'s CRC32 readback, which has to run over
-  the final, *decompressed* staged image in `APP_UPPER` -- the whole-
-  image CRC32 is checked against the image as it will actually boot,
-  which means either the node decompresses into `APP_UPPER` as chunks
-  arrive (so `APP_UPPER` ends up holding the same number of bytes it
-  does today) or `END`'s check has to run on compressed bytes checked
-  against a *different* CRC that then needs a second integrity check
-  after decompression -- a real design question, not resolved by just
-  picking a codec.
-- Whether it's worth it at all depends on how big a real `sma_node`
-  image turns out to be (§8's own open item) and how compressible it
-  is -- neither known yet.
+**Hardware CRC, checked rather than assumed:** the STM32F446's CMSIS
+header (`Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f446xx.h`)
+shows the basic/legacy F4 CRC peripheral -- `DR`/`IDR`/`CR` only, no
+`REV_IN`/`REV_OUT`/`POLYSIZE` bits later ST parts have. It's hardwired
+to CRC-32/MPEG-2 (poly `0x04C11DB7`, unreflected, no final XOR), not the
+CRC-32/ISO-HDLC variant this project uses (chosen specifically to match
+Python's `zlib.crc32()` on the host side, per `limb_bus_update.h`'s own
+comment) -- so it isn't a drop-in accelerator for `staged_image_crc32()`
+without either switching the whole project's CRC32 variant (losing the
+host-side convenience that was the reason for picking ISO-HDLC) or
+running two different CRC32s for no benefit. Moot regardless, now that
+the readback cost is confirmed to be single-digit milliseconds for a
+1 KB image, not the bottleneck -- though this could change for a much
+larger real image, worth re-checking once one exists. No FSP CRC driver
+for the RA4M1 (NanoR4) was found vendored in this project to check that
+side; the question doesn't apply to it anyway, since the controller
+side never runs the whole-image CRC32 check.
+
+### 9.3 Compression -- a real question now that both erases are gone
+
+With `BEGIN` and `END` both reduced to single-digit milliseconds (§9.1,
+§9.2), the remaining time is almost entirely `CHUNK` transfer -- real
+signal about where bytes-on-the-wire actually cost time, instead of
+being lost in the noise of what was originally an erase-dominated
+measurement. That's the condition under which compressing the image
+before sending it would show up as a real, measurable win. Not
+analyzed or built here, but recording the shape of the tradeoff and the
+design constraints raised in this session, for whoever picks it up:
+
+- **Where compression would happen:** either on the fly (the node
+  decompresses each chunk as it arrives, before writing to flash) or
+  entirely ahead of time, as part of the release/build process -- the
+  same "operate on the final build artifact" shape
+  `patch_limb_app_header.py` already uses, just compressing instead of
+  (or in addition to) patching the header. Build-time compression is
+  simpler: the node never runs a decompressor while chunks are still
+  arriving, only once, during copy-down (see below) -- and it means
+  `MAINT_FW_BEGIN`'s `total_size` is already the *compressed* size, so
+  nothing about the wire protocol's Begin/Chunk/End shape needs to
+  change, only what bytes are inside the chunks.
+- **What compression changes about §1's "half of flash" threshold:**
+  §1 sized `APP_SLOT_SIZE` against the *uncompressed* app, on the
+  assumption that `APP_UPPER` has to hold a full second copy of
+  whatever `APP_LOWER` holds. If the image is compressed in flight,
+  `APP_UPPER` only has to hold the *compressed* bytes -- so the real
+  constraint moves from "does the uncompressed app fit in half of
+  flash" to "does the *compressed* app fit in half of flash." An app
+  that would have needed §6's deferred RAM-resident in-app-replacement
+  fallback in its uncompressed form might not need it at all once
+  compressed -- genuinely moving, not just softening, the threshold
+  §6 was written against. Still depends on real `sma_node` image size
+  and compressibility, neither known yet (§8's own open item).
+- **Decompression happens during copy-down, not during the wire
+  transfer:** the boot-check stub, copying `APP_UPPER` -> `APP_LOWER`
+  once a pending commit is validated (§4), is where the compressed
+  bytes actually expand into the final, bootable, uncompressed image --
+  either streaming (decompress one small window at a time directly into
+  `APP_LOWER` as the copy proceeds, no full second buffer needed) or via
+  an intermediate buffer, depending on the codec and how much RAM the
+  stub can spare (it's deliberately tiny today, §4). This is also where
+  the whole-image CRC32 check in §2/§4 has to move to if the integrity
+  check is meant to guarantee the *decompressed* image boots correctly:
+  checking a CRC32 of the compressed bytes only proves the transfer
+  wasn't corrupted, not that decompression produces a valid image --
+  two different guarantees, and conflating them would be a real
+  regression from today's design. A real design question, not resolved
+  by picking a codec.
+- **Worth it only above a real threshold, not any nonzero savings:**
+  compression adds a decompressor to the stub's size/complexity budget
+  (§4 is deliberately minimal) and a build-time step to the release
+  process, for a return that's only worth paying for above roughly a
+  20% size reduction -- below that, the added complexity plausibly
+  costs more (in stub size, build-pipeline complexity, and one more
+  thing that can be subtly wrong) than the transfer time it saves, given
+  `CHUNK`'s already-respectable ~17.4 KB/s. Whether a real `sma_node`
+  image clears that bar depends on what it's compiled from -- neither
+  its size nor its compressibility are known yet.
 
 ### 9.4 Extrapolating to a real image (illustrative only, size unknown)
 
@@ -454,15 +524,17 @@ needed" item); everything below is shaped by this one data point, not a
 validated model.
 
 Using the transfer-phase rate (~17.4 KB/s) for the part that scales
-with size, and now treating `BEGIN`'s erase as off the critical path
-(§9.1): a hypothetical 32 KB image (comfortably under the 224 KB
-`APP_SLOT_SIZE`, and the user's own "under half of a G431's ~128 KB"
-expectation) would need roughly 32768/1024 x 59 ms ≈ 1.9 s of chunk
-transfer, plus whatever `END`'s CRC32 readback costs at that size (rate
-not independently measured -- §9.2 flags this as the next thing worth
-isolating). **Very roughly 2-3 seconds**, dominated by transfer and
-`END`'s readback rather than erase, which this measurement no longer
-has to pay for during the bus-occupied window at all.
+with size, and with both `BEGIN`'s and `END`'s erases now off the
+critical path in the steady state (§9.1, §9.2): a hypothetical 32 KB
+image (comfortably under the 224 KB `APP_SLOT_SIZE`, and the user's own
+"under half of a G431's ~128 KB" expectation) would need roughly
+32768/1024 x 59 ms ≈ 1.9 s of chunk transfer, plus whatever `END`'s
+CRC32 readback costs at 32x the data (not independently measured at
+that size, but §9.2 confirmed it's single-digit milliseconds for 1 KB,
+so even a generous multiple of that is small next to 1.9 s). **Very
+roughly 2 seconds, almost entirely `CHUNK` transfer** -- both erases
+that dominated the original 1243 ms measurement are gone from this
+estimate entirely, not just moved out of the live window.
 
 ### 9.5 Scope of this number: per-node, and what "ready" buys the whole form
 

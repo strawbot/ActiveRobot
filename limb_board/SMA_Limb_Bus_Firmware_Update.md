@@ -875,3 +875,75 @@ each needs only one `BOOT_CHECK`-sector-sized erase of `APP_UPPER`
 (224 KB, and this board's erase unit is 128 KB sectors) to stage --
 127 KB (130048 bytes) is 1024 bytes under one 128 KB sector, just
 barely still a single-sector case on this board's layout.
+
+### 9.12 DMA RX on board-Nucleo446 -- attempted, reverted, real bug found
+
+§9.10's overrun finding pointed at the obvious hardware fix: the node's
+USART1 RX was byte-at-a-time interrupt-driven (one RXNE interrupt per
+byte, no FIFO on this part), so every byte cost a full interrupt and
+gave an overrun less time to not happen as baud rate rose. This
+project already has a proven template for the fix in the same file
+tree -- `Board/cli_transport_usart2.c`'s DMA2/DMA1-circular-buffer-plus-
+HT/TC-count-plus-IDLE-timeout pattern, exactly the two-signal design
+(a count when it's known, a timeout as the catch-all so nothing waits
+on a count that isn't coming) -- and confirmed via the `.ioc` and
+generated `Core/Src/usart.c`/`dma.c` that USART1_RX already has DMA2
+Stream2 (channel 4) pre-wired from this pin pair's original PPP
+configuration, just never started.
+
+Ported the pattern (circular DMA2 Stream2 into a 2048 B ring buffer,
+HT at 1024 B, TC at 2048 B/wrap, IDLE as the timeout fallback, all
+feeding the same `limb_rxq`/`limb_usart1_rx_action()` consumer
+unchanged) -- built clean, and a plain `limb-ping` worked immediately.
+**A real `MAINT_FW_CHUNK`-sized transfer did not.** `limb-fw-test` and
+`limb-fw-pipeline` both failed, and -- same symptom as §9.10's baud
+experiment -- the link needed a full reset to recover afterward, not
+just a retry.
+
+Debugged as far as SWD visibility allows without a console on this
+node (`Board/cli_transport_usart2.c` is RS232, not USB, on this
+board -- see earlier updates in limb_board/bench_bringup/
+sma_bench_bringup.md): read the actual symbol addresses out of the
+built `.elf` (`arm-none-eabi-nm`) and inspected them live.
+**DMA2 Stream2's own registers were correctly configured** -- `CR`
+showed `EN`/`CIRC`/`MINC`/`HTIE`/`TCIE` all set and `CHSEL`=4, `PAR`
+pointed at `USART1->DR`, `M0AR` matched the ring buffer's real address,
+`FCR` confirmed direct (not FIFO) mode -- and `dma_rx_head` matched the
+DMA's own live write position exactly, so the software-side bookkeeping
+wasn't desynced from the hardware either. But `Robot/io/limb_bus/
+limb_bus.c`'s own maintenance-frame counters told a different story:
+`g_limb_bus_maint_ok`/`_bad` showed 2 frames failing their CRC16 check
+for every 1 that passed.
+
+**Working theory, not fully confirmed:** this is likely the same gap
+§9.10 already flagged, now triggered more easily rather than a new
+defect in the DMA wiring itself. The assembler has no timeout of its
+own -- if a chunk transfer's ack never arrives (the controller's own
+`pl_timeout`/200 ms ack-wait fires and the test just reports failure
+and returns, without telling the node anything), the *node's* receiver
+can be left legitimately still waiting for more payload bytes of a
+frame that will never complete. A subsequent test's fresh `BEGIN`
+bytes then arrive into that stale, still-open frame -- not as a new
+message, but as more of the *old* one's expected-but-never-validated
+payload, failing CRC16 (matching the 2-bad-for-1-good count observed)
+and consuming the bytes that should have started a fresh, correctly
+recognized `BEGIN`. Bigger chunks (1024 B, §9.6) make this more likely
+to actually bite than the original 128 B chunks ever did, simply
+because there's more never-arriving payload for a stalled transfer to
+be waiting on.
+
+**Reverted** (`git checkout` on the three touched files -- no DMA code
+shipped) rather than keep debugging blind. Confirmed via the full test
+suite (`limb-ping`, `limb-fw-pipeline`, `limb-fw-redpath`) that
+reverting restores the exact known-good baseline (185 ms, same as
+§9.7) with no further changes needed.
+
+**This reinforces §9.10's conclusion, now with a second independent
+example:** the maintenance-frame assembler's lack of a resync/timeout
+is the actual prerequisite before adding more hardware-offload
+machinery (DMA here, a higher baud rate in §9.10) on top of it -- both
+attempts hit the *same* underlying gap, by two different paths, and
+both left the link in the *same* "needs a full reset" state rather than
+degrading gracefully. Closing that gap first (fed on protocol work, not
+wiring) should be the next thing done before retrying either DMA or a
+higher baud rate -- not a parallel option to try instead of it.

@@ -117,6 +117,16 @@ typedef struct {
 
 // Board-supplied hook. Fire-and-forget: the hardware/ISR drives completion,
 // this driver does not wait for it.
+//
+// send() may be called once more while a previous send() is still in
+// flight (maintenance frames alternate between two buffers for exactly
+// this reason -- see limb_bus_send_maint_frame()): the board must hold
+// that second buffer and start it itself, from its own TX-complete
+// interrupt, the moment the first finishes -- no idle gap, no trip
+// through the scheduler. Both buffers stay valid until their own
+// completion. A third call before the first completes is a caller bug.
+// (Short bus-mode frames, limb_bus_send_frame(), still use one buffer:
+// they are never queued back to back.)
 typedef struct {
     void (*send)(const uint8_t *buf, size_t len);
 } limb_bus_hw_t;

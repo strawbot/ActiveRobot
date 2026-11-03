@@ -517,6 +517,10 @@ design constraints raised in this session, for whoever picks it up:
 
 ### 9.4 Extrapolating to a real image (illustrative only, size unknown)
 
+> **Superseded by §9.11**, which has measured full-size transfers (127 KiB
+> in 1.33 s at 1M, 5.28 s at 250000); the estimate below is kept as the
+> record of what was predicted first.
+
 **This is still the synthetic 1024-byte bench test image from
 `board-NanoR4/Board/limb_fw_test.c`, not a real application image.** No
 real `sma_node` app exists yet to measure (§8's own "later, only if
@@ -786,6 +790,16 @@ of them costs today, plus a cheap confirmation pass -- which is the
 whole reason §14.4's broadcast variant exists in the architecture at
 all, now with a number behind it instead of just the mechanism.
 
+> **Update for §9.9's numbers (§9.11, §9.14):** the ~43.5 ms-per-chunk
+> cadence above is the 250000 figure. At the 1M default the measured wire
+> floor is ~10.4 ms per 1024 B chunk. In broadcast mode there are no acks
+> to tell the host the nodes have kept up, so its fixed cadence has to
+> cover the slower of the wire and a node's own work -- and at 1M the
+> node's flash programming (~9 ms/KiB, inferred, §9.14) is within ~15% of
+> the wire time, i.e. a broadcast cadence at the wire floor leaves
+> almost no margin. Worth measuring before a fixed broadcast cadence is
+> chosen.
+
 ### 9.10 Raising the baud rate -- tried, reverted, and why
 
 > **Update:** the verdict below ("not a safe, isolated knob") held for the
@@ -839,47 +853,91 @@ comparator signal path. Raising the baud rate is not a safe, isolated
 knob to turn until the frame-assembler resync gap above is closed --
 this found a real protocol-robustness debt, not just a wiring limit.
 
-### 9.11 Image size vs. update time, so the numbers above mean something concrete
+### 9.11 Image size vs. update time -- measured
 
-Everything in §9.1-9.9 is a *rate*; here's what that rate means for an
-actual image size, using the best configuration proven reliable in
-this pass (1024-byte chunks, pipelined/no-ack-wait sending, both
-regions background-prepared) -- CRC32-readback cost per byte in `END`
-is extrapolated from only two real measurements 4x apart (1024 B -> 4
-ms, 4096 B -> 8 ms, §9.2/§9.6) and should be re-measured directly
-before being trusted at the larger sizes below, flagged rather than
-hidden:
+Everything here is **measured on the bench**, not modeled, except where
+a cell says otherwise. (An earlier version of this table was modeled
+from small-image rates; the measured numbers below replace it, and
+correct one real modeling error -- see "What the model got wrong".)
 
-| Image size | Chunks (1024 B) | `BEGIN` | `CHUNK` | `END` | **Total** | Basis |
+**Method.** `limb-fw-size ( kb -- )` (`board-NanoR4/Board/limb_fw_test.c`)
+streams the first *kb* KiB of the NanoR4's **own compiled firmware** --
+a real image, ~131 KiB in total, no synthetic data and no RAM image
+buffer -- to the node: 1024 B chunks, pipelined and two deep (§9.14),
+node RX on DMA (§9.13). Each run starts from a freshly reset node, so
+`APP_UPPER` and `UPDATE_META` are already background-erased (the steady
+state, §9.1-9.2); `UPDATE_META` is cleared over SWD before every reset.
+Time is the controller's own `get_ticks()` from sending `BEGIN` to
+receiving `END`'s ack; the ~130 ms the controller spends computing the
+image's CRC32 beforehand is *not* in it. **Integrity:** the controller
+CRC32s its flash source, the node independently CRC32s the staged
+copy in its own flash, and `END` only acks if they match -- so a PASS
+means every byte of the full image arrived; `UPDATE_META`'s size/CRC
+were also read back over SWD after each run.
+
+**At 1,000,000 baud (the default, §9.14):**
+
+| Image | Chunks | `BEGIN` | `CHUNK` | `END` | **Total** | Overall |
 |---|---|---|---|---|---|---|
-| 1 KB | 1 | ~2 ms | ~52 ms | ~4 ms | **~58 ms** | modeled (§9.6 single-chunk rate -- pipelining needs >=2 chunks to help at all) |
-| 4 KB | 4 | 1 ms | 174 ms | 8 ms | **185 ms** | **measured** (§9.7) |
-| 8 KB | 8 | ~2 ms | ~348 ms | ~13 ms | **~0.36 s** | modeled |
-| 32 KB | 32 | ~2 ms | ~1392 ms | ~45 ms | **~1.44 s** | modeled |
-| 80 KB (real, compressed -- see below) | 80 | ~2 ms | ~3480 ms | ~109 ms | **~3.59 s** | modeled |
-| 127 KB (real, uncompressed -- see below) | 127 | ~2 ms | ~5525 ms | ~172 ms | **~5.70 s** | modeled |
+| 4 KiB | 4 | 1 ms | 44 ms | 7 ms | **53 ms** | 75 KiB/s |
+| 8 KiB | 8 | 1 ms | 86 ms | 4 ms | **92 ms** | 86 KiB/s |
+| 32 KiB | 32 | 1 ms | 335 ms | 1 ms | **338 ms** | 94 KiB/s |
+| 80 KiB | 80 | 1 ms | 833 ms | 7 ms | **842 ms** | 95 KiB/s |
+| **127 KiB** (130,048 B) | 127 | 1 ms | 1321 ms | 8 ms | **1331 ms** | 95 KiB/s |
+| 127 KiB, repeat run | 127 | 1 ms | 1321 ms | 9 ms | **1332 ms** | 95 KiB/s |
 
-**80 KB and 127 KB are not hypothetical** -- they're the compressed and
-uncompressed size of a real compiled project firmware `.bin` (close to
-this session's own `nano_r4_limb` build, ~131 KB flash). A simple
-compression pass took it from 127 KB to 80 KB, ~37% smaller -- comfortably
-past the 20%-or-better bar §9.3 set for compression to be worth its
-added complexity, now with a real number behind that bar instead of an
-assumption. Modeled update time drops from **~5.70s to ~3.59s**, a
-~37% reduction that tracks the compression ratio almost exactly --
-because `CHUNK` transfer (linear in bytes moved) now dominates the
-total so completely that compression's benefit comes through almost
-undiluted, exactly the condition §9.3 said would have to hold for
-compression to be worth doing at all. This doesn't change what §9.3
-already flagged as open (where decompression and the integrity check
-have to move to) -- it just says, concretely, what's at stake: roughly
-two seconds per update, per node, for an image this size.
+**At 250,000 baud (the architecture's rate):**
 
-Both real-firmware rows comfortably fit `APP_LOWER_SIZE` (224 KB) and
-each needs only one `BOOT_CHECK`-sector-sized erase of `APP_UPPER`
-(224 KB, and this board's erase unit is 128 KB sectors) to stage --
-127 KB (130048 bytes) is 1024 bytes under one 128 KB sector, just
-barely still a single-sector case on this board's layout.
+| Image | Chunks | `BEGIN` | `CHUNK` | `END` | **Total** | Overall |
+|---|---|---|---|---|---|---|
+| 80 KiB | 80 | 2 ms | 3322 ms | 6 ms | **3331 ms** | 24 KiB/s |
+| **127 KiB** (130,048 B) | 127 | 2 ms | 5272 ms | 8 ms | **5283 ms** | 24 KiB/s |
+
+(4 KiB at 250000 was 185 ms in §9.7, measured before the TX double-buffer
+existed.)
+
+**What the numbers say.**
+
+- **A real 127 KiB image updates in 1.33 s at 1M, 5.28 s at 250000** --
+  one node, one bus, flash already prepared. Rate is the only difference:
+  4.0x faster at 4x the baud.
+- **The link is wire-limited.** 127 chunks in 1321 ms is 10.40 ms per
+  chunk; one 1037-byte frame is 10.37 ms of raw wire time at 1M. The
+  overall 95 KiB/s is within ~1% of the payload ceiling (97.7 KiB/s line
+  rate x 1024/1037 framing = 96.4 KiB/s). Small images pay a fixed
+  ~2-3 ms of start-up and tail, which is why 4 KiB shows 75 KiB/s and
+  large ones converge on 95. Same at 250000: 24 KiB/s vs a 24.1 KiB/s
+  ceiling.
+- **The node keeps up.** 126 of 127 chunk acks had already arrived when
+  `END` was sent, so the node's flash programming is not yet behind the
+  wire at 1M -- but see §9.14 on how little headroom that is.
+- **What the model got wrong.** The previous table predicted `END` at
+  ~172 ms for 127 KiB, extrapolated from two small points. **Measured: 8-9
+  ms** -- a ~20x overestimate; the CRC32 readback of the whole staged
+  image is cheap, and `END`'s time at small sizes is mostly waiting for
+  the node to finish the chunk backlog and acking. Its `CHUNK`-phase
+  model was close (predicted 5.5 s at 250000 vs 5.27 measured) because
+  that part really is wire time.
+
+**Compression, with measured sizes.** 127 KiB and 80 KiB are the
+uncompressed and compressed size of a real firmware `.bin` (a simple
+compression pass took it ~37% smaller, past §9.3's 20% bar). **To be
+clear about what was timed:** the 80 KiB row sent 80 KiB of the same
+firmware bytes, *not* a compressed image -- transfer time depends only on
+byte count, so it is the time a compressed image of that size would take
+on the wire. On that basis compression saves **0.49 s at 1M (1.33 -> 0.84
+s) and 1.95 s at 250000 (5.28 -> 3.33 s)**, tracking the 37% size
+reduction almost exactly because `CHUNK` transfer is now essentially the
+whole cost. **Not included, and still unbuilt:** the decompression itself
+(§9.3: it happens in the boot-check stub during copy-down, not on the
+wire), whose time is a cost on the node's reboot rather than on the bus --
+unknown until a decompressor exists.
+
+127 KiB (130,048 B) is 1024 bytes under one 128 KiB flash sector, so it
+is still a single-sector `APP_UPPER` case on this board, and both
+real-size images fit `APP_LOWER_SIZE` (224 KiB) comfortably. These
+sizes stand in for the real `sma_node` image, which doesn't exist yet
+(§8); scope is one node on one bus, as in §9.5.
 
 ### 9.12 DMA RX on board-Nucleo446 -- first attempt (reverted; diagnosis was wrong, see §9.13)
 
@@ -1023,6 +1081,10 @@ current-sink/comparator path (still uncharacterized,
 `SMA_Limb_Bus_Protocol.md` §9). Moving both `LIMB_UART_BAUD` constants
 to 1000000 is a one-line change per board.
 
+> **Update (§9.14):** the default is now **1000000**, not the 250000
+> this section says it stays at; the reasoning below about what a
+> breadboard result does and doesn't prove still applies.
+
 The 2000000 failure is **not isolated**: it could be the wiring (500 ns
 bit time on jumper wires), NanoR4's RX/TX (still interrupt-per-byte
 through FSP, only small acks come back, but ~5 us per byte is tight), or
@@ -1051,3 +1113,71 @@ result before the registers gave it away. The stub did exactly its
 job (an accidental end-to-end proof that copy-down works); the fix is
 procedural: clear `UPDATE_META` (`flash erase_sector 0 1 1`) before
 every reflash, which every flash in this section did after that.
+
+### 9.14 Double-buffered TX, and 1M as the default
+
+Two changes, both asked for together: the default baud rate is now
+**1000000** on both boards, and the controller's TX is **double
+buffered**.
+
+**The default.** `LIMB_UART_BAUD` is 1000000 in `board-NanoR4/Board/
+limb_uart.c` and `board-Nucleo446/Board/limb_uart_usart1.c` (both ends
+must match). It is 4x the architecture's 250000 (SS2/SS15.1). What
+backs it: with the node's RX on DMA the whole transfer suite passes at
+1M (§9.13). What doesn't: this is a direct GPIO-to-GPIO breadboard
+bench, not the real current-sink/comparator signal path, which is still
+uncharacterized (`SMA_Limb_Bus_Protocol.md` §9) -- a rate that works
+here is not evidence about that path, so this should be revisited
+before it ships on real hardware. The code comments on both constants
+say so.
+
+**The gap it closes.** At 1M the pipelined sender (§9.7) ran 12.5 ms per
+1024 B chunk against 10.4 ms of raw wire time: ~2 ms of idle line
+between chunks, because the next send waited for TX-complete to travel
+interrupt -> `later()` -> scheduler -> send. That's ~5% of a chunk at
+250000 but ~17% at 1M.
+
+**The change** (three layers, one contract):
+
+- `Robot/io/limb_bus/limb_bus.c`: maintenance frames alternate between
+  **two** static TX buffers, so the frame being built is never the one
+  the previous call just handed off.
+- `limb_bus_hw_t`'s `send()` contract (`limb_bus.h`) now says: it may be
+  called once more while a previous send is in flight; the board holds
+  that second buffer and starts it itself from its TX-complete interrupt.
+  A third call before the first completes is a caller bug.
+- `board-NanoR4/Board/limb_uart.c`: one frame in flight plus one pending
+  slot. The TX-complete interrupt starts the pending frame directly --
+  checked in FSP's `r_sci_uart.c` rather than assumed: `R_SCI_UART_Write()`
+  only refuses while `tx_src_bytes != 0`, which is already 0 when TEI
+  fires, and `TE` stays enabled, so chaining from the callback is
+  allowed -- leaving only ISR entry plus `Write()` setup between frames.
+  A send with both slots busy is dropped and counted (`tx_drop`, and
+  `tx_err` for a failed `Write()`), shown by `limb-status`; both read 0
+  through every run below.
+- `limb_fw_test.c`'s pipelined sender keeps two chunks queued, and each
+  TX-complete event refills the buffer that just freed. (The Nucleo's
+  node-side TX is a byte queue and never sends chunks, so it already
+  satisfies the contract.)
+
+**Measured, same 4 KiB / 4-chunk test at 1M:** `CHUNK` 50 -> **44 ms**,
+total 59 -> **53 ms**, 12.5 -> 11 ms per chunk. At full size the gap is
+gone entirely: 127 chunks at **10.40 ms** each against 10.37 ms of wire
+time (§9.11). `limb-fw-test`, `-redpath`, `-timeout`, `-pipeline` and
+both host-side test programs all pass with the change. Cost: NanoR4 RAM
+86.3% -> 89.6% (the second ~1 KiB buffer).
+
+**Limits of this change.** Depth is exactly two. Short bus-mode frames
+(`limb_bus_send_frame()`) still use one buffer -- they're never queued
+back to back. Nothing is checked at the Robot layer that a board honors
+the contract.
+
+**What limits it now.** At 1M the wire is the limit and the sender no
+longer leaves any of it idle, so only a higher baud rate (2M failed on
+this bench, §9.13) or fewer bytes (compression, §9.3) would speed up the
+transfer itself. One thing to watch if the rate ever does rise: the node
+programs flash at roughly 9 ms per KiB -- an *inferred* figure from the
+per-byte cost fit in §9.6, not measured separately at this rate --
+against 10.4 ms of wire time per KiB at 1M, so it keeps pace (126/127
+acks arrived before `END`) but with only ~15% headroom. Past ~110 KiB/s
+the node's flash programming, not the link, would become the limit.

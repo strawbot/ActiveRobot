@@ -283,26 +283,39 @@ void limb_bus_send_frame(uint8_t type, uint8_t frame_cnt, const uint8_t *payload
 
 // Static for the same reason as tx_buf above -- the board's send() hook
 // may only retain a pointer for its TX-empty interrupt to drain from
-// later. One maintenance frame in flight at a time (protocol §8.4's
-// "body holds at most one chunk in flight") is all this ever needs.
-static uint8_t tx_maint_buf[3U + LIMB_MAINT_PAYLOAD_MAX + 2U];
+// later.
+//
+// Two of them, alternating: the board is allowed to be sending one
+// maintenance frame while holding a second one queued behind it (see
+// limb_bus_hw_t's contract in limb_bus.h), so the frame being built now
+// must not be the buffer the previous call just handed off. That is
+// what lets back-to-back chunks leave with no idle gap on the wire --
+// the second is already waiting when the first finishes, instead of
+// being built only after a "TX done" notice has made its way through
+// the scheduler (~2 ms per chunk, measured, limb_board/
+// SMA_Limb_Bus_Firmware_Update.md §9.14). Depth is exactly two: a third
+// call before the first completes would overwrite a buffer still queued.
+static uint8_t tx_maint_buf[2][3U + LIMB_MAINT_PAYLOAD_MAX + 2U];
+static uint8_t tx_maint_idx;
 
 void limb_bus_send_maint_frame(uint8_t type, const uint8_t *payload, uint16_t len) {
     if (len > LIMB_MAINT_PAYLOAD_MAX) {
         return;
     }
-    tx_maint_buf[0] = type;
-    tx_maint_buf[1] = (uint8_t)(len & 0xFFU);
-    tx_maint_buf[2] = (uint8_t)(len >> 8);
+    uint8_t *tb = tx_maint_buf[tx_maint_idx];
+    tx_maint_idx ^= 1U;
+    tb[0] = type;
+    tb[1] = (uint8_t)(len & 0xFFU);
+    tb[2] = (uint8_t)(len >> 8);
     for (uint16_t i = 0; i < len; i++) {
-        tx_maint_buf[3U + i] = payload[i];
+        tb[3U + i] = payload[i];
     }
     size_t hdr_len = 3U + (size_t)len;
-    uint16_t crc = crc16(tx_maint_buf, hdr_len);
-    tx_maint_buf[hdr_len] = (uint8_t)(crc & 0xFFU);
-    tx_maint_buf[hdr_len + 1U] = (uint8_t)(crc >> 8);
+    uint16_t crc = crc16(tb, hdr_len);
+    tb[hdr_len] = (uint8_t)(crc & 0xFFU);
+    tb[hdr_len + 1U] = (uint8_t)(crc >> 8);
     if (hw && hw->send) {
-        hw->send(tx_maint_buf, hdr_len + 2U);
+        hw->send(tb, hdr_len + 2U);
     }
 }
 

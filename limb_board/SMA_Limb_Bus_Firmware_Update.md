@@ -330,11 +330,13 @@ shape:
 
 ## 9. Measured transfer timing (bench)
 
+### 9.1 First measurement, and the optimization it immediately motivated
+
 Real numbers from the live end-to-end rig (NanoR4 controller ->
 board-Nucleo446 node, real SCI9/USART1 UART at 250000 baud, `limb-fw-
 test`'s CLI output, timed on-device via `get_ticks()` -- not a shell-
 side stopwatch, which would just measure serial-console latency instead
-of the actual transfer):
+of the actual transfer), as first built:
 
 ```
 BEGIN(req+erase+ack)              =  989 ms
@@ -343,78 +345,160 @@ END(req+CRC32-readback+write_meta+ack) = 194 ms
 TOTAL (1024-byte test image)      = 1243 ms
 ```
 
-**This is the synthetic 1024-byte bench test image from
-`board-NanoR4/Board/limb_fw_test.c`, not a real application image.**
-No real `sma_node` app exists yet to measure (§8's own "later, only if
-needed" item); treat everything below as shaped by this one data point,
-not a validated model.
+`BEGIN` was ~80% of the total, and a *one-time* cost, not a per-byte
+one: it erased enough of `APP_UPPER` to hold the image (one 128 KB
+sector for this tiny image) synchronously, inline, while the controller
+sat waiting on the ack -- i.e. while the body was actively occupying the
+shared bus talking to this one node. That's the wrong place to pay an
+erase that has nothing to do with the data actually moving.
 
-**Where the time actually goes, not just the total:**
+**Fixed below, per the user's own design direction:** a limb board is
+responsible, on its own time, for keeping its flash ready for whatever
+update eventually arrives -- not making the body wait on an erase while
+it has the bus. The boot sequence this implements:
 
-- **`BEGIN` is ~80% of the total, and it's a one-time cost, not a
-  per-byte one.** It's dominated by erasing enough of `APP_UPPER` to
-  hold the image -- for this tiny image, one 128 KB sector (sector 6).
-  A bigger image doesn't make this slower in proportion to its size; it
-  only gets slower in discrete steps, each time it needs one more
-  sector erased. This is the opposite of where intuition points (a
-  bigger image "should" take proportionally longer) -- most of a real
-  update's fixed cost is paid before a single data byte moves.
-- **The 8 `CHUNK`s together cost 59 ms -- the part that actually scales
-  with image size.** That's ~7.4 ms per 128-byte chunk round-trip
-  (request + flash word-program + ack), implying a sustained
-  **transfer-phase throughput of ~17.4 KB/s** -- about 69% of the raw
-  250000-baud link's ~25 KB/s byte rate (8N1: 10 bits/byte). This is
-  the number to scale from for a bigger image, not the blended total.
-- **`END`'s 194 ms is larger than the chunk-phase rate alone would
-  predict** for reading back and CRC32'ing the same ~1 KB. The likely
-  reason, not re-measured in isolation here: `limb_bus_update_end()`'s
-  `write_meta()` erases `UPDATE_META` (one 16 KB sector) before writing
-  the pending-commit record, and an STM32F4 16 KB sector erase is
-  plausibly in that range on its own -- but this is inferred from the
-  code path, not confirmed by a separate measurement, so treat it as
-  the likely explanation, not a proven one.
-- **Blended end-to-end throughput for this attempt: 1024 B / 1.243 s ≈
-  824 B/s, ~3.3% of the raw link rate.** This number is real but
-  misleading to extrapolate from directly -- it's dragged down by
-  `BEGIN`'s fixed erase cost, which doesn't repeat per byte.
+```
+validate app      (the board-local boot-check stub, §4 -- unchanged)
+start app         (main() runs, calls limb_bus_update_receiver_init())
+if flash is dirty, set a task to clear it   (NEW -- this section)
+```
 
-**Extrapolating to a real image (illustrative only, size unknown):**
-using the transfer-phase rate (~17.4 KB/s) for the part that scales,
-plus one `BEGIN` erase per sector actually touched, plus one `END`
-pass whose cost scales with image size for the CRC32 readback (rate not
-independently measured -- assume roughly chunk-phase-like for a rough
-bound): a hypothetical 32 KB image (comfortably under the 224 KB
+Concretely: `limb_bus_update_receiver_init()` now reads back the whole
+`APP_UPPER` region (plain reads -- free in flash-wear terms, unlike
+erase/program cycles) and only if any byte isn't `0xFF` (i.e. dirty --
+true the first time, and true again right after a real transfer has
+just written into it) does it schedule `prepare_upper()` via `later()`:
+a background task, running once on the node's own idle time shortly
+after boot, that erases the *entire* `APP_UPPER` region (not just
+whatever size a future image will turn out to need -- that isn't known
+yet) and marks it ready. If it's already clean -- the common steady-
+state case, since nothing writes to `APP_UPPER` between update
+attempts -- nothing is scheduled and nothing is erased at all, avoiding
+burning one of flash's finite erase/program cycles for no reason.
+
+`limb_bus_update_begin()` then checks that readiness flag: if
+`APP_UPPER` is already prepared, it skips its own erase entirely and
+acks almost immediately; if not (first boot before the background task
+has run yet, or a retry right after an abandoned attempt -- see the
+flag's own doc comment in `limb_bus_update_receiver.c` for the one gap
+not closed in this pass), it falls back to the original synchronous
+erase.
+
+**Re-measured after the fix, same 1024-byte test image, same rig:**
+
+```
+BEGIN(req+erase+ack)              =    2 ms   (was 989 ms)
+8x CHUNK(req+write+ack), 128 B ea =   59 ms   (unchanged)
+END(req+CRC32-readback+write_meta+ack) = 194 ms   (unchanged)
+TOTAL                              =  256 ms   (was 1243 ms)
+```
+
+Confirmed via SWD immediately after a fresh flash+boot (before any
+`MAINT_FW_BEGIN` had ever been sent): `APP_UPPER`'s first words already
+read back as `0xFFFFFFFF` -- the background task had already run,
+unprompted, on the node's own time. **"The body talking to the limb"**
+for this attempt dropped from 1243 ms to 256 ms -- an almost 5x
+reduction -- entirely by moving one synchronous call to a different
+point in time, not by moving any byte faster.
+
+### 9.2 Where the time goes now
+
+With `BEGIN` no longer the dominant cost, `END` is: 194 ms of 256 ms,
+~76% of the total. The likely reason, still not independently
+re-measured in isolation: `limb_bus_update_end()`'s `write_meta()`
+erases `UPDATE_META` (one 16 KB sector) before writing the pending-
+commit record, and a 16 KB sector erase on this part is plausibly in
+that range on its own -- inferred from the code path, not proven. If
+update speed matters enough to chase further, `END`'s erase is the next
+candidate for the same treatment §9.1 gave `BEGIN`'s: `UPDATE_META`
+could just as well be kept pre-erased on the node's own time the moment
+it's safe to do so (right after the *previous* pending record was
+consumed and cleared by the boot-check stub), the same way `APP_UPPER`
+now is. Not done in this pass.
+
+The 8 `CHUNK`s' 59 ms is unchanged and is still the part that scales
+with image size: ~7.4 ms per 128-byte round-trip, ~17.4 KB/s, ~69% of
+the raw 250000-baud link's ~25 KB/s byte rate (8N1).
+
+### 9.3 Compression, now that erase is out of the critical path
+
+Once `BEGIN`'s erase stopped dominating, the remaining number -- now
+mostly `CHUNK` transfer plus `END`'s readback -- carries more real
+signal about where bytes-on-the-wire actually cost time, which is
+exactly the condition under which compressing the image before sending
+it would show up as a real win rather than being lost in the noise of a
+~1-second erase. Not analyzed or built here, but worth recording the
+shape of the tradeoff for whoever picks it up:
+
+- Compression shrinks what moves through `CHUNK` (today's ~17.4 KB/s
+  phase) -- a real, direct win proportional to the compression ratio.
+- It does **not** shrink `END`'s CRC32 readback, which has to run over
+  the final, *decompressed* staged image in `APP_UPPER` -- the whole-
+  image CRC32 is checked against the image as it will actually boot,
+  which means either the node decompresses into `APP_UPPER` as chunks
+  arrive (so `APP_UPPER` ends up holding the same number of bytes it
+  does today) or `END`'s check has to run on compressed bytes checked
+  against a *different* CRC that then needs a second integrity check
+  after decompression -- a real design question, not resolved by just
+  picking a codec.
+- Whether it's worth it at all depends on how big a real `sma_node`
+  image turns out to be (§8's own open item) and how compressible it
+  is -- neither known yet.
+
+### 9.4 Extrapolating to a real image (illustrative only, size unknown)
+
+**This is still the synthetic 1024-byte bench test image from
+`board-NanoR4/Board/limb_fw_test.c`, not a real application image.** No
+real `sma_node` app exists yet to measure (§8's own "later, only if
+needed" item); everything below is shaped by this one data point, not a
+validated model.
+
+Using the transfer-phase rate (~17.4 KB/s) for the part that scales
+with size, and now treating `BEGIN`'s erase as off the critical path
+(§9.1): a hypothetical 32 KB image (comfortably under the 224 KB
 `APP_SLOT_SIZE`, and the user's own "under half of a G431's ~128 KB"
-expectation) would need one 128 KB sector erase (~989 ms, same as
-measured -- erasing a sector doesn't get slower because less of it is
-used) plus roughly 32768/1024 x 59 ms ≈ 1.9 s of chunk transfer, so
-**very roughly 3-4 seconds **, dominated by transfer time rather than
-erase once the image is more than a few KB. This is a rough bound from
-one small-image data point, not a measurement -- revisit once a real
-`sma_node` image size exists.
+expectation) would need roughly 32768/1024 x 59 ms ≈ 1.9 s of chunk
+transfer, plus whatever `END`'s CRC32 readback costs at that size (rate
+not independently measured -- §9.2 flags this as the next thing worth
+isolating). **Very roughly 2-3 seconds**, dominated by transfer and
+`END`'s readback rather than erase, which this measurement no longer
+has to pay for during the bus-occupied window at all.
 
-**If `BEGIN`'s erase is excluded from "the download":** it can't move to
-*after* the transfer validates and resets -- `APP_UPPER` has to be erased
-before a single `CHUNK` byte can land in it, not after. What *can* move is
-erasing lazily (per sector, right before the first chunk that writes into
-it) instead of erasing the whole declared `total_size` up front in one
-`BEGIN` call -- for a multi-sector image that overlaps erase time with
-transfer time instead of paying all of it before `BEGIN` even acks. Not
-built; `limb_bus_update_begin()` erases `[0, total_size)` in one call
-today. With that reframing, excluding only `BEGIN`'s erase from this
-measurement leaves 59 ms (chunks) + 194 ms (`END`, which still includes
-its own smaller `UPDATE_META` erase) = **253 ms**; excluding all erasing
-entirely (the pure byte-moving part) leaves **59 ms**.
+### 9.5 Scope of this number: per-node, and what "ready" buys the whole form
 
-**Scope of this number:** today's bench rig is a single node, direct-
-wired, addressed implicitly (there's no bus addressing built yet --
-§0's own flagged gap). This measures **one node's update time**, not a
-whole limb or body. The broadcast variant (protocol §8.4's "same three
-messages sent to a broadcast address") is **not** "this number times
-node count" -- broadcast sends each `BEGIN`/`CHUNK`/`END` once to every
-node simultaneously, so in principle many nodes update in parallel, not
-sequentially. But broadcast's ACK/retry semantics don't exist yet
-either (every node would need to reply to the same chunk, which the
-current one-reply-at-a-time model doesn't support) -- so there's no
-real timing model for the broadcast case yet, only the single-node one
-measured here.
+Today's bench rig is a single node, direct-wired, addressed implicitly
+(there's no bus addressing built yet -- §0's own flagged gap). This
+measures **one node's update time**, not a whole limb or body. Two
+things follow from §9.1's "ready on its own time" design that matter at
+the whole-form scale, per the user's own framing:
+
+- **Limb segments on one shared bus update in serial** (today's single-
+  node case, measured above) -- they share the wire, so one body-to-
+  limb conversation at a time.
+- **Separate limbs, each on their own bus, can update in parallel** --
+  nothing about this mechanism serializes across buses the body isn't
+  sharing.
+- **Having every node already "ready" (flash pre-erased, per §9.1)
+  before a form-wide update campaign starts is what makes that
+  parallelism actually fast**, not just theoretically possible: if every
+  node still had to pay its own ~1 second erase the moment its `BEGIN`
+  arrived, the serial segments on each bus would each eat that cost in
+  turn, and the parallel limbs would all be bottlenecked on their own
+  individual erases anyway. With every node's flash already prepared
+  on its own idle time beforehand, a form-wide update's total time
+  collapses toward "slowest limb's serial chain of segment transfer
+  times," not "slowest limb's serial chain of (erase + transfer)
+  times." This is the concrete payoff of §9.1's change at the scale
+  that actually matters for the user's stated goal (fastest update
+  times for a whole form), not just for the one-node number measured
+  above.
+
+The broadcast variant (protocol §8.4's "same three messages sent to a
+broadcast address") is **not** simply "this number times node count"
+either way -- broadcast sends each `BEGIN`/`CHUNK`/`END` once to every
+node simultaneously, so in principle many nodes update in parallel on
+the *same* bus, not just across separate buses. But broadcast's ACK/
+retry semantics don't exist yet (every node would need to reply to the
+same chunk, which the current one-reply-at-a-time model doesn't
+support) -- so there's no real timing model for the broadcast case yet,
+only the single-node, single-bus one measured here.

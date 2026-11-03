@@ -12,7 +12,7 @@
 
 #include <string.h>
 
-#include "tea.h" // after()/stop_te() for the idle timeout -- see the header
+#include "tea.h" // after()/stop_te() for the idle timeout, later() for the background prepare -- see the header
 
 static limb_bus_update_hw_t g_hw;
 static uint32_t g_app_slot_size;
@@ -22,6 +22,38 @@ static bool g_in_progress;
 static uint32_t g_total_size;
 static uint32_t g_whole_image_crc32;
 static uint32_t g_session_token;
+
+// Whether APP_UPPER is already fully erased and sitting ready for
+// whatever Begin arrives next -- see prepare_upper() below. Cleared the
+// moment a Begin actually starts using it.
+static bool g_upper_ready;
+
+#define READBACK_CHUNK 64U // also used by staged_image_crc32() below
+
+// is_upper_dirty — a plain read-back, not a flash register query:
+// erased NOR flash reads as all-0xFF, so "every byte in APP_UPPER is
+// 0xFF" is "already erased" without needing any extra state persisted
+// across a reset. Checked at boot before ever scheduling prepare_upper()
+// -- an unconditional erase on every single boot would needlessly burn
+// one of flash's finite erase/program cycles (NOR endurance is finite,
+// commonly in the 10e4-10e5 range) each time, for no benefit when
+// nothing actually wrote to APP_UPPER since the last time it was clean.
+// A full-region read costs nothing in wear (only erase/program cycles
+// count against endurance) and is fast (plain memory-mapped reads, no
+// erase/program timing) relative to the ~1 second erase it's deciding
+// whether to pay.
+static bool is_upper_dirty(void) {
+    static uint8_t buf[READBACK_CHUNK];
+    for (uint32_t off = 0; off < g_app_slot_size; off += READBACK_CHUNK) {
+        uint32_t n = g_app_slot_size - off;
+        if (n > READBACK_CHUNK) n = READBACK_CHUNK;
+        if (!g_hw.read_range(off, buf, n)) return true; // can't tell -- assume dirty, stay safe
+        for (uint32_t i = 0; i < n; i++) {
+            if (buf[i] != 0xFFU) return true;
+        }
+    }
+    return false;
+}
 
 static void idle_timeout(void) {
     // Not a safety mechanism -- see the header's note on
@@ -35,6 +67,37 @@ static void rearm_idle_timer(void) {
     after(msec(LIMB_BUS_UPDATE_IDLE_TIMEOUT_MSEC), idle_timeout);
 }
 
+// prepare_upper — erase the whole physical APP_UPPER region (not just
+// whatever size a future Begin will eventually declare -- that isn't
+// known yet) so the node is sitting ready for "any updates forthcoming"
+// before one ever arrives. Scheduled via later() from
+// limb_bus_update_receiver_init(), i.e. it runs once, shortly after
+// boot, on the node's own time -- not during a live maintenance
+// session, and not blocking whatever else is still coming up at boot.
+// This is what lets limb_bus_update_begin() below skip its own erase
+// (the ~1 second cost measured in limb_board/
+// SMA_Limb_Bus_Firmware_Update.md §9) entirely in the common case,
+// which is the whole point: minimize how long "the body is talking to
+// the limb" for, per that doc's §9 follow-up.
+//
+// Deliberately narrow for this pass: only re-armed by a fresh boot
+// (every boot calls limb_bus_update_receiver_init() again, including
+// the one right after a successful update's copy-down -- exactly when
+// APP_UPPER's old contents have just been consumed and are safe to
+// erase). An attempt abandoned mid-transfer (idle timeout, a module-
+// type mismatch, anything short of a full successful End) leaves
+// g_upper_ready false until the next boot; a Begin retried right after
+// such an abandonment still pays the synchronous erase. Closing that
+// gap too -- re-running prepare_upper() after an abandoned session, not
+// just after a boot -- is a reasonable follow-up, not done here.
+static void prepare_upper(void) {
+    if (g_hw.erase_range(0, g_app_slot_size)) {
+        g_upper_ready = true;
+    }
+    // On failure, leave g_upper_ready false -- Begin() falls back to
+    // its own erase (the slow path) rather than ever trusting a bad one.
+}
+
 void limb_bus_update_receiver_bind_hw(const limb_bus_update_hw_t *hw) {
     g_hw = *hw;
 }
@@ -44,6 +107,20 @@ void limb_bus_update_receiver_init(uint32_t app_slot_size, uint32_t own_module_t
     g_own_module_type = own_module_type;
     g_in_progress = false;
     g_session_token = LIMB_UPDATE_SESSION_NONE;
+
+    // Boot sequence this implements: the app is already running by the
+    // time this call happens (the board-local stub validated it and
+    // jumped here first) -- so what's left is "if APP_UPPER is dirty,
+    // set a task to clear it." If it's already clean (the common case:
+    // nothing has written to it since the last time it was), skip
+    // scheduling anything at all rather than pay a read-back's worth of
+    // nothing for an erase that was never going to happen anyway.
+    if (is_upper_dirty()) {
+        g_upper_ready = false;
+        later(prepare_upper);
+    } else {
+        g_upper_ready = true;
+    }
 }
 
 bool limb_bus_update_begin(uint32_t module_type, uint32_t fw_version,
@@ -57,7 +134,11 @@ bool limb_bus_update_begin(uint32_t module_type, uint32_t fw_version,
     if (total_size == 0 || total_size > g_app_slot_size) return false;
     if (total_size <= LIMB_APP_HEADER_OFFSET + 16U) return false; // must hold a full header
 
-    if (!g_hw.erase_range(0, total_size)) return false;
+    if (g_upper_ready) {
+        g_upper_ready = false; // about to write into it
+    } else if (!g_hw.erase_range(0, total_size)) {
+        return false;
+    }
 
     g_total_size = total_size;
     g_whole_image_crc32 = whole_image_crc32;
@@ -89,8 +170,6 @@ static uint32_t crc32_raw(uint32_t crc, const uint8_t *data, uint32_t len) {
     }
     return crc;
 }
-
-#define READBACK_CHUNK 64U
 
 // CRC32 over the staged image [0, g_total_size), read back through
 // g_hw.read_range in fixed-size pieces (no heap in Robot -- a static

@@ -65,15 +65,30 @@ typedef struct {
 //
 // MAINT_FW_BEGIN payload (16 bytes): module_type(u32) + fw_version(u32)
 //   + total_size(u32) + whole_image_crc32(u32), all little-endian.
-// MAINT_FW_CHUNK payload (4 + up to LIMB_MAINT_CHUNK_MAX bytes):
-//   offset(u32 little-endian) + up to LIMB_MAINT_CHUNK_MAX bytes of data.
-// MAINT_FW_END payload: empty (0 bytes).
-// MAINT_FW_ACK payload (1 byte): status, 0 = ok, nonzero = failed. Sent
-//   by the node in reply to each of the three requests above -- the host
-//   sends one at a time and waits for this, per protocol §8.4's "body
-//   holds at most one chunk in flight at a time."
+// MAINT_FW_CHUNK payload (8 + up to LIMB_MAINT_CHUNK_MAX bytes):
+//   session_token(u32) + offset(u32) + up to LIMB_MAINT_CHUNK_MAX bytes
+//   of data, all little-endian.
+// MAINT_FW_END payload (4 bytes): session_token(u32), little-endian.
+// MAINT_FW_ACK payload: status(1 byte, 0 = ok, nonzero = failed) --
+//   always present, in reply to any of the three requests above. In
+//   reply to BEGIN specifically, four more bytes follow on success:
+//   session_token(u32 little-endian), the value this session's every
+//   following CHUNK/END must echo back. (On a failed BEGIN there is no
+//   session, so the ACK is 1 byte, same as CHUNK/END's.) The host sends
+//   one request at a time and waits for this reply, per protocol §8.4's
+//   "body holds at most one chunk in flight at a time."
+//
+// The session token exists to reject a *stale* CHUNK/END -- one left
+// over from an attempt the controller itself abandoned (crashed,
+// rebooted, or just gave up and restarted) -- from being misapplied to
+// whatever session is current now. A fresh BEGIN always wins regardless
+// of token (see limb_bus_update_begin()'s own doc comment): restarting
+// the whole sequence after a reboot is already a correct, sufficient
+// recovery with no separate abort/reset message needed. What the token
+// guards against is the other direction: a delayed/duplicated frame
+// from the *old* session arriving after a *new* one has already begun.
 #define LIMB_MAINT_CHUNK_MAX   128U
-#define LIMB_MAINT_PAYLOAD_MAX 132U // CHUNK's offset(4) + LIMB_MAINT_CHUNK_MAX
+#define LIMB_MAINT_PAYLOAD_MAX 136U // CHUNK's token(4) + offset(4) + LIMB_MAINT_CHUNK_MAX
 // TYPE + LEN_LO + LEN_HI + payload + CRC16_LO + CRC16_HI
 #define LIMB_MAINT_FRAME_MAX   (3U + LIMB_MAINT_PAYLOAD_MAX + 2U)
 
@@ -147,13 +162,14 @@ void limb_bus_send_maint_frame(uint8_t type, const uint8_t *payload, uint16_t le
 
 // Controller-side senders for the three MAINT_FW_* requests -- thin
 // payload-encoding wrappers over limb_bus_send_maint_frame(), same
-// relationship limb_bus_send_ping() has to limb_bus_send_frame(). Not
-// yet called from any board (no controller drives a real update over
-// the wire yet); here so one exists to call once one does.
+// relationship limb_bus_send_ping() has to limb_bus_send_frame().
+// session_token on Chunk/End must be the value the node's MAINT_FW_ACK
+// reply to Begin carried (see limb_bus.h's frame-family comment above);
+// board-NanoR4/Board/limb_fw_test.c is the first real caller.
 void limb_bus_send_fw_begin(uint32_t module_type, uint32_t fw_version,
                              uint32_t total_size, uint32_t whole_image_crc32);
-void limb_bus_send_fw_chunk(uint32_t offset, const uint8_t *data, uint16_t len);
-void limb_bus_send_fw_end(void);
+void limb_bus_send_fw_chunk(uint32_t session_token, uint32_t offset, const uint8_t *data, uint16_t len);
+void limb_bus_send_fw_end(uint32_t session_token);
 
 // limb_bus_send_frame — build (CRC included) and send one frame of the
 // given type. Used directly by a node role to send a reply; the

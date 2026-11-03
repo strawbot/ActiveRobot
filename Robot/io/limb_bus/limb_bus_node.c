@@ -18,37 +18,61 @@ static void send_fw_ack(bool ok) {
     limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, &status, 1U);
 }
 
+// Begin's ack is 5 bytes on success (status + the session token every
+// following Chunk/End must echo -- see limb_bus.h) and 1 byte on
+// failure (no session exists to hand out a token for).
+static void send_fw_begin_ack(bool ok, uint32_t token) {
+    uint8_t payload[5];
+    payload[0] = ok ? 0x00U : 0x01U;
+    if (!ok) {
+        limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, payload, 1U);
+        return;
+    }
+    payload[1] = (uint8_t)(token & 0xFFU);
+    payload[2] = (uint8_t)((token >> 8) & 0xFFU);
+    payload[3] = (uint8_t)((token >> 16) & 0xFFU);
+    payload[4] = (uint8_t)((token >> 24) & 0xFFU);
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, payload, sizeof(payload));
+}
+
 static void maint_dispatch(void) {
     const limb_bus_maint_frame_t *f = limb_bus_last_maint_frame();
 
     switch (f->type) {
     case LIMB_TYPE_MAINT_FW_BEGIN: {
         if (f->payload_len != 16U) {
-            send_fw_ack(false);
+            send_fw_begin_ack(false, 0);
             return;
         }
         uint32_t module_type = le32(&f->payload[0]);
         uint32_t fw_version = le32(&f->payload[4]);
         uint32_t total_size = le32(&f->payload[8]);
         uint32_t whole_image_crc32 = le32(&f->payload[12]);
-        bool ok = limb_bus_update_begin(module_type, fw_version, total_size, whole_image_crc32);
-        send_fw_ack(ok);
+        uint32_t token = 0;
+        bool ok = limb_bus_update_begin(module_type, fw_version, total_size, whole_image_crc32, &token);
+        send_fw_begin_ack(ok, token);
         break;
     }
 
     case LIMB_TYPE_MAINT_FW_CHUNK: {
-        if (f->payload_len < 4U) {
+        if (f->payload_len < 8U) {
             send_fw_ack(false);
             return;
         }
-        uint32_t offset = le32(&f->payload[0]);
-        bool ok = limb_bus_update_chunk(offset, &f->payload[4], (uint32_t)(f->payload_len - 4U));
+        uint32_t token = le32(&f->payload[0]);
+        uint32_t offset = le32(&f->payload[4]);
+        bool ok = limb_bus_update_chunk(token, offset, &f->payload[8], (uint32_t)(f->payload_len - 8U));
         send_fw_ack(ok);
         break;
     }
 
     case LIMB_TYPE_MAINT_FW_END: {
-        bool ok = limb_bus_update_end();
+        if (f->payload_len != 4U) {
+            send_fw_ack(false);
+            return;
+        }
+        uint32_t token = le32(&f->payload[0]);
+        bool ok = limb_bus_update_end(token);
         send_fw_ack(ok);
         // On success, the design doc's §4 model is: ack, then reset, so
         // the boot-check stub can do the actual copy-down. Left to the

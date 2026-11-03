@@ -12,6 +12,8 @@
 
 #include <string.h>
 
+#include "tea.h" // after()/stop_te() for the idle timeout -- see the header
+
 static limb_bus_update_hw_t g_hw;
 static uint32_t g_app_slot_size;
 static uint32_t g_own_module_type;
@@ -19,6 +21,19 @@ static uint32_t g_own_module_type;
 static bool g_in_progress;
 static uint32_t g_total_size;
 static uint32_t g_whole_image_crc32;
+static uint32_t g_session_token;
+
+static void idle_timeout(void) {
+    // Not a safety mechanism -- see the header's note on
+    // LIMB_BUS_UPDATE_IDLE_TIMEOUT_MSEC. Just stop honoring this
+    // session's token; APP_LOWER/UPDATE_META are untouched either way.
+    g_in_progress = false;
+}
+
+static void rearm_idle_timer(void) {
+    stop_te(idle_timeout);
+    after(msec(LIMB_BUS_UPDATE_IDLE_TIMEOUT_MSEC), idle_timeout);
+}
 
 void limb_bus_update_receiver_bind_hw(const limb_bus_update_hw_t *hw) {
     g_hw = *hw;
@@ -28,12 +43,15 @@ void limb_bus_update_receiver_init(uint32_t app_slot_size, uint32_t own_module_t
     g_app_slot_size = app_slot_size;
     g_own_module_type = own_module_type;
     g_in_progress = false;
+    g_session_token = LIMB_UPDATE_SESSION_NONE;
 }
 
 bool limb_bus_update_begin(uint32_t module_type, uint32_t fw_version,
-                            uint32_t total_size, uint32_t whole_image_crc32) {
+                            uint32_t total_size, uint32_t whole_image_crc32,
+                            uint32_t *out_token) {
     (void)fw_version; // see header -- not acted on at this layer
     g_in_progress = false;
+    stop_te(idle_timeout); // a Begin always wins -- see the header's note
 
     if (module_type != g_own_module_type) return false;
     if (total_size == 0 || total_size > g_app_slot_size) return false;
@@ -43,15 +61,21 @@ bool limb_bus_update_begin(uint32_t module_type, uint32_t fw_version,
 
     g_total_size = total_size;
     g_whole_image_crc32 = whole_image_crc32;
+    g_session_token++; // never 0 -- LIMB_UPDATE_SESSION_NONE stays reserved
+    if (g_session_token == LIMB_UPDATE_SESSION_NONE) g_session_token++; // wrap-around, once in 4 billion Begins
     g_in_progress = true;
+    rearm_idle_timer();
+    *out_token = g_session_token;
     return true;
 }
 
-bool limb_bus_update_chunk(uint32_t offset, const uint8_t *data, uint32_t len) {
-    if (!g_in_progress) return false;
+bool limb_bus_update_chunk(uint32_t token, uint32_t offset, const uint8_t *data, uint32_t len) {
+    if (!g_in_progress || token != g_session_token) return false;
     if (offset > g_total_size || len > g_total_size - offset) return false;
 
-    return g_hw.write_range(offset, data, len);
+    if (!g_hw.write_range(offset, data, len)) return false;
+    rearm_idle_timer();
+    return true;
 }
 
 // Same bit-by-bit CRC-32/ISO-HDLC as the stub's crc32_raw() -- see the
@@ -103,9 +127,10 @@ static bool staged_image_crc32(uint32_t *out_crc) {
     return true;
 }
 
-bool limb_bus_update_end(void) {
-    if (!g_in_progress) return false;
+bool limb_bus_update_end(uint32_t token) {
+    if (!g_in_progress || token != g_session_token) return false;
     g_in_progress = false;
+    stop_te(idle_timeout); // this session is resolved, one way or the other
 
     uint32_t crc;
     if (!staged_image_crc32(&crc)) return false;

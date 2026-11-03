@@ -58,28 +58,63 @@ void limb_bus_update_receiver_init(uint32_t app_slot_size, uint32_t own_module_t
 // yet; it exists on the wire mainly so a *broadcast* Begin lets each node
 // decide whether to engage with the CHUNK/END traffic that follows --
 // that decision is bus-addressing-level, not this module's job).
-// Returns false (and leaves everything untouched) on a module_type
-// mismatch or an oversized total_size; erases enough of APP_UPPER to hold
-// total_size otherwise.
+// Returns false (and leaves everything untouched, *out_token unwritten)
+// on a module_type mismatch or an oversized total_size; otherwise erases
+// enough of APP_UPPER to hold total_size and writes a fresh session
+// token to *out_token (never 0 -- see LIMB_UPDATE_SESSION_NONE below).
+//
+// Unconditionally resets any session already in progress, successful or
+// not: a Begin always wins. This is what makes "the controller rebooted
+// mid-transfer, so just restart from Begin" a correct, sufficient
+// recovery with no separate abort/reset message needed -- the real gap
+// this session-token mechanism (plus the idle timeout below) closes is
+// the other direction: a *stale* Chunk/End left over from an abandoned
+// attempt mistakenly landing inside whatever session is current *now*.
+// Every Chunk/End must carry the token this call handed out, and a
+// mismatch is rejected without touching any state.
 bool limb_bus_update_begin(uint32_t module_type, uint32_t fw_version,
-                            uint32_t total_size, uint32_t whole_image_crc32);
+                            uint32_t total_size, uint32_t whole_image_crc32,
+                            uint32_t *out_token);
+
+// No real session's token is ever this value (limb_bus_update_begin()
+// starts counting at 1) -- usable as a caller-side sentinel for "no
+// Begin has succeeded yet."
+#define LIMB_UPDATE_SESSION_NONE 0U
 
 // limb_bus_update_chunk — MAINT_FW_CHUNK's logic, once its own CRC16 has
 // already been checked by whatever assembles the wire frame (that check
-// is transport-only and does not belong at this layer). offset/len must
-// fall inside the total_size declared to Begin. Returns false on a
-// bounds violation or a write failure; the caller handles the wire-level
-// ACK/NAK and per-chunk retry.
-bool limb_bus_update_chunk(uint32_t offset, const uint8_t *data, uint32_t len);
+// is transport-only and does not belong at this layer). token must match
+// the current session's (see limb_bus_update_begin()); offset/len must
+// fall inside the total_size declared to Begin. Returns false on a stale
+// token, a bounds violation, or a write failure; the caller handles the
+// wire-level ACK/NAK and per-chunk retry. Rearms the idle timeout (see
+// the header's own note on it) on success.
+bool limb_bus_update_chunk(uint32_t token, uint32_t offset, const uint8_t *data, uint32_t len);
 
-// limb_bus_update_end — MAINT_FW_END's logic. Re-reads the staged image
-// and checks its whole-image CRC32 against what Begin declared. On
-// success, writes the UPDATE_META pending-commit record and returns true
-// -- the caller resets the device afterward (this module has no business
-// calling a vendor reset primitive) once it has sent whatever ACK the
-// wire protocol defines. On mismatch, returns false and touches nothing
-// else: APP_LOWER was never written, so the device is exactly as
-// bootable as it was before this update attempt started.
-bool limb_bus_update_end(void);
+// limb_bus_update_end — MAINT_FW_END's logic. token must match the
+// current session's. Re-reads the staged image and checks its
+// whole-image CRC32 against what Begin declared. On success, writes the
+// UPDATE_META pending-commit record and returns true -- the caller
+// resets the device afterward (this module has no business calling a
+// vendor reset primitive) once it has sent whatever ACK the wire
+// protocol defines. On a stale token or CRC mismatch, returns false and
+// touches nothing else: APP_LOWER was never written, so the device is
+// exactly as bootable as it was before this update attempt started.
+bool limb_bus_update_end(uint32_t token);
+
+// limb_bus_update_idle_timeout_msec — how long a session can sit with no
+// Chunk/End activity before limb_bus_update_begin()/_chunk() having been
+// called is no longer enough to keep it alive; the next Chunk/End (even
+// with the right token) is then rejected as if no session were open, and
+// the only way back in is a fresh Begin. Not a safety mechanism on its
+// own -- a stuck session never touches APP_LOWER regardless of how long
+// it sits -- just bounds how late a legitimately-late frame can still be
+// honored, per SMA_Limb_Bus_Protocol.md §8.2's general (elsewhere
+// unimplemented) maintenance-session idle-timeout concept. Exposed so a
+// test can pick a deliberately short value instead of waiting out
+// whatever this module ships with.
+#ifndef LIMB_BUS_UPDATE_IDLE_TIMEOUT_MSEC
+#define LIMB_BUS_UPDATE_IDLE_TIMEOUT_MSEC 2000U
+#endif
 
 #endif // ROBOT_IO_LIMB_BUS_UPDATE_RECEIVER_H

@@ -324,20 +324,23 @@ void limb_bus_send_fw_begin(uint32_t module_type, uint32_t fw_version,
     limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_BEGIN, payload, sizeof(payload));
 }
 
-void limb_bus_send_fw_chunk(uint32_t offset, const uint8_t *data, uint16_t len) {
-    static uint8_t payload[4U + LIMB_MAINT_CHUNK_MAX];
+void limb_bus_send_fw_chunk(uint32_t session_token, uint32_t offset, const uint8_t *data, uint16_t len) {
+    static uint8_t payload[8U + LIMB_MAINT_CHUNK_MAX];
     if (len > LIMB_MAINT_CHUNK_MAX) {
         return;
     }
-    put_le32(&payload[0], offset);
+    put_le32(&payload[0], session_token);
+    put_le32(&payload[4], offset);
     for (uint16_t i = 0; i < len; i++) {
-        payload[4U + i] = data[i];
+        payload[8U + i] = data[i];
     }
-    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_CHUNK, payload, (uint16_t)(4U + len));
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_CHUNK, payload, (uint16_t)(8U + len));
 }
 
-void limb_bus_send_fw_end(void) {
-    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_END, (const uint8_t *)0, 0U);
+void limb_bus_send_fw_end(uint32_t session_token) {
+    uint8_t payload[4];
+    put_le32(&payload[0], session_token);
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_END, payload, sizeof(payload));
 }
 
 static uint8_t next_frame_cnt;

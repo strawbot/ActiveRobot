@@ -1,0 +1,20 @@
+// NUCLEO-G431KB CLI bindings
+// Run as prebuild step: python3 ../TimbreOS/WordLists/parsewords.py Board/g431words.txt
+// Generates: help.c  wordlist.c  wordlist.txt  (next to this file)
+
+Words // system
+	show-sys		show_sys		// show system info: clock, uptime, stack
+	show-time		show_timer		// show delta timer state and tick counter
+	reboot			do_reboot		// reboot the device via NVIC system reset
+	show-cli		show_cli		// display cli status
+	limb-debug		limb_bus_debug_status	// print limb-bus frames_ok/frames_bad CRC counters and the last frame's type/frame_cnt (Robot/io/limb_bus, USART1 node role)
+	limb-status		limb_usart1_status	// USART1/DMA ring counters: baud, bytes received, overruns, ring position
+	limb-loopback		limb_usart1_loopback	// send a PING through USART1's TX->RX->DMA->node path in single-wire loopback; no wiring needed
+	te			print_te		// print counter, compare value and list of time event actions with due dates
+	pa			print_actions		// print actions in queue
+	mstats			machineStats		// list stats for machines
+	0stats			zeroMachineTimes	// initialize stats to zero
+	limb-selftest		limb_update_flash_selftest	// stage a synthetic 8 KiB image through the update receiver (no UART needed), verify flash, print erase/program times
+End
+
+Include ../../TimbreOS/WordLists/clibindings.txt

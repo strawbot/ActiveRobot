@@ -92,6 +92,13 @@ board has over 10× the target G431 budget, so it's not the board to prove
 the size constraint is real against — it's just where the mechanism gets
 built and exercised first, per the user's instruction.
 
+Worked example, `board-NucleoG431` (STM32G431KB on a NUCLEO-G431KB — the
+real `sma_node` part and package, 128 KB, single bank, 2 KB page erase):
+`BOOT_CHECK` = pages 0-1 (4 KB), `UPDATE_META` = page 2, `APP_LOWER` and
+`APP_UPPER` = **60 KB each** (pages 3-32 and 33-62), page 63 spare. Here
+the size constraint is real: see §9.15 for what the TimbreOS node app
+actually links to against that 60 KB.
+
 ## 2. The app's self-describing header
 
 Right after its vector table, the application reserves a small fixed
@@ -1181,3 +1188,78 @@ per-byte cost fit in §9.6, not measured separately at this rate --
 against 10.4 ms of wire time per KiB at 1M, so it keeps pace (126/127
 acks arrived before `END`) but with only ~15% headroom. Past ~110 KiB/s
 the node's flash programming, not the link, would become the limit.
+
+### 9.15 Port to the real part: board-NucleoG431
+
+The node moved to an STM32G431KB on a NUCLEO-G431KB (`board-NucleoG431/`;
+built with its own Makefile, no CubeMX; `make flash` programs the boot stub
+and app over the board's own ST-LINK). Same Robot code — `limb_bus*`,
+`limb_bus_update_receiver`, TimbreOS — with G4 versions of the four board
+files (clock tree, USART1+DMA, flash hooks, boot stub). Flash map in §1's
+worked example; `STM32G431KB_APP.ld` is authoritative.
+
+**Does the node fit?** The open question from §1 and `SMA_Limb_Bus_
+Protocol.md` §9 — whether TimbreOS plus the CLI fits a node's budget at
+all — now has a number. The full node app (TimbreOS scheduler + CLI +
+limb bus + update receiver + diagnostics, **no float support** — a node's
+CLI has no use for it, and dropping it took 11.7 KB out) links to **36.4 KB
+of the 60 KB slot (59%)** at `-Os`, and **26.0 KB of 32 KB RAM (79%)**,
+2 KB of it stack; most of the RAM is TimbreOS's tables, already cut down
+from the F446's (`project_defs.h`) — float support was flash only. It fits
+with real headroom in flash, less in RAM: RAM is the budget to watch. Any
+parameter region (`sma_node/reference/analog_current_controller_v1_*.md`)
+has the one spare page (2 KB) for free; beyond that, every extra 4 KB of it
+costs each slot 2 KB (the slots must stay equal).
+
+**G4 flash differs from the F4 in three ways that mattered**
+(`Board/limb_update_flash.c`): programming is by 8-byte double word, once
+per erase (so a retried chunk is detected by comparing and skipped rather
+than reprogrammed); erase is per 2 KB page; and the instruction/data caches
+are on at reset and must be reset after any erase/program or a read-back can
+return the pre-write bytes.
+
+**Verified on the board** (all with the app running from APP_LOWER):
+- `limb-selftest` — Begin / 8 x 1 KiB Chunk / chunk retry / End through the
+  real receiver with a synthetic 8 KiB image, no UART: flash read-back
+  matches, whole-image CRC32 passes, UPDATE_META cleared afterward.
+- Boot stub, accept path: a different valid image staged in APP_UPPER with a
+  pending record was validated, copied over APP_LOWER, re-verified
+  (47,572 bytes identical over SWD), the record cleared, and the new image
+  booted (its build banner appeared).
+- Boot stub, reject path: the same image with one byte flipped and a record
+  that still matched its header — stub rejected it, cleared the record,
+  booted the old image untouched.
+- UART path at 1,000,000 baud with no controller: `limb-loopback` (USART1
+  single-wire mode) runs a PING through TX -> RX -> DMA ring -> IDLE ->
+  `limb_bus_feed_rx` -> node dispatch (`frames_ok=1`), then pushes 3000
+  bytes through the 2048 B ring: `rx_total` exactly 3000, no overruns,
+  half/full/wrap interrupts and consumer wrap handling all correct.
+
+**Not yet verified: a real controller-to-G431 transfer** (needs the wires
+from the NanoR4 to PA9/PA10; the bench was being soldered at the time).
+
+**Measured, and a problem to expect.** Erasing a page takes **22 ms**
+(60 KB slot: ~0.66 s, background, only when dirty); programming takes
+**10.96 ms per KiB** (`limb-selftest`, 8 chunks, measured around each
+`limb_bus_update_chunk()`). The F446 programmed at ~9 ms/KiB, so the node
+kept pace with 1M's 10.37 ms/KiB of wire time (§9.14). The G431 does not:
+it is ~6% *slower* than the wire before any frame-assembly cost, and a
+single-bank flash stalls every fetch — ISRs included — while it programs.
+The DMA keeps filling the 2048 B ring regardless, but the pipelined sender
+(§9.8) does not wait for acks, so the backlog grows by roughly 60-90 B per
+chunk and the ring should lap — silently losing bytes, caught only by END's
+CRC — somewhere in the first half of a 47-chunk image. **That is a
+prediction from these numbers, not a measurement**; it needs the wired
+transfer to confirm. Ways out, none built: run updates at 500,000 baud
+(20.8 ms of wire per chunk vs ~11 ms of programming, ~1.0 s for 47 KiB);
+or have the sender wait for each chunk's ack, which the node sends after
+programming (~21 ms per chunk, also ~1.0 s); or try the part's fast
+(row) programming mode, which was not looked at. Either of the first two
+costs about the same ~1 s, against the ~0.5 s the wire alone would take.
+
+**Pins and wiring.** Limb bus: USART1 on PA9 (TX, header D1) and PA10 (RX,
+D0), 3.3 V logic, common ground — same pins as the F446 bench node, so the
+NanoR4's existing TX/RX jumpers move over unchanged. CLI: the ST-LINK
+virtual COM port, USART2 on PA2/PA3 (a first attempt used PA15 for RX from
+memory of other Nucleo-32 boards; on this one it is PA3 — confirmed by
+getting no input on PA15 and a working CLI on PA3). LED LD2 is PB8.

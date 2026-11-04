@@ -754,6 +754,13 @@ transmission window regardless -- a node is never still writing the
 previous chunk by the time the next one's bytes arrive, addressed or
 broadcast, with or without an ack to wait for.
 
+> **Correction (2026-11-03, see §9.16 and Protocol §8.5):** that holds only
+> while flash programming is faster than the wire. On the STM32G431 at 1
+> Mbaud it is not (~11 ms/KiB programming vs. 10.4 ms/KiB on the wire), and
+> an unacked stream lapped the node's receive ring. A broadcast cadence
+> must come from what each node advertises (`chunk_us`), not from a
+> constant measured on one board.
+
 **The one genuinely different thing about broadcast's timing, and the
 actual point of it:** this cadence is paid **once per chunk, for every
 matching node simultaneously** -- not once per node. Updating 1 node or
@@ -1263,3 +1270,50 @@ NanoR4's existing TX/RX jumpers move over unchanged. CLI: the ST-LINK
 virtual COM port, USART2 on PA2/PA3 (a first attempt used PA15 for RX from
 memory of other Nucleo-32 boards; on this one it is PA3 — confirmed by
 getting no input on PA15 and a working CLI on PA3). LED LD2 is PB8.
+
+### 9.16 Receiver-paced transfer: the G431 overrun, fixed in the protocol
+
+**The failure (2026-11-03).** §9.15 predicted that an ack-less 1 Mbaud stream
+would outrun the G431's flash (~11 ms/KiB programming vs 10.4 ms/KiB on the
+wire). The first real transfer confirmed it: a 16 KiB `limb-fw-size` lapped
+the 2 KiB DMA ring (`frames_bad` 762, `maint_bad` 57 on the node, 8 of 16
+acks, END timed out) even though the UART itself reported `ore=0` and every
+byte arrived. Two protocol weaknesses turned a ring lap into a dead transfer:
+the frame assembler discarded a whole frame on a CRC failure (so one lost
+region swallowed the good frames behind it), and nothing let the node say how
+fast it could be fed.
+
+**The fix is in the protocol, not in one board** (Protocol §8.5):
+
+- the node advertises `window` and `chunk_us` in its BEGIN ack and STATUS reply
+  (G431: window 2, 11.5 ms; a board that says nothing gets stop-and-wait);
+- every ack echoes the chunk offset, so a window larger than 1 is unambiguous;
+- the assembler drops one byte, not the frame, on a CRC failure and rescans;
+- a failed END keeps the session open; `MAINT_FW_STATUS` returns the node's
+  received-chunk bitmap so only the holes are resent;
+- the sender (`Robot/io/limb_bus/limb_bus_update_sender.c`) resends at once when
+  a later chunk is acked first (loss), falls back to timeouts otherwise, and
+  after any loss goes to window 1 and doubles back up.
+
+**Measured, host simulation** (`Robot/io/limb_bus/test`, real code, 1 Mbaud wire,
+2 KiB ring, 11 ms/KiB program, 22 ms/page erase, 36 KiB image): clean 407 ms;
+one lost or corrupted chunk or ack 428 ms (+21 ms, no timeout needed); last
+chunk or last ack lost 717 ms (one 300 ms timeout); a node that overstates its
+window (8) still ends with the identical image after a fast resend; a spurious
+ack leaves a hole that END reports and STATUS repairs; a silent node fails with
+`NO_ANSWER` after about 1.8 s; the assembler delivers the good frames behind a
+truncated frame and behind garbage.
+
+**Measured, hardware** (NanoR4 -> NUCLEO-G431KB, 1 Mbaud, node window 2):
+
+| image | slot state | time | note |
+|---|---|---|---|
+| 4 KiB synthetic | pre-erased | 129-134 ms | 0 timeouts/resends/repairs |
+| 16 KiB | dirty (BEGIN erases) | 420 ms | same transfer that failed before |
+| 36 KiB | dirty (BEGIN erases) | 887 ms | ~400 ms of that is the 18-page erase |
+| 36 KiB | pre-erased | **463 ms (77 KiB/s)** | programming-bound: 36 x ~11.5 ms |
+
+The node's counters after the runs show `maint_bad=0` and `ore=0`. Not yet
+exercised on hardware: injected loss (the host simulation covers it), the
+broadcast flow, and the F446 node (it advertises no limits yet, so it gets
+window 1 until its board sets `window`/`chunk_us`).

@@ -69,14 +69,16 @@ typedef struct {
 //   session_token(u32) + offset(u32) + up to LIMB_MAINT_CHUNK_MAX bytes
 //   of data, all little-endian.
 // MAINT_FW_END payload (4 bytes): session_token(u32), little-endian.
-// MAINT_FW_ACK payload: status(1 byte, 0 = ok, nonzero = failed) --
-//   always present, in reply to any of the three requests above. In
-//   reply to BEGIN specifically, four more bytes follow on success:
-//   session_token(u32 little-endian), the value this session's every
-//   following CHUNK/END must echo back. (On a failed BEGIN there is no
-//   session, so the ACK is 1 byte, same as CHUNK/END's.) The host sends
-//   one request at a time and waits for this reply, per protocol §8.4's
-//   "body holds at most one chunk in flight at a time."
+// MAINT_FW_ACK payload (protocol §8.5): status(1, 0 = ok) +
+//   session_token(u32) + offset(u32) -- 9 bytes, always, in reply to
+//   BEGIN/CHUNK/END. token echoes the request's (the new session's token
+//   on a successful BEGIN, 0 on a refused one); offset echoes a CHUNK's
+//   offset (0 for BEGIN/END), so an ACK always says which chunk it is for.
+//   A successful BEGIN ack appends the node's limits: window(1) +
+//   chunk_us(2) + chunk_max(2) = 14 bytes. Use limb_bus_parse_fw_ack().
+// MAINT_FW_STATUS: empty request, no session needed. Its reply
+//   (MAINT_FW_STATUS_REPLY) carries the node's limits and a bitmap of the
+//   chunks it holds -- see limb_bus_parse_fw_status().
 //
 // The session token exists to reject a *stale* CHUNK/END -- one left
 // over from an attempt the controller itself abandoned (crashed,
@@ -100,7 +102,23 @@ typedef struct {
 #define LIMB_TYPE_MAINT_FW_BEGIN 0x10U
 #define LIMB_TYPE_MAINT_FW_CHUNK 0x11U
 #define LIMB_TYPE_MAINT_FW_END   0x12U
-#define LIMB_TYPE_MAINT_FW_ACK   0x18U
+#define LIMB_TYPE_MAINT_FW_STATUS       0x13U
+#define LIMB_TYPE_MAINT_FW_ACK          0x18U
+#define LIMB_TYPE_MAINT_FW_STATUS_REPLY 0x19U
+
+// MAINT_FW_ACK status codes (protocol §8.5). 0 = ok; anything else failed.
+#define LIMB_FW_OK             0U
+#define LIMB_FW_ERR_REFUSED    1U // BEGIN: module type, size, or erase
+#define LIMB_FW_ERR_NO_SESSION 2U // no session, stale token, or idled out
+#define LIMB_FW_ERR_RANGE      3U // chunk offset/length outside the image
+#define LIMB_FW_ERR_WRITE      4U // flash write failed
+#define LIMB_FW_ERR_INCOMPLETE 5U // END: chunks missing (session stays open)
+#define LIMB_FW_ERR_CRC        6U // END: whole-image CRC32 mismatch (session stays open)
+#define LIMB_FW_ERR_COMMIT     7U // END: pending-commit record failed
+
+// Most chunks a session can track (the receiver's bitmap size): 256 x
+// LIMB_MAINT_CHUNK_MAX = 256 KiB, more than any node slot here.
+#define LIMB_FW_MAX_CHUNKS 256U
 
 // LIMB_TYPE_IS_MAINT — true for any TYPE byte that starts a long
 // (LEN+CRC16) frame rather than a short (FRAME_CNT+CRC8) one. 0x10-0x1F
@@ -185,6 +203,42 @@ void limb_bus_send_fw_begin(uint32_t module_type, uint32_t fw_version,
                              uint32_t total_size, uint32_t whole_image_crc32);
 void limb_bus_send_fw_chunk(uint32_t session_token, uint32_t offset, const uint8_t *data, uint16_t len);
 void limb_bus_send_fw_end(uint32_t session_token);
+void limb_bus_send_fw_status(void);
+
+// Decoded MAINT_FW_ACK. window/chunk_us/chunk_max are valid only when
+// has_limits (a successful BEGIN's ack).
+typedef struct {
+    uint8_t status;
+    uint32_t token;
+    uint32_t offset;
+    bool has_limits;
+    uint8_t window;
+    uint16_t chunk_us;
+    uint16_t chunk_max;
+} limb_fw_ack_t;
+
+// Decoded MAINT_FW_STATUS_REPLY. bitmap points into the frame (valid only
+// inside the frame event handler); bit i, LSB-first, = chunk i held.
+typedef struct {
+    bool session_open;
+    uint32_t token;
+    uint8_t window;
+    uint16_t chunk_us;
+    uint16_t chunk_max;
+    uint16_t nchunks;
+    const uint8_t *bitmap;
+} limb_fw_status_t;
+
+// Both return false if the frame is not that type or is malformed.
+bool limb_bus_parse_fw_ack(const limb_bus_maint_frame_t *f, limb_fw_ack_t *out);
+bool limb_bus_parse_fw_status(const limb_bus_maint_frame_t *f, limb_fw_status_t *out);
+
+// Fires once per frame handed to send() when its last byte has left the
+// wire -- "a TX buffer just became free". Optional: the board fires it
+// (via later(), never from the ISR) if it wants a pipelined sender (see
+// limb_bus_update_sender.h); a board that never fires it only gets
+// stop-and-wait. Defaults to no action.
+extern Event limb_bus_tx_complete_event;
 
 // limb_bus_send_frame — build (CRC included) and send one frame of the
 // given type. Used directly by a node role to send a reply; the

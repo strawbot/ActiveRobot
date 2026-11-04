@@ -54,6 +54,16 @@ typedef struct {
     bool (*read_meta)(limb_update_meta_t *out);
     bool (*erase_meta)(void);
     bool (*write_meta_raw)(const limb_update_meta_t *rec);
+
+    // What this node tells the sender about its own limits, in the BEGIN
+    // ack and the STATUS reply (protocol §8.5). The board knows its ring
+    // size and flash speed; this layer does not. Zero = not set, which
+    // reads as the safe values: window 1, chunk_us "unknown".
+    //   window   -- CHUNKs the sender may have outstanding (unacked).
+    //   chunk_us -- shortest start-to-start interval for full-size chunks
+    //               the node sustains with no loss (programming + overhead).
+    uint8_t window;
+    uint16_t chunk_us;
 } limb_bus_update_hw_t;
 
 // limb_bus_update_receiver_bind_hw — call once, before any Begin.
@@ -103,6 +113,26 @@ bool limb_bus_update_begin(uint32_t module_type, uint32_t fw_version,
 // the header's own note on it) on success.
 bool limb_bus_update_chunk(uint32_t token, uint32_t offset, const uint8_t *data, uint32_t len);
 
+// limb_bus_update_error — why the most recent Begin/Chunk/End returned
+// false, as a LIMB_FW_ERR_* code (limb_bus.h); LIMB_FW_OK after a success.
+// A separate call, not a changed return type, so the bool callers (the
+// boards' selftests) are untouched.
+uint8_t limb_bus_update_error(void);
+
+// Snapshot for MAINT_FW_STATUS: the node's limits and which chunks it
+// holds. bitmap points at the receiver's own table (valid until the next
+// Begin/Chunk); bit i, LSB-first = chunk i of chunk_max bytes written.
+typedef struct {
+    bool session_open;
+    uint32_t token;
+    uint8_t window;
+    uint16_t chunk_us;
+    uint16_t chunk_max;
+    uint16_t nchunks;
+    const uint8_t *bitmap;
+} limb_bus_update_status_t;
+void limb_bus_update_status(limb_bus_update_status_t *out);
+
 // limb_bus_update_end — MAINT_FW_END's logic. token must match the
 // current session's. Re-reads the staged image and checks its
 // whole-image CRC32 against what Begin declared. On success, writes the
@@ -111,9 +141,12 @@ bool limb_bus_update_chunk(uint32_t token, uint32_t offset, const uint8_t *data,
 // for APP_UPPER) and returns true -- the caller
 // resets the device afterward (this module has no business calling a
 // vendor reset primitive) once it has sent whatever ACK the wire
-// protocol defines. On a stale token or CRC mismatch, returns false and
-// touches nothing else: APP_LOWER was never written, so the device is
-// exactly as bootable as it was before this update attempt started.
+// protocol defines. On a stale token, missing chunks or a CRC mismatch,
+// returns false and touches nothing else: APP_LOWER was never written, so
+// the device is exactly as bootable as it was before this update attempt
+// started. A missing-chunk or CRC failure leaves the session OPEN so the
+// sender can repair the holes and send END again (protocol §8.5); only a
+// success, a new Begin, or the idle timeout ends it.
 bool limb_bus_update_end(uint32_t token);
 
 // limb_bus_update_idle_timeout_msec — how long a session can sit with no

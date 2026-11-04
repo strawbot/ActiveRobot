@@ -450,9 +450,11 @@ and keeps the body a relay rather than a store:
   check.
 - `MAINT_FW_CHUNK(address, seq, data[≤N bytes], crc16)` — one flash-page-
   sized chunk, written as it arrives; the node ACKs or NAKs each chunk by
-  `seq` so the controller (really: the host, with the body relaying) can
-  retry just that chunk rather than the whole image. The body holds at most
-  one chunk in flight at a time — it never assembles or caches the image.
+  chunk (as built: by its `offset`, which every ACK echoes -- see §8.5) so
+  the controller (really: the host, with the body relaying) can retry just
+  that chunk rather than the whole image. The body never assembles or
+  caches the image; how many chunks may be outstanding is the *node's*
+  call, advertised to the sender (§8.5), not a fixed one-at-a-time rule.
 - `MAINT_FW_END(address)` — triggers the whole-image CRC32 check against
   `whole_image_crc32`. On success the node records a pending-commit marker
   and reboots; a minimal self-check/copy-down stub (never a full
@@ -497,6 +499,133 @@ on either candidate MCU. See `SMA_Limb_Bus_Firmware_Update.md` for where
 this CRC32 is actually checked (the app's own header, and the
 pending-commit record the boot-check stub verifies before and after
 copying).
+
+### 8.5 Reliable transfer: receiver-paced window, offset-echo ACKs, repair
+
+**Why this exists.** The first G431 transfer test (2026-11-03) streamed 16
+KiB with no ack gating and failed: the node's flash programs at ~11
+ms/KiB but the wire delivers 1 KiB in 10.4 ms at 1 Mbaud, the receive ring
+(2 KiB, ~20 ms) was lapped, and one lost region of the stream spoiled the
+frames behind it (762 bad frames, 8 of 16 acks, END timed out). The fix is
+not a sender tuned to one board; it is a protocol in which the party that
+knows its own limits states them, and every loss is recoverable cheaply.
+
+**Principles.**
+
+1. *The receiver states its limits; the sender never probes for them.* A
+   node tells the sender how many chunks it can have outstanding and how
+   fast it can sustain them. A node that says nothing gets stop-and-wait.
+2. *Everything is addressed by offset and idempotent.* A chunk can be
+   resent any number of times, in any order; the node ends up with the
+   same bytes. No restart of the whole transfer is ever needed to recover
+   a chunk.
+3. *Loss is silence.* A frame that fails CRC16 is dropped without a reply,
+   so the sender detects loss only by timeout. NAK is reserved for
+   frames the node understood and refused (bad token, bad range, write
+   failure).
+4. *Backoff then ramp.* After a loss the sender drops to a window of 1 and
+   doubles it each clean window until it is back at the advertised value.
+5. *Broadcast stays ack-free* (§8.4) but its cadence comes from what each
+   node advertised, and repair is addressed and targeted.
+
+**ACK (`MAINT_FW_ACK`, 0x18), node → controller, replaces the 1-byte form.**
+Always at least 9 bytes, little-endian:
+
+    status(1) + session_token(4) + offset(4)
+
+`session_token` echoes the token the request carried (0 for a refused
+BEGIN); `offset` echoes the CHUNK's offset (0 for BEGIN/END). A successful
+BEGIN ACK appends the node's limits, 14 bytes in all:
+
+    window(1) + chunk_us(2) + chunk_max(2)
+
+- `window` -- how many CHUNK frames the sender may have sent and not yet
+  seen ACKed (≥ 1).
+- `chunk_us` -- the shortest interval between the *starts* of consecutive
+  full-size chunks the node sustains with no loss (flash-program time plus
+  overhead, as measured on the node). 0xFFFF means "unknown, assume 65
+  ms."
+- `chunk_max` -- the largest CHUNK data size it accepts (1024 today).
+
+Status codes (0 = ok, anything else = failed): 1 refused (BEGIN: module
+type, size or erase), 2 no session / stale token / idled out, 3 offset or
+length out of range, 4 write failed, 5 incomplete (END, chunks missing),
+6 CRC mismatch (END, whole image), 7 commit record failed.
+
+**`MAINT_FW_STATUS` (0x13) / `MAINT_FW_STATUS_REPLY` (0x19).** The request
+has an empty payload and needs no session. The reply:
+
+    state(1) + session_token(4) + window(1) + chunk_us(2) + chunk_max(2)
+      + nchunks(2) + received_bitmap(ceil(nchunks/8))
+
+`state` 0 = no session open (nchunks 0, no bitmap), 1 = session open.
+Chunk *i* covers `[i*chunk_max, min((i+1)*chunk_max, total_size))`; bit
+*i* (LSB-first within each byte) is set once that chunk has been written
+completely. The bitmap is RAM-cheap (a 224 KiB slot is 28 bytes) and is
+the node's own account of what it is missing.
+
+**Node rules (normative).**
+
+- A CHUNK write is idempotent; a retried chunk is harmless.
+- END with any chunk missing replies status 5 *without* computing the
+  CRC; END with a CRC mismatch replies status 6. **Neither closes the
+  session** -- the session stays open (idle timer re-armed) so the sender
+  can repair and send END again. Only a successful END, a new BEGIN, or the
+  idle timeout ends it.
+- *Frame assembly resynchronises.* When a frame fails its CRC (or declares
+  an impossible length), the assembler discards **one byte**, not the
+  frame, and rescans the bytes it has already buffered for the next
+  valid frame. Without this, a single lost region swallows the good frames
+  that follow it. Damaged regions are counted once, not once per rescan
+  position.
+
+**Sender algorithm (addressed).**
+
+1. BEGIN → learn `window`, `chunk_us`, token.
+2. Keep up to `w` chunks outstanding (`w` starts at the advertised
+   `window`). Never hand the driver more frames than its TX queue holds.
+3. An ACK marks its offset done. Duplicate or late ACKs are ignored.
+4. *Fast resend.* The wire and the node are both in order, so an ACK for a
+   chunk sent *after* an unacked one proves the earlier chunk (or its ACK)
+   was lost: resend it at once instead of holding a window slot until the
+   timeout. A lost ACK only costs one harmless duplicate write.
+5. No progress for the chunk timeout (nothing later was acked to expose
+   the loss, e.g. the last chunk) → resend from the lowest unacked chunk.
+   After any loss, `w = 1`; double `w` after each clean window, up to the
+   advertised value. Give up after several consecutive timeouts with no
+   progress. A lost BEGIN, END or STATUS (request or reply) is resent a
+   couple of times before giving up; all three are safe to repeat.
+6. When every chunk is acked, send END. On status 5 or 6: send STATUS,
+   adopt the node's bitmap as truth, resend only the holes, send END
+   again; give up after a few rounds. (Status 6 with a complete bitmap
+   cannot be repaired by resending -- programmed flash cannot be
+   overwritten -- so it fails; only a fresh BEGIN helps.) An END whose ACK
+   is lost leaves the sender unable to tell "committed" from "refused" once
+   the node has reset; the post-update PING version check is what settles
+   that, as in §8.4.
+
+The reference implementation is `Robot/io/limb_bus/limb_bus_update_sender.c`
+(board-agnostic; the board supplies a TX-complete event so it never
+overruns a two-frame TX queue), exercised against the real receiver code
+in `Robot/io/limb_bus/test/limb_bus_sim_test.c` -- a host simulation with a
+modelled 1 Mbaud wire, the node's 2 KiB DMA ring and slow flash, and
+injected loss.
+
+**Broadcast (builds on §8.4).**
+
+1. *Before:* addressed STATUS to each node; broadcast cadence =
+   max(wire time per chunk, largest `chunk_us`).
+2. Broadcast BEGIN, CHUNKs at that cadence with no ACKs, END.
+3. *After:* addressed STATUS to each node. State 0, or a bitmap with
+   holes, or a version that did not advance → that node is repaired
+   individually: only its missing chunks are resent addressed (with its
+   own ACKs and window), then END. A node that missed BEGIN gets a full
+   addressed update. The broadcast is never repeated for one node.
+
+Open (needs the addressing envelope of §14.3, so not built yet): in a
+broadcast, every node must accept one session token. Today each node
+chooses its own, so a broadcast BEGIN needs a controller-supplied session
+id that nodes adopt. Nothing in §8.5's addressed flow depends on this.
 
 ## 9. Open items (tracked, not resolved here)
 

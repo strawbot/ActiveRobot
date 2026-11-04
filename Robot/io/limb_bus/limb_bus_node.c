@@ -13,26 +13,50 @@ static uint32_t le32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static void send_fw_ack(bool ok) {
-    uint8_t status = ok ? 0x00U : 0x01U;
-    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, &status, 1U);
+static void put_le16(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v & 0xFFU);
+    p[1] = (uint8_t)(v >> 8);
 }
 
-// Begin's ack is 5 bytes on success (status + the session token every
-// following Chunk/End must echo -- see limb_bus.h) and 1 byte on
-// failure (no session exists to hand out a token for).
-static void send_fw_begin_ack(bool ok, uint32_t token) {
-    uint8_t payload[5];
-    payload[0] = ok ? 0x00U : 0x01U;
-    if (!ok) {
-        limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, payload, 1U);
-        return;
+static void put_le32(uint8_t *p, uint32_t v) {
+    put_le16(p, (uint16_t)(v & 0xFFFFU));
+    put_le16(p + 2, (uint16_t)(v >> 16));
+}
+
+// MAINT_FW_ACK, protocol §8.5: status + the request's token + the chunk
+// offset it answers (0 for BEGIN/END), 9 bytes; a successful BEGIN adds the
+// node's limits (14 bytes). Always a reply, so a sender can tell "refused"
+// (an ACK with a status) from "lost" (silence).
+static void send_fw_ack(uint8_t status, uint32_t token, uint32_t offset, bool with_limits) {
+    uint8_t payload[14];
+    payload[0] = status;
+    put_le32(&payload[1], token);
+    put_le32(&payload[5], offset);
+    uint16_t len = 9U;
+    if (with_limits) {
+        limb_bus_update_status_t st;
+        limb_bus_update_status(&st);
+        payload[9] = st.window;
+        put_le16(&payload[10], st.chunk_us);
+        put_le16(&payload[12], st.chunk_max);
+        len = 14U;
     }
-    payload[1] = (uint8_t)(token & 0xFFU);
-    payload[2] = (uint8_t)((token >> 8) & 0xFFU);
-    payload[3] = (uint8_t)((token >> 16) & 0xFFU);
-    payload[4] = (uint8_t)((token >> 24) & 0xFFU);
-    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, payload, sizeof(payload));
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, payload, len);
+}
+
+static void send_fw_status_reply(void) {
+    static uint8_t payload[12U + LIMB_FW_MAX_CHUNKS / 8U];
+    limb_bus_update_status_t st;
+    limb_bus_update_status(&st);
+    payload[0] = st.session_open ? 1U : 0U;
+    put_le32(&payload[1], st.token);
+    payload[5] = st.window;
+    put_le16(&payload[6], st.chunk_us);
+    put_le16(&payload[8], st.chunk_max);
+    put_le16(&payload[10], st.nchunks);
+    uint16_t nbytes = (uint16_t)((st.nchunks + 7U) / 8U);
+    for (uint16_t i = 0; i < nbytes; i++) payload[12U + i] = st.bitmap[i];
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_STATUS_REPLY, payload, (uint16_t)(12U + nbytes));
 }
 
 static void maint_dispatch(void) {
@@ -41,7 +65,7 @@ static void maint_dispatch(void) {
     switch (f->type) {
     case LIMB_TYPE_MAINT_FW_BEGIN: {
         if (f->payload_len != 16U) {
-            send_fw_begin_ack(false, 0);
+            send_fw_ack(LIMB_FW_ERR_REFUSED, 0, 0, false);
             return;
         }
         uint32_t module_type = le32(&f->payload[0]);
@@ -50,36 +74,41 @@ static void maint_dispatch(void) {
         uint32_t whole_image_crc32 = le32(&f->payload[12]);
         uint32_t token = 0;
         bool ok = limb_bus_update_begin(module_type, fw_version, total_size, whole_image_crc32, &token);
-        send_fw_begin_ack(ok, token);
+        if (ok) send_fw_ack(LIMB_FW_OK, token, 0, true);
+        else send_fw_ack(limb_bus_update_error(), 0, 0, false);
         break;
     }
 
     case LIMB_TYPE_MAINT_FW_CHUNK: {
         if (f->payload_len < 8U) {
-            send_fw_ack(false);
+            send_fw_ack(LIMB_FW_ERR_RANGE, 0, 0, false);
             return;
         }
         uint32_t token = le32(&f->payload[0]);
         uint32_t offset = le32(&f->payload[4]);
         bool ok = limb_bus_update_chunk(token, offset, &f->payload[8], (uint32_t)(f->payload_len - 8U));
-        send_fw_ack(ok);
+        send_fw_ack(ok ? LIMB_FW_OK : limb_bus_update_error(), token, offset, false);
         break;
     }
 
     case LIMB_TYPE_MAINT_FW_END: {
         if (f->payload_len != 4U) {
-            send_fw_ack(false);
+            send_fw_ack(LIMB_FW_ERR_REFUSED, 0, 0, false);
             return;
         }
         uint32_t token = le32(&f->payload[0]);
         bool ok = limb_bus_update_end(token);
-        send_fw_ack(ok);
+        send_fw_ack(ok ? LIMB_FW_OK : limb_bus_update_error(), token, 0, false);
         // On success, the design doc's §4 model is: ack, then reset, so
         // the boot-check stub can do the actual copy-down. Left to the
         // board/caller, not here -- see limb_bus_update_receiver.h's own
         // note on why a vendor reset primitive doesn't belong in Robot/.
         break;
     }
+
+    case LIMB_TYPE_MAINT_FW_STATUS:
+        send_fw_status_reply();
+        break;
 
     default:
         break; // unrecognized maintenance type -- no reply

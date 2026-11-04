@@ -75,28 +75,20 @@ static uint8_t payload_len_for_type(uint8_t type) {
 }
 
 // ── receive assembly ────────────────────────────────────────────
-// RX_TYPE is shared by both frame shapes -- it's the one byte that
-// decides which state path follows (LIMB_TYPE_IS_MAINT). RX_FRAME_CNT.
-// .RX_CRC are the short (bus-mode) frame's states, unchanged from
-// before this file grew maintenance frames; RX_MAINT_* are the new,
-// variable-length maintenance-frame states.
-typedef enum {
-    RX_TYPE, RX_FRAME_CNT, RX_PAYLOAD, RX_CRC,
-    RX_MAINT_LEN_LO, RX_MAINT_LEN_HI, RX_MAINT_PAYLOAD,
-    RX_MAINT_CRC_LO, RX_MAINT_CRC_HI,
-} rx_state_t;
-static rx_state_t rx_state;
-static uint8_t rx_buf[LIMB_BUS_FRAME_MAX];
-static uint8_t rx_len;  // bytes accumulated so far in rx_buf (TYPE..payload)
-static uint8_t rx_plen; // payload length for the frame in progress
-
-// rx_maint_buf holds TYPE+LEN_LO+LEN_HI+payload (everything crc16()
-// covers) as it arrives; rx_maint_len is the declared payload length
-// from LEN_LO/LEN_HI, rx_maint_got the payload bytes received so far.
-static uint8_t rx_maint_buf[3U + LIMB_MAINT_PAYLOAD_MAX];
-static uint16_t rx_maint_len;
-static uint16_t rx_maint_got;
-static uint8_t rx_maint_crc_lo;
+// Bytes accumulate in rx_buf and rx_scan() looks at the head of it after
+// every byte. A frame is delivered the moment its last byte lands. When a
+// candidate frame fails its CRC (or declares an impossible length), ONE
+// byte is dropped and the scan restarts on what is already buffered --
+// never the whole frame -- so a lost or damaged region cannot swallow the
+// good frames that follow it (protocol §8.5). That is what makes a
+// resend after a timeout actually find the receiver in sync.
+//
+// One buffer serves both frame shapes: short (TYPE FRAME_CNT payload
+// CRC8) and maintenance (TYPE LEN_LO LEN_HI payload CRC16).
+#define RX_BUF_SIZE (3U + LIMB_MAINT_PAYLOAD_MAX + 2U)
+static uint8_t rx_buf[RX_BUF_SIZE];
+static uint16_t rx_have; // bytes currently held in rx_buf
+static bool rx_in_sync;  // false while hunting past a damaged region: failures there are not counted again
 
 Event limb_bus_frame_event;
 static limb_bus_frame_t last_frame;
@@ -104,12 +96,15 @@ static limb_bus_frame_t last_frame;
 Event limb_bus_maint_frame_event;
 static limb_bus_maint_frame_t last_maint_frame;
 
+Event limb_bus_tx_complete_event = { no_action };
+
 static void rx_reset(void) {
-    rx_state = RX_TYPE;
-    rx_len = 0;
+    rx_have = 0;
+    rx_in_sync = true;
 }
 
-// Frame-level diagnostic counters -- see limb_bus_debug_status().
+// Frame-level diagnostic counters -- see limb_bus_debug_status(). One
+// "bad" per damaged region, not per rescan position (see rx_in_sync).
 static uint32_t g_limb_bus_frames_ok, g_limb_bus_frames_bad;
 static uint8_t g_last_bad_buf[LIMB_BUS_FRAME_MAX];
 static uint8_t g_last_bad_len, g_last_bad_got, g_last_bad_want;
@@ -124,109 +119,94 @@ void limb_bus_init(void) {
     rx_reset();
 }
 
+#define FRAME_NEED_MORE 0U
+#define FRAME_SKIP      0xFFFFU
+
+// Length of the frame starting at p (TYPE..CRC), FRAME_NEED_MORE if the
+// bytes seen so far don't yet say, or FRAME_SKIP if p[0] cannot start one.
+static uint16_t frame_len(const uint8_t *p, uint16_t avail) {
+    uint8_t type = p[0];
+    if (LIMB_TYPE_IS_MAINT(type)) {
+        if (avail < 3U) return FRAME_NEED_MORE;
+        uint16_t len = (uint16_t)(p[1] | ((uint16_t)p[2] << 8));
+        if (len > LIMB_MAINT_PAYLOAD_MAX) return FRAME_SKIP; // impossible length
+        return (uint16_t)(3U + len + 2U);
+    }
+    if (type == LIMB_TYPE_PING || type == LIMB_TYPE_CALIBRATE || type == LIMB_TYPE_SET) {
+        return (uint16_t)(2U + payload_len_for_type(type) + 1U);
+    }
+    return FRAME_SKIP; // 0x00/0xFF (deliberately unused, protocol SS4) or unknown
+}
+
+static void rx_bad(const uint8_t *p, uint16_t n, uint8_t got, uint8_t want) {
+    if (!rx_in_sync) return; // still hunting inside the same damaged region
+    rx_in_sync = false;
+    if (LIMB_TYPE_IS_MAINT(p[0])) {
+        g_limb_bus_maint_bad++;
+    } else {
+        g_limb_bus_frames_bad++;
+        g_last_bad_len = (uint8_t)(n - 1U);
+        for (uint8_t i = 0; i < g_last_bad_len && i < sizeof(g_last_bad_buf); i++) {
+            g_last_bad_buf[i] = p[i];
+        }
+        g_last_bad_got = got;
+        g_last_bad_want = want;
+    }
+}
+
+// Check and deliver the n-byte frame at p. False = failed CRC.
+static bool rx_deliver(const uint8_t *p, uint16_t n) {
+    if (LIMB_TYPE_IS_MAINT(p[0])) {
+        uint16_t plen = (uint16_t)(n - 5U);
+        uint16_t want = crc16(p, (size_t)(3U + plen));
+        uint16_t got = (uint16_t)(p[3U + plen] | ((uint16_t)p[4U + plen] << 8));
+        if (want != got) {
+            rx_bad(p, n, (uint8_t)got, (uint8_t)want);
+            return false;
+        }
+        last_maint_frame.type = p[0];
+        last_maint_frame.payload_len = plen;
+        for (uint16_t i = 0; i < plen; i++) last_maint_frame.payload[i] = p[3U + i];
+        g_limb_bus_maint_ok++;
+        rx_in_sync = true;
+        (*limb_bus_maint_frame_event)();
+        return true;
+    }
+    uint8_t plen = (uint8_t)(n - 3U);
+    uint8_t want = crc8(p, (size_t)(2U + plen));
+    if (want != p[2U + plen]) {
+        rx_bad(p, n, p[2U + plen], want);
+        return false;
+    }
+    last_frame.type = p[0];
+    last_frame.frame_cnt = p[1];
+    last_frame.payload_len = plen;
+    for (uint8_t i = 0; i < plen; i++) last_frame.payload[i] = p[2U + i];
+    g_limb_bus_frames_ok++;
+    rx_in_sync = true;
+    (*limb_bus_frame_event)();
+    return true;
+}
+
+static void rx_scan(void) {
+    uint16_t s = 0;
+    while (s < rx_have) {
+        uint16_t avail = (uint16_t)(rx_have - s);
+        uint16_t n = frame_len(&rx_buf[s], avail);
+        if (n == FRAME_SKIP) { s++; continue; }
+        if (n == FRAME_NEED_MORE || n > avail) break; // wait for the rest
+        if (rx_deliver(&rx_buf[s], n)) s = (uint16_t)(s + n);
+        else s++; // slip one byte and look again inside what is already buffered
+    }
+    if (s) {
+        rx_have = (uint16_t)(rx_have - s);
+        for (uint16_t i = 0; i < rx_have; i++) rx_buf[i] = rx_buf[s + i];
+    }
+}
+
 void limb_bus_feed_rx(uint8_t byte) {
-    switch (rx_state) {
-    case RX_TYPE:
-        if (byte == 0x00U || byte == 0xFFU) {
-            return; // protocol SS4: deliberately unused TYPE values
-        }
-        if (LIMB_TYPE_IS_MAINT(byte)) {
-            rx_maint_buf[0] = byte;
-            rx_state = RX_MAINT_LEN_LO;
-            break;
-        }
-        rx_plen = payload_len_for_type(byte);
-        rx_buf[0] = byte;
-        rx_len = 1U;
-        rx_state = RX_FRAME_CNT;
-        break;
-
-    case RX_FRAME_CNT:
-        rx_buf[rx_len++] = byte;
-        rx_state = (rx_plen > 0U) ? RX_PAYLOAD : RX_CRC;
-        break;
-
-    case RX_PAYLOAD:
-        rx_buf[rx_len++] = byte;
-        if (rx_len == (uint8_t)(2U + rx_plen)) {
-            rx_state = RX_CRC;
-        }
-        break;
-
-    case RX_CRC: {
-        uint8_t want = crc8(rx_buf, (size_t)(2U + rx_plen));
-        if (want == byte) {
-            last_frame.type = rx_buf[0];
-            last_frame.frame_cnt = rx_buf[1];
-            last_frame.payload_len = rx_plen;
-            for (uint8_t i = 0; i < rx_plen; i++) {
-                last_frame.payload[i] = rx_buf[2U + i];
-            }
-            g_limb_bus_frames_ok++;
-            (*limb_bus_frame_event)();
-        } else {
-            g_limb_bus_frames_bad++;
-            g_last_bad_len = (uint8_t)(2U + rx_plen);
-            for (uint8_t i = 0; i < g_last_bad_len && i < sizeof(g_last_bad_buf); i++) {
-                g_last_bad_buf[i] = rx_buf[i];
-            }
-            g_last_bad_got = byte;
-            g_last_bad_want = want;
-        }
-        rx_reset();
-        break;
-    }
-
-    case RX_MAINT_LEN_LO:
-        rx_maint_buf[1] = byte;
-        rx_state = RX_MAINT_LEN_HI;
-        break;
-
-    case RX_MAINT_LEN_HI:
-        rx_maint_buf[2] = byte;
-        rx_maint_len = (uint16_t)(rx_maint_buf[1] | ((uint16_t)byte << 8));
-        rx_maint_got = 0;
-        if (rx_maint_len > LIMB_MAINT_PAYLOAD_MAX) {
-            // Can't possibly be a well-formed frame -- resync on TYPE
-            // rather than walking off the end of rx_maint_buf.
-            g_limb_bus_maint_bad++;
-            rx_reset();
-            break;
-        }
-        rx_state = (rx_maint_len > 0U) ? RX_MAINT_PAYLOAD : RX_MAINT_CRC_LO;
-        break;
-
-    case RX_MAINT_PAYLOAD:
-        rx_maint_buf[3U + rx_maint_got++] = byte;
-        if (rx_maint_got == rx_maint_len) {
-            rx_state = RX_MAINT_CRC_LO;
-        }
-        break;
-
-    case RX_MAINT_CRC_LO:
-        rx_maint_crc_lo = byte;
-        rx_state = RX_MAINT_CRC_HI;
-        break;
-
-    case RX_MAINT_CRC_HI: {
-        size_t hdr_len = 3U + (size_t)rx_maint_len;
-        uint16_t want = crc16(rx_maint_buf, hdr_len);
-        uint16_t got = (uint16_t)(rx_maint_crc_lo | ((uint16_t)byte << 8));
-        if (want == got) {
-            last_maint_frame.type = rx_maint_buf[0];
-            last_maint_frame.payload_len = rx_maint_len;
-            for (uint16_t i = 0; i < rx_maint_len; i++) {
-                last_maint_frame.payload[i] = rx_maint_buf[3U + i];
-            }
-            g_limb_bus_maint_ok++;
-            (*limb_bus_maint_frame_event)();
-        } else {
-            g_limb_bus_maint_bad++;
-        }
-        rx_reset();
-        break;
-    }
-    }
+    rx_buf[rx_have++] = byte;
+    rx_scan();
 }
 
 void limb_bus_debug_status(void) {
@@ -354,6 +334,43 @@ void limb_bus_send_fw_end(uint32_t session_token) {
     uint8_t payload[4];
     put_le32(&payload[0], session_token);
     limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_END, payload, sizeof(payload));
+}
+
+void limb_bus_send_fw_status(void) {
+    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_STATUS, (const uint8_t *)0, 0U);
+}
+
+static uint32_t get_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint16_t get_le16(const uint8_t *p) {
+    return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
+bool limb_bus_parse_fw_ack(const limb_bus_maint_frame_t *f, limb_fw_ack_t *out) {
+    if (f->type != LIMB_TYPE_MAINT_FW_ACK || f->payload_len < 9U) return false;
+    out->status = f->payload[0];
+    out->token = get_le32(&f->payload[1]);
+    out->offset = get_le32(&f->payload[5]);
+    out->has_limits = f->payload_len >= 14U;
+    out->window = out->has_limits ? f->payload[9] : 1U;
+    out->chunk_us = out->has_limits ? get_le16(&f->payload[10]) : 0xFFFFU;
+    out->chunk_max = out->has_limits ? get_le16(&f->payload[12]) : LIMB_MAINT_CHUNK_MAX;
+    return true;
+}
+
+bool limb_bus_parse_fw_status(const limb_bus_maint_frame_t *f, limb_fw_status_t *out) {
+    if (f->type != LIMB_TYPE_MAINT_FW_STATUS_REPLY || f->payload_len < 12U) return false;
+    out->session_open = f->payload[0] != 0U;
+    out->token = get_le32(&f->payload[1]);
+    out->window = f->payload[5];
+    out->chunk_us = get_le16(&f->payload[6]);
+    out->chunk_max = get_le16(&f->payload[8]);
+    out->nchunks = get_le16(&f->payload[10]);
+    if (f->payload_len < 12U + ((out->nchunks + 7U) / 8U)) return false;
+    out->bitmap = &f->payload[12];
+    return true;
 }
 
 static uint8_t next_frame_cnt;

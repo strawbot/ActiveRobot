@@ -190,6 +190,13 @@ static const limb_bus_update_hw_t hw = {
     .read_meta = hw_read_meta,
     .erase_meta = hw_erase_meta,
     .write_meta_raw = hw_write_meta_raw,
+    // Limits advertised to the sender (protocol §8.5). Programming 1 KiB
+    // takes ~11 ms here (measured, §9.15) -- slower than the wire's 10.4 ms
+    // at 1 Mbaud -- so a chunk's worth of work is ~11.5 ms with overhead.
+    // Window 2: while one chunk programs (the consumer is blocked), the next
+    // arrives into the 2 KiB DMA ring (1.06 KiB, fits); a third would not.
+    .window = 2,
+    .chunk_us = 11500,
 };
 
 void limb_update_flash_init(void) {

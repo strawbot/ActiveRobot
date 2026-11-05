@@ -312,6 +312,52 @@ replacing either source:
   the per-frame rule (it can only ever trigger after three single-frame
   failures), so the two rules don't conflict.
 
+### VIN-loss detection and listen mode
+
+A third, independent fail-safe, new here: a node detecting loss of its own
+incoming bus supply (VIN, downstream of its Schottky diode/hold-up cap,
+§2). Unlike the two rules above, this isn't about a missed or bad
+*message* — architecture §2 already establishes that the bus sits at 21 V
+("idle/1") continuously except for the frame-start break and the brief
+0 V data bits within the quiet window, both far shorter than the hold-up
+cap is sized to ride through. So a sustained VIN loss — long enough that
+it isn't just another data bit — means something genuinely broke: a wire
+or connector fault, a short pulling the bus down, or (under the
+pass-switch fault-isolation design, §9) an upstream node's pass switch
+opening. It is not a routine per-frame event the way the per-frame rule's
+"no message this frame" can be.
+
+**Detection must be hardware-only (a comparator against the existing
+120 kΩ/22 kΩ divider's node, not a firmware-polled ADC reading)**, for the
+same reason the capacitor-coupled gate timeout (§4.3, architecture §9.2)
+is hardware-only: at the exact moment VIN is failing, the MCU's own 3.3 V
+logic rail is what's sagging too, so firmware cannot be trusted to still
+be running fast enough, or at all, to react in time. The comparator output
+should cut muscle gate drive immediately and directly (e.g. into the PWM
+timer's break input) — a sibling hardware backstop to the capacitor-coupled
+gate timeout, not a replacement for it; both are independent, firmware-free
+safety paths that happen to share the same "kill the gate drive" target.
+
+Once logic power is sufficient for firmware to run again, VIN-loss is
+treated as a hard reset of the node's drive state — **"listen mode"**:
+the node discards whatever duty command it last held, clears latched
+boost/CALIBRATE-in-progress state (the same clear-list as this section's
+existing `bad_frame_count == 3` backstop — the end state is the same, a
+node that can't trust what it was told before), and does **not**
+resume driving on its own once VIN returns. It waits for a fresh command.
+This is what makes the event useful as a sync point: a node coming back
+from VIN-loss is, for drive purposes, equivalent to a freshly-discovered
+node, regardless of what mode (token, bus, maintenance, or any future
+mode layered on top) was active when power was lost — the contract is the
+same in all of them, so a future mode inherits it for free instead of
+needing its own power-loss story.
+
+A VIN-loss event sets a new fault-flag bit in PING's existing
+fault-flags byte (§4.1) — genuinely diagnostic (it points at a wiring or
+connector fault, not a dropped frame), unlike the per-frame/sustained
+counters above. Exact threshold/debounce values and bit assignment are
+bench-bringup work, not fixed here.
+
 ## 7. Handoff to the topology/parameter-file layer
 
 Discovery (§5) produces, per shoulder, an ordered list of records:

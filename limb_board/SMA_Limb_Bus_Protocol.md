@@ -327,12 +327,30 @@ pass-switch fault-isolation design, §9) an upstream node's pass switch
 opening. It is not a routine per-frame event the way the per-frame rule's
 "no message this frame" can be.
 
-**Detection must be hardware-only (a comparator against the existing
-120 kΩ/22 kΩ divider's node, not a firmware-polled ADC reading)**, for the
-same reason the capacitor-coupled gate timeout (§4.3, architecture §9.2)
-is hardware-only: at the exact moment VIN is failing, the MCU's own 3.3 V
-logic rail is what's sagging too, so firmware cannot be trusted to still
-be running fast enough, or at all, to react in time. The comparator output
+**Detection must watch the hold-up-cap node (post-Schottky-diode), not the
+120 kΩ/22 kΩ RX divider** — an earlier draft of this section conflated the
+two; they are different nodes. The RX divider sits on the raw keyed bus
+and legitimately goes to ~0 V on every data bit and on the break, so a
+comparator there would need a debounce longer than the break just to
+avoid tripping on ordinary traffic, and nothing here fixes that length.
+The hold-up-cap node is the point the diode exists to isolate from exactly
+those dips — under normal operation it barely moves, and only sags once
+the bus has genuinely been gone far longer than any legitimate low,
+decaying over a comparatively slow, cap-discharge timescale (seconds, for
+the logic-current-only load on that node) rather than microseconds. That
+slower timescale is a feature, not a problem: it means detection doesn't
+need to race the fastest legitimate protocol event, and "immediate" here
+means "promptly once the cap has genuinely drooped past threshold," not
+"within microseconds of the upstream fault" — the goal is catching it with
+enough of the cap's charge still left for an orderly shutdown, not
+catching it at the literal instant of fault.
+
+**Detection must still be hardware-only (a comparator, not a firmware-
+polled ADC reading)**, for the same reason the capacitor-coupled gate
+timeout (§4.3, architecture §9.2) is hardware-only: by the time the
+hold-up cap has drooped this far, the MCU's own 3.3 V logic rail (fed from
+that same cap) is sagging too, so firmware cannot be trusted to still be
+running fast enough, or at all, to react in time. The comparator output
 should cut muscle gate drive immediately and directly (e.g. into the PWM
 timer's break input) — a sibling hardware backstop to the capacitor-coupled
 gate timeout, not a replacement for it; both are independent, firmware-free
@@ -344,7 +362,11 @@ the node discards whatever duty command it last held, clears latched
 boost/CALIBRATE-in-progress state (the same clear-list as this section's
 existing `bad_frame_count == 3` backstop — the end state is the same, a
 node that can't trust what it was told before), and does **not**
-resume driving on its own once VIN returns. It waits for a fresh command.
+resume driving on its own once VIN returns. It waits for a fresh command:
+both SET and **CALIBRATE** are refused (the existing "refused" status
+each already has) until the hardware confirms VIN is genuinely back —
+CALIBRATE still issues a probe pulse, so it's a drive operation for this
+rule's purposes exactly like SET, with no exception.
 This is what makes the event useful as a sync point: a node coming back
 from VIN-loss is, for drive purposes, equivalent to a freshly-discovered
 node, regardless of what mode (token, bus, maintenance, or any future
@@ -355,8 +377,13 @@ needing its own power-loss story.
 A VIN-loss event sets a new fault-flag bit in PING's existing
 fault-flags byte (§4.1) — genuinely diagnostic (it points at a wiring or
 connector fault, not a dropped frame), unlike the per-frame/sustained
-counters above. Exact threshold/debounce values and bit assignment are
-bench-bringup work, not fixed here.
+counters above. **The bit clears only once it has been carried in a
+successful PING reply** — not on the next successful SET or any other
+message. SET is what the controller sends almost every frame, so clearing
+on SET would make the bit nearly invisible; clearing on PING instead
+guarantees the controller's next discovery/health pass actually observes
+it at least once before it disappears. Exact threshold/debounce values
+and the bit's position are bench-bringup work, not fixed here.
 
 ## 7. Handoff to the topology/parameter-file layer
 

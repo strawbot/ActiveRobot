@@ -22,6 +22,51 @@ out of scope; §7 below just states the handoff shape.
 
 ---
 
+## Terminology: muscle mode and comms mode
+
+Two mutually exclusive node states, orthogonal to the token-mode/bus-mode
+axis — either of those can run in either state, at different times:
+
+- **Muscle mode:** the node may be actively driving a muscle gate. Most of
+  a node's power window (architecture §13.4) is spent here.
+- **Comms mode:** no muscle activity takes place at all. Ordinary message
+  exchange — PING/CALIBRATE/SET, maintenance mode (§8) — happens here,
+  never during muscle mode.
+
+A node is in exactly one of the two at any moment; they never overlap.
+This is what makes §6's VIN-loss handling work without false-tripping on
+ordinary traffic: a SET (or any other message) is only ever sent to a node
+that's currently in comms mode, so by construction no comms traffic — no
+break, no 0 V data bit — happens while a given node is in muscle mode.
+An edge-detector armed only during muscle mode therefore never sees a
+legitimate protocol low at all; the only thing that can make bus voltage
+drop while it's armed is a real fault.
+
+Comms mode has two forms, both built on the existing per-node downstream
+pass switch (architecture §9's fault-isolation design) rather than a new
+mechanism:
+
+- **comms-single:** this node's own downstream pass switch opens,
+  isolating everything past it so the controller is 1:1 with just this
+  node. This is what an ordinary token-mode slot already is, given a
+  name; maintenance mode (§8) is comms-single held open across more than
+  one frame.
+- **comms-broadcast:** every node's downstream pass switch stays closed —
+  the whole chain stays connected and every node listens to the same
+  traffic at once. This is what §8.4's firmware-update broadcast variant
+  already is, given a name.
+
+The transition into comms mode is an ordinary bus-voltage edge, not a
+separate signal: §2's break already marks frame start, and the sync byte
+that follows it is sent as a normal UART byte — its own start bit *is*
+the thing a node synchronizes on, not some additional "sync pulse" layered
+on top of UART framing. A node in muscle mode watches for that same kind
+of edge (high-to-low); seeing it ends muscle mode under normal operation,
+and seeing it unexpectedly is exactly §6's VIN-loss case — one mechanism,
+two readings depending on whether the transition was scheduled.
+
+---
+
 ## 1. The upstream link: UART over current pulses
 
 The previous version of this spec left the node→controller (upstream) byte
@@ -327,29 +372,32 @@ pass-switch fault-isolation design, §9) an upstream node's pass switch
 opening. It is not a routine per-frame event the way the per-frame rule's
 "no message this frame" can be.
 
-**Detection must watch the hold-up-cap node (post-Schottky-diode), not the
-120 kΩ/22 kΩ RX divider** — an earlier draft of this section conflated the
-two; they are different nodes. The RX divider sits on the raw keyed bus
-and legitimately goes to ~0 V on every data bit and on the break, so a
-comparator there would need a debounce longer than the break just to
-avoid tripping on ordinary traffic, and nothing here fixes that length.
-The hold-up-cap node is the point the diode exists to isolate from exactly
-those dips — under normal operation it barely moves, and only sags once
-the bus has genuinely been gone far longer than any legitimate low,
-decaying over a comparatively slow, cap-discharge timescale (seconds, for
-the logic-current-only load on that node) rather than microseconds. That
-slower timescale is a feature, not a problem: it means detection doesn't
-need to race the fastest legitimate protocol event, and "immediate" here
-means "promptly once the cap has genuinely drooped past threshold," not
-"within microseconds of the upstream fault" — the goal is catching it with
-enough of the cap's charge still left for an orderly shutdown, not
-catching it at the literal instant of fault.
+**Supersedes the previous paragraph here** (which said to watch the
+hold-up-cap node specifically, to dodge false-tripping on ordinary
+traffic lows): the terminology section above makes that unnecessary. The
+detector only needs to be **armed while the node is in muscle mode**, and
+muscle mode and comms mode never overlap for a given node — no break, no
+0 V data bit, no SET/CALIBRATE/PING traffic of any kind reaches a node
+while it's in muscle mode, by construction. So a detector armed only then
+can watch the same raw bus-voltage node the RX divider already taps; it
+never sees a legitimate protocol low to false-trigger on, because none
+occur while it's armed. The only thing that can pull that line down while
+armed is a real fault. This also answers "how immediate" cleanly: the
+detector fires on the edge itself, not after any cap-discharge delay, so
+it genuinely is the instant-of-fault response the original ask wanted —
+and firing sooner preserves more of the hold-up cap's remaining charge,
+not less.
 
-**Detection must still be hardware-only (a comparator, not a firmware-
-polled ADC reading)**, for the same reason the capacitor-coupled gate
-timeout (§4.3, architecture §9.2) is hardware-only: by the time the
-hold-up cap has drooped this far, the MCU's own 3.3 V logic rail (fed from
-that same cap) is sagging too, so firmware cannot be trusted to still be
+**Detection is edge-triggered and one-shot** ("one and done"): it isn't a
+continuously-sampled level, it's a single latching transition — the same
+latched()/rearm() shape already used for other hardware fail-safes here,
+just newly gated by an arm/disarm tied to muscle-mode entry/exit rather
+than always-on.
+
+**Still hardware-only (a comparator, not a firmware-polled ADC reading)**,
+for the same reason the capacitor-coupled gate timeout (§4.3, architecture
+§9.2) is hardware-only: at the moment this fires, the MCU's own 3.3 V
+logic rail may be sagging too, so firmware cannot be trusted to still be
 running fast enough, or at all, to react in time. The comparator output
 should cut muscle gate drive immediately and directly (e.g. into the PWM
 timer's break input) — a sibling hardware backstop to the capacitor-coupled

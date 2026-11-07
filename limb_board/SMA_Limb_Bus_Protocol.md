@@ -109,6 +109,19 @@ shape is used for the reply direction too (§3): TYPE (echoed) ‖ FRAME_CNT
 (echoed) ‖ a command-specific PAYLOAD ‖ CRC8, sent back over the upstream
 UART link instead of counted as pulses.
 
+**Where the RX divider taps, for anyone wiring this:** the node's
+120 kΩ/22 kΩ downstream divider (architecture §2) sits on the raw bus, in
+parallel with the Schottky diode's input — *not* downstream of the diode,
+on the hold-up-cap node. This isn't just to avoid loading the cap (though
+it does: that load comes from the bus, which the controller's driver
+sources easily, instead of from the cap's limited charge during a 0 V
+bit, when the diode has it isolated from recharging anyway). It's
+required for the divider to work at all: the diode/cap exists specifically
+to smooth over the break and data-bit lows, so a tap behind it never sees
+those transitions — a UART receiver fed from that node would be blind to
+every byte sent. Two separate nodes, two separate jobs: raw-bus tap for
+signal, post-diode tap for power.
+
 ```
 byte 0       byte 1          bytes 2..N-2        byte N-1
 +--------+   +------------+  +-----------------+  +--------+

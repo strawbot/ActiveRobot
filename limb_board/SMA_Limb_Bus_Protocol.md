@@ -538,7 +538,7 @@ shoulder for as long as a session is open on it.
   had received `MAINT_CLOSE`, and resumes normal operation. This is
   maintenance mode's own fail-safe, separate from §6's per-frame counters,
   because maintenance mode doesn't run on a 20 ms cadence at all. The exact
-  interval is unpicked — see §9.
+  interval is unpicked — see §10.
 
 ### 8.3 CLI tunneling
 
@@ -761,7 +761,108 @@ broadcast, every node must accept one session token. Today each node
 chooses its own, so a broadcast BEGIN needs a controller-supplied session
 id that nodes adopt. Nothing in §8.5's addressed flow depends on this.
 
-## 9. Open items (tracked, not resolved here)
+## 9. Broadcast muscle-activation schedule (Layer 3 bus-mode feature)
+
+The architecture doc's own layering table names "overlapping muscle
+activation" as a bus-mode capability (§14.4, already leaned on by §8.1 to
+justify running a maintenance session on one node while its neighbors keep
+actuating normally) without giving it byte-level framing. This section is
+that framing — a second bus-mode feature alongside maintenance mode (§8),
+built the same way: define a new command on top of bus mode's existing
+addressed-message framing (§14.3) without redesigning that framing itself.
+
+**Topology this leans on.** A shoulder (§5) is already its own isolated
+chain, powered and addressed independently of every other shoulder — that
+much is true today, on the bench NanoR4 controller, where every shoulder's
+comparator is still time-multiplexed onto the single Nano R4 UART through
+the §3 decoder. The production controller (sibling `sma_mcu_select` work)
+instead gives each shoulder its own dedicated UART+ADC peripheral, which
+changes nothing about this protocol — "whichever controller board is in
+use" already covers it (§5) — but does mean a whole-robot broadcast is
+simply every shoulder running its own comms-broadcast independently, with
+the controller starting each shoulder's session close enough in wall-clock
+time for a cross-shoulder staggering plan to hold. There is no single
+shared bus domain spanning shoulders to design for; each shoulder's
+schedule only has to be self-consistent against its own comms-mode →
+muscle-mode edge (Terminology section, above).
+
+**The idea.** Bus mode's addressed SET today still means "drive now" —
+nothing stops the controller sending it like that, but every node would
+then start drawing current the instant its own message arrives, which is
+exactly the staggering problem this section exists to avoid. Instead:
+during one shoulder's comms-broadcast window, address one such command to
+each node (each muscle), carrying not an immediate on-time but a **delay,
+then** an on-time — "wait this long from the shared edge, then drive for
+this long." Once every node on the shoulder has its own schedule loaded,
+the controller ends the comms-broadcast window with the ordinary
+comms→muscle edge; every node treats that single shared edge as its own
+t=0 and runs its preloaded schedule independently from there, with no
+further bus traffic needed until the next comms period. The controller
+gets whole-shoulder (or, run shoulder-by-shoulder, whole-robot) current
+staggering it only had to plan once, not babysit in flight.
+
+**SCHED_SET.** Reuses §2's fixed-short frame shape (TYPE ‖ FRAME_CNT ‖
+PAYLOAD ‖ CRC8) exactly, carved out of §4's 0x04-0xFE reserved range the
+same way MAINT_FW_* claimed 0x10-0x1F (§10): **TYPE 0x20.** Unlike §4's
+token-mode commands, position-in-slot no longer implies identity once a
+shoulder is in bus mode, so this frame's payload opens with an explicit
+address instead of relying on one:
+
+```
+byte 0:   ADDRESS — the node's position (§5) on this shoulder
+byte 1-2: off-time A  (same 15-bit-tick + bit7 encoding as §4.3's on-time
+                        fields; bit7 reserved, must be 0 — boost only
+                        applies to driving)
+byte 3-4: on-time A   (§4.3 encoding, including the boost-request bit)
+byte 5-6: off-time B  (as off-time A)
+byte 7-8: on-time B   (as on-time A)
+```
+
+Always both muscles together, matching SET's own convention (§4.3) rather
+than CALIBRATE's per-muscle selector (§4.2) — one less field, and a
+controller wanting only one muscle to move just sends on-time = 0 for the
+other.
+
+**Why a fixed two-field (off, on) pair per muscle is the whole design, not
+a shorthand for something richer:** an off/on pair is the minimum needed to
+say anything at all about *when* a node should drive, and it is also the
+natural ceiling given this frame's fixed-length payload (§2's own "no
+length byte" rule, unchanged here). Walking the degenerate cases confirms
+nothing smaller or in-between is being left on the table:
+
+- **Zero pulses** (no activity this cycle) doesn't need its own encoding —
+  on-time = 0 already means "don't drive" today (§4.3), so it falls out of
+  the two-field format for free.
+- **One lone time value** is indistinguishable from zero: an off-time with
+  no following on-time never drives anything either way, so it isn't a
+  third distinct case — it's the same case as above, reached by a
+  different route. (A future command could repurpose "exactly one time
+  field present" to mean something unrelated to timing entirely, precisely
+  because it has no timing meaning to lose; not needed now.)
+- **A trailing third value** (off, on, off) is equally redundant — nothing
+  the node does differs from the two-value case, since the node already
+  returns to idle on its own once the on-time elapses (§4.3's clamp and
+  the capacitor-coupled gate timeout both already guarantee drive ends on
+  their own). A third field would just restate "then stay off," which is
+  already the default.
+- **A second (off, on) pair** — two separate pulses per muscle inside one
+  schedule — is the first case that would actually do something new. Real
+  future idea, not designed now: it needs its own TYPE (a fixed two-pulse
+  SCHED_SET2, say, keeping with the no-length-byte rule rather than making
+  this payload variable-length) and nothing in the current bring-up plan
+  needs it yet.
+
+**Reply.** SCHED_SET gets an ordinary per-message reply (accepted /
+clamped / refused, as SET's §4.3) rather than suppressing it the way
+§8.4's firmware-broadcast CHUNKs suppress ACKs. Those two cases look
+similar — both ride on top of comms-broadcast — but differ in exactly the
+property that matters: a firmware CHUNK is matched by every listening
+node, so letting all of them reply at once collides on the shared
+upstream link; a SCHED_SET is addressed to exactly one node, so only that
+one node ever replies, same as any other addressed bus-mode message
+(§8.1) — there is no collision to suppress.
+
+## 10. Open items (tracked, not resolved here)
 
 - **Upstream link is a schematic change, not yet laid out:** the node-side
   current-sink TX stage and the controller-side comparator→decoder→D12
@@ -800,6 +901,22 @@ id that nodes adopt. Nothing in §8.5's addressed flow depends on this.
   direct-wired node with no addressing at all, same gap §0 of
   `SMA_Limb_Bus_Firmware_Update.md` already flags for token-mode
   chaining.
+- **SCHED_SET's addressed envelope has the same gap as `MAINT_*`'s:** §9
+  assumes it rides on bus mode's addressed-message framing (§14.3) without
+  pinning down what that framing actually looks like on the wire, same
+  open question as the bullet above — not resolved for either feature yet.
+- **SCHED_SET's off/on tick width is unpicked, and is not assumed to be
+  the same number as SET's fixed 1 µs tick** even though §9 reuses SET's
+  bit layout — a schedule spanning many nodes (and, across shoulders, many
+  limbs) may want a coarser tick than a single immediate on-time does.
+  Bench-tuning item, same category as the baud rate and timing-constant
+  bullets above.
+- **Cross-shoulder broadcast skew is unmeasured:** §9's whole-robot case
+  depends on the controller starting every shoulder's comms-broadcast
+  close enough together for the staggering plan to hold; how close "close
+  enough" needs to be is a property of the production controller's
+  per-shoulder UART+ADC hardware (sibling `sma_mcu_select` work), not
+  measured against anything real yet.
 - **Maintenance session idle-timeout value** (§8.2) is picked as "a few
   seconds" with no measurement behind it — needs real tuning once a session
   can actually be tried on hardware, against both human typing pauses and
@@ -810,7 +927,7 @@ id that nodes adopt. Nothing in §8.5's addressed flow depends on this.
   checked against real linker-map numbers for a minimal kernel+CLI+printers
   build. Worth confirming before this section is relied on.
 
-## 10. Bench bring-up
+## 11. Bench bring-up
 
 The final node MCU (STM32G431 or MSPM0G3507, per the sibling `sma_node` MCU
 selection) doesn't need to be on hand to start validating this protocol.
@@ -833,7 +950,7 @@ The node side's current-sink stage is the smaller, cheaper piece to
 breadboard fresh alongside whichever STM32 substitute is used for this
 first pass.
 
-## 11. Future extension (not needed now): multi-level signalling
+## 12. Future extension (not needed now): multi-level signalling
 
 Idea, not a plan — flagged for later, not something the current bring-up
 work should chase. §1/§3 use binary OOK on the upstream current link: one
@@ -852,14 +969,14 @@ now:
   bank or a crude DAC) instead of just on/off — materially more analog
   complexity than §3's one-transistor-one-resistor sink.
 - Each extra level eats into noise margin: four levels packed into the same
-  current range the bench work is already characterizing (§10's voltage
+  current range the bench work is already characterizing (§11's voltage
   sweep) leaves thinner margin per level than today's single on/off
   threshold, right as that same bring-up work is finding how much margin
   the link actually has across the voltage range. Multi-level signalling
   should not be attempted before that margin is well understood at the
   simpler binary encoding.
 - The controller side needs one comparator (or an ADC read) per added
-  level, so the "existing comparator" gap §10 already identified compounds
+  level, so the "existing comparator" gap §11 already identified compounds
   instead of being a one-time fix.
 
 Worth a second look once the binary link is solid and higher upstream

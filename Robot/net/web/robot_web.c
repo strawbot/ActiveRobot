@@ -58,7 +58,9 @@ static int model_read(uint32_t offset, uint8_t *buf, uint16_t max) {
     slice_init(&s, buf, max, offset);
     slice_str(&s, "{\"model\":");   slice_num(&s, model_snap);
     slice_str(&s, ",\"name\":\"");  slice_str(&s, robot_model_name_of(model_snap));
-    slice_str(&s, "\",\"shape\":\""); slice_str(&s, robot_model_shape_of(model_snap) == BODY_HEX ? "hex" : "rect");
+    body_shape_t shape = robot_model_shape_of(model_snap);
+    slice_str(&s, "\",\"shape\":\"");
+    slice_str(&s, shape == BODY_HEX ? "hex" : shape == BODY_OCT ? "oct" : "rect");
     slice_str(&s, "\",\"limbs\":"); slice_num(&s, robot_model_limbs_of(model_snap));
     slice_str(&s, ",\"mounts\":[");
     bool first = true;

@@ -957,17 +957,23 @@ back from, rather than an addressed collision being deliberately avoided).
   limbs) may want a coarser tick than a single immediate on-time does.
   Bench-tuning item, same category as the baud rate and timing-constant
   bullets above.
-- **Cross-shoulder broadcast skew is unmeasured:** §9's whole-robot case
-  depends on the controller starting every shoulder's comms-broadcast
-  close enough together for the staggering plan to hold; how close "close
-  enough" needs to be is a property of the production controller's
-  per-shoulder UART+ADC hardware (sibling `sma_mcu_select` work), not
-  measured against anything real yet.
-- **Per-node SCHED_EXECUTE-to-`arm()` jitter is unmeasured:** §9's t=0 is
-  each node's own firmware validating SCHED_EXECUTE and calling `arm()`,
-  not the raw wire edge itself — bounded by CRC check and dispatch time,
-  same code path on every node, but not characterized on real hardware.
-  Matters only for how tight a stagger plan can be; doesn't affect
+- **Cross-shoulder broadcast skew is unmeasured, but probably not the
+  dominant error source:** §9's whole-robot case depends on the controller
+  starting every shoulder's comms-broadcast close enough together for the
+  staggering plan to hold. Sibling `sma_mcu_select` work notes that the
+  MCU candidates under consideration (TM4C123GH6PM, RA6) share one clock
+  tree across all 6 UART peripherals, so starting all 6 transmits via
+  back-to-back register writes or DMA should cost tens of ns to ~1 µs of
+  skew — likely negligible against ms-scale on/off windows. Not measured
+  against anything real yet, and depends on whichever MCU is actually
+  picked, but this is a reasoned estimate, not a blind unknown.
+- **Per-node SCHED_EXECUTE-to-`arm()` jitter is the more likely dominant
+  unknown, and it's a per-node characterization question, not an
+  MCU-selection one:** §9's t=0 is each node's own firmware validating
+  SCHED_EXECUTE and calling `arm()`, not the raw wire edge itself —
+  bounded by CRC check and dispatch time, same code path on every node,
+  but not characterized on real hardware. Matters only for how tight a
+  stagger plan can be; doesn't affect
   correctness.
 - **Maintenance session idle-timeout value** (§8.2) is picked as "a few
   seconds" with no measurement behind it — needs real tuning once a session

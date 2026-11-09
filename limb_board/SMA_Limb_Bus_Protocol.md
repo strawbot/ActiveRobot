@@ -20,6 +20,16 @@ itself — §8 below builds a feature on top of it without redesigning it. The
 topology/parameter-file mechanism that discovery results feed into is also
 out of scope; §7 below just states the handoff shape.
 
+**Limb voltage:** this spec's name for the bus's idle-high level —
+architecture §2's "20–21 V" figure is a bench-tunable setting, not a fixed
+physical constant (the bench is where that tuning happens, per voltage-
+resilience discussion), so every mention of it here says "limb voltage"
+rather than citing a number, with one exception: **nominally 20 V** is the
+factored-out default value wherever a concrete number is actually needed.
+Anything load-bearing elsewhere (divider ratios, clamp margins, cap
+sizing — none of which live in this doc) is tracked against this same
+term in whichever doc owns that calculation, not re-derived here.
+
 ---
 
 ## Terminology: muscle mode and comms mode
@@ -186,9 +196,10 @@ reply follows its message within the same slot, as token mode already
 structures it (§13.1). The two physical quantities (voltage, current) are
 independent enough that true simultaneous operation isn't ruled out in
 principle, but sensing a 10–20 mA blip while the main driver is
-simultaneously slewing the bus 21 V↔0 V risks swamping the comparator in
-switching transients for no real benefit, since nothing in this protocol
-needs a node to talk while being talked to.
+simultaneously slewing the bus between limb voltage and 0 V risks
+swamping the comparator in switching transients for no real benefit,
+since nothing in this protocol needs a node to talk while being talked
+to.
 
 **What this retires:** the Tier 0 / Tier 1 split from the previous version
 of this doc. There is one upstream channel, used uniformly for every reply
@@ -375,8 +386,9 @@ replacing either source:
 A third, independent fail-safe, new here: a node detecting loss of its own
 incoming bus supply (VIN, downstream of its Schottky diode/hold-up cap,
 §2). Unlike the two rules above, this isn't about a missed or bad
-*message* — architecture §2 already establishes that the bus sits at 21 V
-("idle/1") continuously except for the frame-start break and the brief
+*message* — architecture §2 already establishes that the bus sits at
+limb voltage ("idle/1") continuously except for the frame-start break and
+the brief
 0 V data bits within the quiet window, both far shorter than the hold-up
 cap is sized to ride through. So a sustained VIN loss — long enough that
 it isn't just another data bit — means something genuinely broke: a wire

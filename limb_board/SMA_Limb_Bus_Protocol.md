@@ -783,8 +783,8 @@ simply every shoulder running its own comms-broadcast independently, with
 the controller starting each shoulder's session close enough in wall-clock
 time for a cross-shoulder staggering plan to hold. There is no single
 shared bus domain spanning shoulders to design for; each shoulder's
-schedule only has to be self-consistent against its own comms-mode →
-muscle-mode edge (Terminology section, above).
+schedule only has to be self-consistent against its own SCHED_EXECUTE
+(below), run independently of every other shoulder's.
 
 **The idea.** Bus mode's addressed SET today still means "drive now" —
 nothing stops the controller sending it like that, but every node would
@@ -792,14 +792,14 @@ then start drawing current the instant its own message arrives, which is
 exactly the staggering problem this section exists to avoid. Instead:
 during one shoulder's comms-broadcast window, address one such command to
 each node (each muscle), carrying not an immediate on-time but a **delay,
-then** an on-time — "wait this long from the shared edge, then drive for
-this long." Once every node on the shoulder has its own schedule loaded,
-the controller ends the comms-broadcast window with the ordinary
-comms→muscle edge; every node treats that single shared edge as its own
-t=0 and runs its preloaded schedule independently from there, with no
-further bus traffic needed until the next comms period. The controller
-gets whole-shoulder (or, run shoulder-by-shoulder, whole-robot) current
-staggering it only had to plan once, not babysit in flight.
+then** an on-time — "wait this long from t=0, then drive for this long."
+Once every node on the shoulder has its own schedule loaded, the
+controller sends one more broadcast frame, SCHED_EXECUTE (below); every
+node's receipt of that one frame is its own t=0, and each then runs its
+preloaded schedule independently from there, with no further bus traffic
+needed until the next comms period. The controller gets whole-shoulder
+(or, run shoulder-by-shoulder, whole-robot) current staggering it only
+had to plan once, not babysit in flight.
 
 **SCHED_SET.** Reuses §2's fixed-short frame shape (TYPE ‖ FRAME_CNT ‖
 PAYLOAD ‖ CRC8) exactly, carved out of §4's 0x04-0xFE reserved range the
@@ -822,6 +822,48 @@ Always both muscles together, matching SET's own convention (§4.3) rather
 than CALIBRATE's per-muscle selector (§4.2) — one less field, and a
 controller wanting only one muscle to move just sends on-time = 0 for the
 other.
+
+**SCHED_EXECUTE and the VIN-loss detector.** Earlier drafting of this
+section called the shared t=0 "the ordinary comms→muscle edge" from the
+Terminology section — a bare bus-voltage transition, no payload. That
+turns out to be the wrong mechanism, caught during G431 bring-up: the
+Terminology section's edge-watching is the same hardware path §6's
+VIN-loss detector uses, and that detector is only ever asked to classify
+edges seen *while already armed* (muscle mode) or to recognize one
+specific edge as the expected end of muscle mode it's told in advance to
+expect (`limb_vin_loss_expect_comms()`). A bare, unframed edge marking
+the *start* of muscle mode is a third kind of edge that detector was never
+built to see — it is reached only via `arm()`, which protocol §6 already
+only calls synchronously, from firmware, right after a node accepts a
+drive command (SET/CALIBRATE) in the ordinary comms-single flow. Making
+muscle-mode entry an edge the hardware has to recognize *before* arming
+would need a new, separate classification step for no real benefit.
+
+So: **t=0 is SCHED_EXECUTE, an ordinary framed broadcast message, not a
+bare edge.** TYPE 0x21 (next in the range this section claimed above),
+§2's fixed-short frame shape, zero-byte payload, no address — every node
+still listening on the shoulder receives and CRC-checks it exactly like
+any other bus-mode traffic, because that is all it is: traffic, received
+while still in comms mode, the VIN-loss detector correctly off the whole
+time (§6, `disarm()`'s existing job during any comms period, broadcast
+included). Only *after* a node has validated SCHED_EXECUTE does it do, in
+firmware, exactly what it already does for an ordinary SET: call `arm()`
+and start counting down its own stored schedule. No new primitive is
+needed on the detector side — SCHED_EXECUTE is simply a second kind of
+drive-command trigger alongside SET/CALIBRATE, one that a node acts on by
+starting its own delay-then-drive timer instead of driving immediately.
+The shared-t=0 property this whole section needs comes from every node
+seeing the same frame at (as near as the wire allows) the same instant,
+not from the detector hardware being involved at all before `arm()` is
+called.
+
+A node with nothing scheduled this cycle (no SCHED_SET addressed to it
+since the last SCHED_EXECUTE, or one received with on-time = 0 for both
+muscles) still receives and validates SCHED_EXECUTE like everyone else —
+it just has nothing to arm for, so `arm()`/count-down is a no-op for it.
+No "only wake if scheduled" filtering is needed; every node already has
+to listen to every broadcast byte regardless (§8.1, "whole chain stays
+connected"), same as firmware-update CHUNKs.
 
 **Why a fixed two-field (off, on) pair per muscle is the whole design, not
 a shorthand for something richer:** an off/on pair is the minimum needed to
@@ -860,7 +902,11 @@ property that matters: a firmware CHUNK is matched by every listening
 node, so letting all of them reply at once collides on the shared
 upstream link; a SCHED_SET is addressed to exactly one node, so only that
 one node ever replies, same as any other addressed bus-mode message
-(§8.1) — there is no collision to suppress.
+(§8.1) — there is no collision to suppress. SCHED_EXECUTE gets no reply at
+all, by contrast — it carries no address for anyone to reply *as*, so
+every node that got one suppresses any reply unconditionally, the same
+outcome as §8.4's CHUNKs but for a simpler reason (nothing to be addressed
+back from, rather than an addressed collision being deliberately avoided).
 
 ## 10. Open items (tracked, not resolved here)
 
@@ -917,6 +963,12 @@ one node ever replies, same as any other addressed bus-mode message
   enough" needs to be is a property of the production controller's
   per-shoulder UART+ADC hardware (sibling `sma_mcu_select` work), not
   measured against anything real yet.
+- **Per-node SCHED_EXECUTE-to-`arm()` jitter is unmeasured:** §9's t=0 is
+  each node's own firmware validating SCHED_EXECUTE and calling `arm()`,
+  not the raw wire edge itself — bounded by CRC check and dispatch time,
+  same code path on every node, but not characterized on real hardware.
+  Matters only for how tight a stagger plan can be; doesn't affect
+  correctness.
 - **Maintenance session idle-timeout value** (§8.2) is picked as "a few
   seconds" with no measurement behind it — needs real tuning once a session
   can actually be tried on hardware, against both human typing pauses and

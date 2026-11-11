@@ -117,10 +117,17 @@ with the reason it's not here:
     not a separate interface or firmware mode. Reachable as a real
     follow-up once there's a reason to (BLE remote control), not attempted
     this pass.
-- **Hardware RTC / board_id** — `Board/clocks.c`'s `tick_get_utc()` is a
-  software seconds-since-build clock seeded from `build_timestamp[]`, not
-  backed by RP2040's on-chip AON RTC (unwired) or an external battery-backed
-  one. `Board/usb_descriptors.c`'s USB serial-number string is a fixed
-  placeholder, not derived from the chip's flash unique ID
-  (`board_id.c`'s "ask the chip for its own identity" pattern, used by
-  every other board, hasn't been ported).
+- **Hardware RTC** — `Board/clocks.c`'s `tick_get_utc()` is a software
+  seconds-since-build clock seeded from `build_timestamp[]`, not backed by
+  RP2040's on-chip AON RTC (unwired) or an external battery-backed one.
+
+`board_id.c`/`.h` (the "ask the chip for its own identity" module every
+board has) is ported: `board_serial()` hashes RP2040's attached flash's
+factory-unique 64-bit RUID (`flash_get_unique_id`) into "ActiveRobot" + 3
+hex digits, same scheme as `board-NanoR4/Board/board_id.c`. It is both the
+USB serial number (`Board/usb_descriptors.c`) and the `whoami` CLI word's
+output, verified on real hardware (serial `ActiveRobotF10`, matching on
+both). It must be called once before any interrupt is enabled — reading the
+RUID briefly takes flash out of XIP mode, which an ISR executing from flash
+during that window would fault on — so `init_clocks()` calls it first thing,
+before arming `TIMER_IRQ_0`, and every later caller gets the cached result.

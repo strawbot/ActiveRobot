@@ -39,6 +39,7 @@
 #include "cli.h"
 #include "clocks.h"
 #include "project_defs.h"
+#include "board_id.h"
 
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
@@ -97,8 +98,24 @@ void delta_alarm(void) { now(*alarmEvent); }
 
 #define ON_TIME 2
 
+// `whoami` (board_id.c) asks for a fast flash in place of the heartbeat for
+// a few seconds, so one of several identical boards can be picked out by
+// eye. blink_leds() stays the only code that touches the LED; it counts
+// these 100 ms steps down. Same scheme as board-NanoR4's clocks.c.
+#define IDENTIFY_STEP_MS 100
+static volatile Long identify_steps;
+
+void blink_identify(Long seconds) {
+    identify_steps = seconds * (1000 / IDENTIFY_STEP_MS);   // even, so the last step is "off"
+}
+
 void blink_leds(void) {
     Long t;
+    if (identify_steps) {
+        gpio_put(LED_PIN, (--identify_steps & 1) ? 1 : 0);
+        in(msec(IDENTIFY_STEP_MS), blink_leds);
+        return;
+    }
     static enum { GREEN1, SPACE1, GREEN2, SPACE2 } phase = SPACE2;
     switch (phase) {
     case GREEN1: gpio_put(LED_PIN, 1); phase = SPACE1; t = ON_TIME;       break;
@@ -114,6 +131,14 @@ void blink_leds(void) {
 
 void init_clocks(void) {
     never(alarmEvent);
+
+    // board_serial() (board_id.c) must be called for the first time here,
+    // before any interrupt is enabled below: it briefly takes flash out of
+    // XIP mode to read the RUID, which an ISR executing from flash during
+    // that window would fault on. This caches the result, so later callers
+    // (the USB string-descriptor callback, well after interrupts are on)
+    // never retouch flash.
+    board_serial();
 
     gpio_init(LED_PIN);
     gpio_set_dir(LED_PIN, true);

@@ -11,6 +11,7 @@
 
 #include <string.h>
 #include "tusb.h"
+#include "board_id.h"
 
 enum {
     STRID_LANGID = 0,
@@ -71,15 +72,17 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
 
 // ── String descriptors ───────────────────────────────────────────────────────
 //
-// Serial is a fixed placeholder, not derived from the chip's flash unique ID
-// — board_id.c (every other board's "ask the chip for its own identity"
-// module) hasn't been ported for this board yet; see board CLAUDE.md.
+// Serial is the board's name, see board_id.c: "ActiveRobot" + 3 hex digits
+// hashed from the RP2040's attached flash's unique ID, same scheme as every
+// other board's board_id.c. It used to be the fixed string
+// "ActiveRobot-NanoRP2040", so two boards were identical to the host (same
+// VID/PID/serial) and macOS showed only one of them.
 
 static const char *const string_desc_arr[] = {
     (const char[]){ 0x09, 0x04 },   // 0: language — English (0x0409)
     "TimbreWorks",                   // 1: manufacturer
     "ActiveRobot",                   // 2: product
-    "ActiveRobot-NanoRP2040",        // 3: serial (placeholder — see note above)
+    "",                              // 3: serial — built from the chip's unique ID, see board_serial()
     "TimbreOS CDC",                  // 4: CDC interface
 };
 
@@ -96,7 +99,7 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
         if (index >= (uint8_t)(sizeof(string_desc_arr) / sizeof(string_desc_arr[0]))) {
             return NULL;
         }
-        const char *str = string_desc_arr[index];
+        const char *str = (index == STRID_SERIAL) ? board_serial() : string_desc_arr[index];
         chr_count = (uint8_t)strlen(str);
         if (chr_count > 33) chr_count = 33;
         for (uint8_t i = 0; i < chr_count; i++) {

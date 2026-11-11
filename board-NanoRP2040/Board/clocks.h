@@ -9,4 +9,6 @@
 void set_utc(Long utc);
 Long tick_get_utc(void);
 
+void blink_identify(Long seconds);   // flash the LED fast for a while instead of the heartbeat
+
 #endif

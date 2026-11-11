@@ -12,6 +12,7 @@ Words // system
 	show-time		show_timer		// show delta timer state, UTC tick counter, and the software UTC clock
 	reboot			do_reboot		// reboot the device via NVIC system reset
 	show-cli		show_cli		// display cli status
+	whoami			whoami			// print this board's name (USB serial) and flash the LED fast for 10 s, to tell boards apart
 	uf2				uf2_cli			// cleanly drop into the RP2040 ROM UF2/mass-storage bootloader
 	dfu				dfu_cli			// N/A on this platform -- use uf2 instead
 End

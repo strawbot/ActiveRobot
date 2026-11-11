@@ -1,0 +1,129 @@
+// clocks.c — Arduino Nano RP2040 Connect board-specific clock code.
+//
+// TimbreOS/clocks.c provides the board-agnostic utilities:
+//   timestamp_to_utc, epoch_to_tm, tm_to_epoch, over_due, micro_sleep,
+//   print_build_banner, show_timer.
+//
+// CLOCK_HAS_BLINK, CLOCK_HAS_INIT, CLOCK_HAS_TICKS, CLOCK_HAS_DELTA are
+// defined in project_defs.h, so this file owns all hardware clock functions.
+//
+// ── CLOCK ARCHITECTURE ──────────────────────────────────────────────────────
+//
+// XOSC/PLL/clk_sys/clk_usb/clk_peri bring-up already happened before main()
+// runs at all: crt0.S calls pico-sdk's own runtime_init() (see pico-sdk/
+// rp2_common/pico_runtime_init/runtime_init_clocks.c), which is the same,
+// fully-tested bring-up pico-sdk itself relies on — there was no reason to
+// hand-roll RP2040's XOSC/PLL register sequence when the vendored SDK
+// already gets it right. init_clocks() below only arms what TimbreOS itself
+// needs on top of that: the scheduler's one-shot delta alarm, and the
+// heartbeat LED's first schedule.
+//
+//   TIMER (hardware_timer) — a single free-running 64-bit microsecond
+//                 counter (we use the low 32 bits, TIMERAWL) feeds both
+//                 get_ticks() and sysTicks(); see project_defs.h for why
+//                 there's no separate cycle counter on Cortex-M0+.
+//   ALARM0/TIMER_IRQ_0 — one-shot delta alarm for set_delta_alarm()/
+//                 delta_alarm(), the scheduler's own wake-up mechanism.
+//
+// No hardware RTC is wired up this pass: the RP2040 does have an on-chip AON
+// RTC peripheral (hardware_rtc), but it needs its own clock-tree feed and is
+// not battery-backed on this board without external wiring, so it would not
+// actually survive a power cycle any better than the software clock below.
+// tick_get_utc() is therefore a software seconds-since-build clock, seeded
+// from build_timestamp[] at boot: correct immediately after a fresh flash,
+// but it resets to the build time (not wall-clock time) on every reboot.
+// Wiring hardware_rtc (or an external RTC/NTP source) is a clean follow-up.
+
+#include "tea.h"
+#include "printers.h"
+#include "cli.h"
+#include "clocks.h"
+#include "project_defs.h"
+
+#include "hardware/gpio.h"
+#include "hardware/irq.h"
+#include "hardware/structs/timer.h"
+#include "pico/platform.h"
+
+extern const char build_timestamp[];
+
+#define LED_PIN PICO_DEFAULT_LED_PIN   // GPIO6 — see pico-sdk boards/arduino_nano_rp2040_connect.h
+
+// ── Software UTC clock (see file header) ────────────────────────────────────
+
+static Long utc_base_ticks;   // get_ticks() value at the moment utc_base was set
+static Long utc_base;
+
+void set_utc(Long utc) {
+    utc_base = utc;
+    utc_base_ticks = get_ticks();
+}
+
+Long tick_get_utc(void) {
+    return utc_base + (Long)(((Long)get_ticks() - utc_base_ticks) / ONE_SECOND);
+}
+
+// ── Uptime / sysTicks source ────────────────────────────────────────────────
+
+Long get_ticks(void) {
+    return (Long)timer_hw->timerawl;
+}
+
+// ── Delta alarm (one-shot, TIMER ALARM0 / TIMER_IRQ_0) ──────────────────────
+
+static void delta_alarm_isr(void) {
+    timer_hw->intr = 1u << 0;   // write-1-to-clear ALARM0's pending bit
+    delta_alarm();
+}
+
+void set_delta_alarm(Long t) {
+    if (t < 1) t = 1;
+    // Absolute compare, not a reload-from-zero: ALARM0 fires when TIMERAWL
+    // reaches this value, so arming it is just "now + t" in the same 1 MHz
+    // units get_ticks() uses.
+    timer_hw->alarm[0] = timer_hw->timerawl + (uint32_t)t;
+}
+
+void delta_alarm(void) { now(*alarmEvent); }
+
+// ── LED heartbeat ────────────────────────────────────────────────────────────
+//
+// Double-blink: short-on - gap - short-on - long-gap, once a second. Same
+// shape as every other board's heartbeat (see board-NanoR4/Board/clocks.c)
+// — a liveness signal whose own timeliness is the thing being reported, so
+// it runs via in() (true interrupt-level dispatch) rather than after()/the
+// cooperative queue; see that file's comment for why that distinction
+// matters here.
+
+#define ON_TIME 2
+
+void blink_leds(void) {
+    Long t;
+    static enum { GREEN1, SPACE1, GREEN2, SPACE2 } phase = SPACE2;
+    switch (phase) {
+    case GREEN1: gpio_put(LED_PIN, 1); phase = SPACE1; t = ON_TIME;       break;
+    case SPACE1: gpio_put(LED_PIN, 0); phase = GREEN2; t = 200 - ON_TIME; break;
+    case GREEN2: gpio_put(LED_PIN, 1); phase = SPACE2; t = ON_TIME;       break;
+    default:
+    case SPACE2: gpio_put(LED_PIN, 0); phase = GREEN1; t = 800 - ON_TIME; break;
+    }
+    in(msec(t), blink_leds);
+}
+
+// ── init_clocks ───────────────────────────────────────────────────────────
+
+void init_clocks(void) {
+    never(alarmEvent);
+
+    gpio_init(LED_PIN);
+    gpio_set_dir(LED_PIN, true);
+
+    irq_set_exclusive_handler(TIMER_IRQ_0, delta_alarm_isr);
+    irq_set_enabled(TIMER_IRQ_0, true);
+    hw_set_bits(&timer_hw->inte, 1u << 0);
+
+    later(blink_leds);
+    namedAction(blink_leds);
+
+    set_utc(timestamp_to_utc(build_timestamp));
+}

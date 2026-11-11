@@ -16,6 +16,11 @@ Words // system
 	dfu				dfu_cli			// N/A on this platform -- use uf2 instead
 End
 
+Words // nina
+	nina-fw			nina_fw_cli		// reset the NINA-W102 module and print its firmware version
+	nina-scan		nina_scan_cli	// scan for Wi-Fi networks and list the SSIDs found
+End
+
 Include ../../TimbreOS/WordLists/clibindings.txt
 Include ../../TimbreOS/WordLists/floatwords.txt
 

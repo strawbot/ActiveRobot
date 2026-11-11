@@ -96,8 +96,27 @@ with the reason it's not here:
   `pico-sdk/` (ready for this), but `Robot/storage/fs` isn't in the build
   yet. Nothing in this pass's scope needs it (no wirecal, no muscle, no
   calib file).
-- **NINA-W102 Wi-Fi/BT module** (ESP32-based companion chip, SPI-attached) —
-  Not a Robot/ feature at all yet; nothing here touches it.
+- **NINA-W102 Wi-Fi/BT module** — reset/handshake, firmware-version
+  readback, and a Wi-Fi scan are now working (`Board/nina_spi.c/.h`,
+  CLI words `nina-fw`/`nina-scan`), verified on real hardware (firmware
+  "1.4.8", scan returned real nearby SSIDs). Still not a Robot/ feature —
+  this is SPI1 + board-specific pin wiring, stays board-local per
+  Robot/CLAUDE.md. Not yet done, left as explicit follow-up:
+  - Station/AP connect, TCP/UDP sockets, DNS — the rest of the WiFiNINA
+    command set (`Robot/io/limb_bus`-style GPIO/handshake framing is all
+    there; this is "wire up more commands", not new protocol work).
+  - An lwIP netif wrapping those socket commands, so `Robot/net/http`/
+    `telnet` could sit on top unmodified (the actual point of this work,
+    and a substantial lift of its own — more like writing a netif against
+    a remote TCP/IP offload engine than a normal MAC/PHY driver).
+  - Bluetooth: confirmed (from ArduinoBLE's own source,
+    `HCINinaSpiTransport.cpp`) to tunnel over this *same* SPI1 link, as a
+    different opcode range (`BLE_BEGIN`/`BLE_END`/`BLE_AVAILABLE`/`BLE_PEEK`/
+    `BLE_READ`/`BLE_WRITE`, 0x4A-0x4F) wrapped in the identical
+    START_CMD/cmd/numParam/.../END_CMD framing `nina_spi.c` already speaks —
+    not a separate interface or firmware mode. Reachable as a real
+    follow-up once there's a reason to (BLE remote control), not attempted
+    this pass.
 - **Hardware RTC / board_id** — `Board/clocks.c`'s `tick_get_utc()` is a
   software seconds-since-build clock seeded from `build_timestamp[]`, not
   backed by RP2040's on-chip AON RTC (unwired) or an external battery-backed

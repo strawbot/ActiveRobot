@@ -212,7 +212,7 @@ provisional payload, no more open D12 question.
 |---|---|---|---|
 | 0x01 | PING | none (0 bytes) | health byte + fault-flags byte + fw-version byte |
 | 0x02 | CALIBRATE | 1 byte: target (0=A, 1=B, 2=both) | status byte (accepted / refused) + fault-flags byte — see §4.2 |
-| 0x03 | SET | 4 bytes: on-time A (2B), on-time B (2B) | status byte (accepted / clamped / refused) |
+| 0x03 | SET | 2 bytes: activation level A (1B), activation level B (1B) | status byte (accepted / clamped / refused) |
 
 Values 0x00 and 0xFF are deliberately unused (0x00 so an all-zero stuck line
 can never be read as a valid TYPE; 0xFF reserved for a future broadcast-slot
@@ -266,6 +266,19 @@ resistance; CALIBRATE's reply only confirms the node accepted the command
 and actually issued the pulse(s) — it never carries a resistance value
 itself.
 
+**Likely stale, not yet reconciled:** the paragraph above puts current
+sensing on the controller. §4.3's rewrite (2026-11-12) confirms each
+node now has its own closed loop with its own local current-sense
+feedback (`sma_node`'s reference schematic, node A's 0.5Ω source-sense
+resistor) — "self-calibrated" in that confirmation reads as the node
+deriving its own resistance/calibration data locally, not the controller
+deriving it from a controller-side shunt reading tied to one addressable
+pulse. Whether CALIBRATE still exists as a body-issued command at all
+under that model (vs. the node calibrating on its own, with CALIBRATE
+reduced to "re-run it now" or removed entirely), and what its reply would
+mean if so, isn't resolved here — flagged in §10's open items rather than
+guessed at.
+
 Naming note: this is unrelated to `Robot/storage/calib` (the body-side
 persisted-value store for the existing shift-register board). Same English
 word, different layer — this CALIBRATE is a wire command to a per-segment
@@ -274,32 +287,60 @@ two; flagging only so a future reader doesn't assume a connection.
 
 ### 4.3 SET
 
-The token-mode muscle-activation message of §13.1/13.4, formalized:
+**Supersedes the previous version of this section**, which specified a
+raw on-time (a pulse duration) per muscle. That assumed an open-loop node:
+the body commands exact timing, the node just obeys it. Per the confirmed
+control model (`sma_node/reference/analog_current_controller_v1_2026-10-28.md`,
+"Control model confirmed: control loops are limb-resident," 2026-11-12,
+user clarification), that's not how a node actually drives a muscle — each
+channel is a real local closed loop (setpoint DAC → integrator error amp →
+PWM comparator against a carrier → gate), continuously regulating toward
+whatever target it's given for as long as it's given, with its own
+current-sense feedback compensating for resistance/temperature drift in
+real time. There is no body-commanded duration to formalize; the body
+commands a *level*, and the node's own loop (and self-calibration data,
+§4.2) takes care of everything downstream of that:
 
 ```
-byte 0: on-time A, low byte
-byte 1: on-time A, high byte (bit 7 = boost-request flag; bits 0-6 = high 7 bits of a 15-bit tick count)
-byte 2: on-time B, low byte
-byte 3: on-time B, high byte (bit 7 = boost-request flag; bits 0-6 = high 7 bits)
+byte 0: activation level A (0-255, linear)
+byte 1: activation level B (0-255, linear)
 ```
 
-On-time is in 1 µs ticks (§6), 15 bits, giving a 0–32.767 ms range before any
-clamp — deliberately wider than the enforced ceiling so the field never
-needs re-widening later. The boost flag asks the node to treat this pulse as
-a boost pulse under FIRMWARE_NOTES.md's boost rules (apply only on a
-transition to high duty, cap consecutive boosted frames) rather than the
-controller having to track boost state itself; the node still owns
-enforcing the cap.
+0 = no drive (the loop's target is zero, same fail-safe meaning "muscles
+off" already has everywhere else in this spec); 255 = full activation.
+Linear 0-255 rather than a direct 0-100 percent scale for the same reason
+any other byte-wide duty/level field in embedded firmware is: it's the
+natural width for "a level, no particular unit," wastes nothing, and a
+controller that wants to think in percent just rounds (36% → 92) — no
+special-casing needed on either end. "Self-calibrated" (the sma_node
+note's term) means this byte is **not** a raw voltage or duty cycle
+either: each node's own calibration data (resistance characterized by
+`CALIBRATE`, §4.2) is what turns "92" into the right local setpoint for
+*that* wire, so the same commanded level means roughly the same physical
+effect across nodes/wires without the body needing to know each one's
+actual resistance.
 
-Node-side clamp, unconditional and independent of what's commanded: **never
-exceed 4.0 ms** (FIRMWARE_NOTES.md, "pulse ceiling"), itself backstopped by
-the capacitor-coupled gate's hardware timeout (~4–6.5 ms, architecture §9.2)
-so a corrupted command still can't cook a wire even if both the CRC and the
-firmware clamp somehow failed. A commanded on-time above 4.0 ms is clamped,
-not rejected — SET's "refused" reply status is for cases the node refuses
-outright (e.g. it's latched a fault and won't drive the muscle at all).
-Ordinary clamping is reported as "clamped" rather than swallowed silently,
-now that there's a real reply payload to say so.
+**What this retires:** the on-time tick count, the 15-bit field width, the
+boost-request flag and FIRMWARE_NOTES.md's boost rules (apply extra drive
+on a transition to high duty — an open-loop compensation for exactly the
+resistance/temperature drift the real closed loop now handles in
+hardware, so there's nothing left for a firmware-tracked boost heuristic
+to do), and the 4.0 ms node-side pulse clamp (there's no commanded
+duration to clamp). **Not retired, and worth a separate look (§10's open
+items):** the capacitor-coupled gate's hardware timeout (architecture
+§9.2) was sized as a backstop against a single stuck-on *pulse*; whether
+that same number/mechanism still makes sense as a backstop against a
+*continuously regulated* drive is an architecture-level question this
+doc doesn't resolve.
+
+"Clamped" keeps its meaning but gets a new cause: not a duration clamp,
+but the node refusing to honor the *derived* setpoint a commanded level
+would imply for this wire's actual calibration data, if that would push
+past a safety ceiling (e.g. a low-resistance wire where "92" would mean
+more current than this specific wire should see) — clamped to whatever
+the safe setpoint is instead, same as before, reported rather than
+swallowed. "Refused" is unchanged: a node that's latched a fault and
+won't drive at all.
 
 ## 5. Addressing and per-shoulder discovery
 
@@ -374,8 +415,9 @@ replacing either source:
   above (no valid/CRC-good message, using FRAME_CNT to also catch a frame it
   was silently skipped for — e.g. its shoulder's chain broke upstream of it
   that frame), reset to 0 on any good frame. At `bad_frame_count == 3`, the
-  node additionally clears any latched boost state and any CALIBRATE-in-
-  progress state, as a conservative backstop on top of the per-frame
+  node additionally clears any CALIBRATE-in-progress state (the boost
+  state this used to also clear no longer exists, §4.3), as a conservative
+  backstop on top of the per-frame
   muscle-off, on the theory that three consecutive misses looks more like a
   dead link than one noisy frame. This is a strictly stronger condition than
   the per-frame rule (it can only ever trigger after three single-frame
@@ -431,10 +473,12 @@ safety paths that happen to share the same "kill the gate drive" target.
 
 Once logic power is sufficient for firmware to run again, VIN-loss is
 treated as a hard reset of the node's drive state — **"listen mode"**:
-the node discards whatever duty command it last held, clears latched
-boost/CALIBRATE-in-progress state (the same clear-list as this section's
-existing `bad_frame_count == 3` backstop — the end state is the same, a
-node that can't trust what it was told before), and does **not**
+the node discards whatever activation level it last held (its closed
+loop's target drops to zero), clears any CALIBRATE-in-progress state (the
+same clear-list as this section's existing `bad_frame_count == 3`
+backstop, minus the boost state that no longer exists, §4.3 — the end
+state is the same, a node that can't trust what it was told before), and
+does **not**
 resume driving on its own once VIN returns. It waits for a fresh command:
 both SET and **CALIBRATE** are refused (the existing "refused" status
 each already has) until the hardware confirms VIN is genuinely back —
@@ -775,6 +819,19 @@ id that nodes adopt. Nothing in §8.5's addressed flow depends on this.
 
 ## 9. Broadcast muscle-activation schedule (Layer 3 bus-mode feature)
 
+**Stale as of 2026-11-12, not yet reworked:** everything below was
+designed against SET's old on-time (pulse-duration) payload, before
+§4.3's control-model revision. A SCHED_SET entry was an (off, on) tick
+pair per muscle because "on" used to mean a fixed-duration pulse at
+implicit full drive — under the confirmed closed-loop model, "on" has to
+mean *hold this activation level*, which means each muscle's schedule
+needs a level field alongside the two time fields, not just the pair
+below. The staggering idea (preload schedules during a broadcast, execute
+off a shared t=0) is unaffected and still the right mechanism; only the
+per-muscle field layout needs redoing. Left as-is below rather than
+guessed at a second time in one pass — rework this section together with
+§4.3's level field once that settles, not before.
+
 The architecture doc's own layering table names "overlapping muscle
 activation" as a bus-mode capability (§14.4, already leaned on by §8.1 to
 justify running a maintenance session on one node while its neighbors keep
@@ -922,6 +979,26 @@ back from, rather than an addressed collision being deliberately avoided).
 
 ## 10. Open items (tracked, not resolved here)
 
+- **CALIBRATE's current-sensing-ownership text (§4.2) likely contradicts
+  the confirmed closed-loop control model** and needs a real answer, not
+  a guess: does CALIBRATE still exist as a body-issued command once each
+  node self-calibrates locally, and if so what does its reply mean now
+  that the controller isn't the one deriving resistance from a shunt
+  reading? Flagged where it lives (§4.2), not resolved there.
+- **SCHED_SET/SCHED_EXECUTE (§9) need reworking to carry an activation
+  level per muscle, not just timing** — designed against SET's retired
+  on-time payload; the staggering mechanism itself is still sound, only
+  the per-muscle field layout is stale. See §9's own flag.
+- **The capacitor-coupled gate hardware timeout (architecture §9.2) was
+  sized as a single-pulse backstop; §4.3 retired the single pulse it was
+  backstopping.** Whether that number/mechanism still makes sense against
+  a continuously-regulated closed-loop drive is an architecture-level
+  question, out of this doc's scope to resolve (per this doc's own
+  "does not revisit the architecture doc" rule) but worth raising with
+  whoever owns §9.2.
+- **FIRMWARE_NOTES.md's boost rules (`sma_node`) are retired by §4.3** but
+  that file lives in `sma_node`'s own tree, not edited here — flagged to
+  that session rather than touched directly.
 - **Upstream link is a schematic change, not yet laid out:** the node-side
   current-sink TX stage and the controller-side comparator→decoder→D12
   wiring (§3) are both real additions to hardware that hasn't been drawn

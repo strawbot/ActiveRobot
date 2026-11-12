@@ -219,6 +219,19 @@ can never be read as a valid TYPE; 0xFF reserved for a future broadcast-slot
 type per §13.1 step 6, keeping it out of this per-node TYPE space). 0x04-0xFE
 are reserved for firmware-update and future layer-1 commands.
 
+**Status byte values, pinned here** (named only, until now — the G431
+bring-up implementation needed real numbers and picked the obvious ones,
+formalized here so later implementations match rather than inventing
+their own): **0x00 = accepted**, always, on both CALIBRATE and SET.
+CALIBRATE's other outcome is **0x01 = refused**. SET's three-way status
+keeps "refused" at **0x02** rather than reusing CALIBRATE's 0x01, with
+**0x01 = clamped** in between — accepted/clamped/refused is listed in
+that order everywhere else in this doc, so the codes follow the same
+order rather than introducing a different one. CALIBRATE has no
+"clamped" outcome to reserve a slot for, so its 0x01 and SET's 0x01
+mean different things on different commands; this is fine since a reply
+is always read in the context of which command's slot it answers.
+
 ### 4.1 PING / status
 
 Answers "is a definite answer about this node's state, found without

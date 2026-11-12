@@ -114,6 +114,7 @@
 // performance, so matching the shape (a bounded poll) matters more than
 // matching the exact numbers.
 #define NINA_SELECT_TIMEOUT_US   5000
+#define NINA_READY_TIMEOUT_US    5000
 #define NINA_CHAR_TIMEOUT_LOOPS  10000
 
 static bool nina_initialized = false;
@@ -136,12 +137,23 @@ static void nina_deselect(void) {
     gpio_put(NINA_SS_PIN, 1);
 }
 
-// Blocks until the module reports idle (ACK low). No timeout, matching
-// upstream's waitForSlaveReady() — if the module is wedged this hangs, same
-// as it would with the real Arduino driver; there's nothing useful to do
-// instead with no way yet to reset mid-command.
-static void nina_wait_ready(void) {
-    while (gpio_get(NINA_ACK_PIN) != 0) {}
+// Blocks until the module reports idle (ACK low), or NINA_READY_TIMEOUT_US
+// elapses. Upstream's own waitForSlaveReady() has no timeout here — but
+// that is only safe because Arduino's WiFiNINA always calls this after a
+// synchronous SpiDrv::begin() reset that's known to have succeeded. This
+// driver's nina_init() has no such guarantee (no hardware present, or a
+// module that never pulls ACK low after reset), and TimbreOS's own
+// invariant is stricter still: no command may block the scheduler forever
+// (top-level CLAUDE.md System Model). Confirmed live: nina-scan run with no
+// prior successful handshake hung here indefinitely and took the board down
+// with it. Returns false on timeout so every caller can report a clean
+// failure instead.
+static bool nina_wait_ready(void) {
+    uint32_t start = time_us_32();
+    while (gpio_get(NINA_ACK_PIN) != 0) {
+        if ((time_us_32() - start) > NINA_READY_TIMEOUT_US) return false;
+    }
+    return true;
 }
 
 // Reads bytes until one equals waitChar, or NINA_CHAR_TIMEOUT_LOOPS bytes
@@ -187,15 +199,17 @@ void nina_init(void) {
 }
 
 // Sends a zero-parameter command frame: START_CMD, cmd, numParam=0, END_CMD
-// (matches SpiDrv::sendCmd() when numParam==0).
-static void nina_send_cmd0(uint8_t cmd) {
-    nina_wait_ready();
+// (matches SpiDrv::sendCmd() when numParam==0). Returns false, without
+// touching chip-select, if the module never reports ready.
+static bool nina_send_cmd0(uint8_t cmd) {
+    if (!nina_wait_ready()) return false;
     nina_select();
     nina_transfer(NINA_START_CMD);
     nina_transfer(cmd);
     nina_transfer(0);
     nina_transfer(NINA_END_CMD);
     nina_deselect();
+    return true;
 }
 
 // Reads back a single-parameter reply for `cmd` (the shape every command
@@ -206,7 +220,7 @@ static void nina_send_cmd0(uint8_t cmd) {
 static bool nina_read_reply_1param(uint8_t cmd, uint8_t *out, uint8_t cap,
                                     uint8_t *len) {
     bool ok = false;
-    nina_wait_ready();
+    if (!nina_wait_ready()) return false;
     nina_select();
     do {
         if (!nina_wait_for_byte(NINA_START_CMD)) break;
@@ -227,7 +241,7 @@ static bool nina_read_reply_1param(uint8_t cmd, uint8_t *out, uint8_t cap,
 bool nina_get_fw_version(char out[NINA_FW_VERSION_MAXLEN]) {
     nina_init();
 
-    nina_send_cmd0(NINA_CMD_GET_FW_VERSION);
+    if (!nina_send_cmd0(NINA_CMD_GET_FW_VERSION)) return false;
 
     uint8_t len = 0;
     uint8_t buf[NINA_FW_VERSION_MAXLEN] = {0};
@@ -244,7 +258,7 @@ bool nina_get_fw_version(char out[NINA_FW_VERSION_MAXLEN]) {
 bool nina_start_scan(void) {
     nina_init();
 
-    nina_send_cmd0(NINA_CMD_START_SCAN_NETWORKS);
+    if (!nina_send_cmd0(NINA_CMD_START_SCAN_NETWORKS)) return false;
 
     uint8_t len = 0;
     uint8_t status = 0;
@@ -262,10 +276,10 @@ bool nina_get_scan_results(char ssids[][NINA_SSID_MAXLEN], uint8_t max,
                             uint8_t *count) {
     nina_init();
 
-    nina_send_cmd0(NINA_CMD_SCAN_NETWORKS);
+    if (!nina_send_cmd0(NINA_CMD_SCAN_NETWORKS)) return false;
 
     bool ok = false;
-    nina_wait_ready();
+    if (!nina_wait_ready()) return false;
     nina_select();
     do {
         if (!nina_wait_for_byte(NINA_START_CMD)) break;

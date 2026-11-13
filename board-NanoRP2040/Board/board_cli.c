@@ -41,7 +41,7 @@ void show_sys(void) {
     // the watchdog's own scratch register still tells us this much for
     // free: whether the last reset was it firing (Board/clocks.c's
     // pat_dog()/watchdog_enable()) rather than a power cycle or manual
-    // reset/uf2/reboot.
+    // reset/update/reboot.
     print("reset:   ");
     print(watchdog_caused_last_reset() ? "watchdog" : "normal");
     printCr();
@@ -62,20 +62,16 @@ static void drain_before_reset(void) {
     while (qbq(emitq) && !checkTimeout(&box)) action_slice();
 }
 
-// `uf2` — cleanly drop into the ROM UF2/mass-storage bootloader. This is
-// RP2040's equivalent of board-NanoR4's `dfu` word, but it's a full reset
-// into the on-chip boot ROM (reset_usb_boot(), pico/bootrom.h), not a USB
-// DFU-class detach — there is no DFU Runtime interface on this board at
-// all, so `dfu` is kept present (same word exists on every other board)
-// but just says so instead of silently being "unknown word".
+// `update` — this board's system-updater word (see Robot-wide convention:
+// every board binds the same `update` CLI word to whatever its own
+// hardware actually does — DFU entry, UF2 bootloader, etc). On RP2040
+// that's a full reset into the on-chip boot ROM's UF2/mass-storage
+// bootloader (reset_usb_boot(), pico/bootrom.h) — there is no USB DFU
+// Runtime interface on this board at all.
 void uf2_cli(void) {
-    print("entering UF2 bootloader..."); printCr();
+    print("entering update mode (UF2 bootloader)..."); printCr();
     drain_before_reset();
     reset_usb_boot(0, 0);   // noreturn
-}
-
-void dfu_cli(void) {
-    print("N/A on this platform -- use uf2 instead"); printCr();
 }
 
 // ── word filter ───────────────────────────────────────────────────────────

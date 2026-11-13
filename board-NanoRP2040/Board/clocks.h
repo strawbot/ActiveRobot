@@ -13,7 +13,7 @@ void blink_identify(Long seconds);   // flash the LED fast for a while instead o
 
 // True if this boot was caused by the watchdog (Board/clocks.c's
 // pat_dog()/watchdog_enable()) firing, rather than a power cycle or a
-// manual/uf2/reboot reset. Latched once at boot — see its own comment in
+// manual/update/reboot reset. Latched once at boot — see its own comment in
 // clocks.c for why it can't just be read live from hardware/watchdog.h.
 bool watchdog_caused_last_reset(void);
 

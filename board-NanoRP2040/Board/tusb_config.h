@@ -5,7 +5,7 @@
 //
 // RP2040's own USB device peripheral, via this repo's vendored tinyusb/ and
 // its portable/raspberrypi/rp2040 driver. No DFU Runtime class here (see
-// Board/board_cli.c's `uf2`/`dfu` words) — RP2040's own ROM bootloader is
+// Board/board_cli.c's `update` word) — RP2040's own ROM bootloader is
 // entered directly via reset_usb_boot(), not negotiated over a USB class.
 
 #define CFG_TUSB_MCU                OPT_MCU_RP2040

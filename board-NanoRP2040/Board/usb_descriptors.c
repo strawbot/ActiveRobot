@@ -2,7 +2,7 @@
 // RP2040 Connect CLI-over-CDC transport.
 //
 // CDC only this pass (no DFU Runtime class — see Board/board_cli.c's
-// `uf2`/`dfu` words; no NCM — see board CLAUDE.md), so this is a single
+// `update` word; no NCM — see board CLAUDE.md), so this is a single
 // function at the device level: no Interface Association Descriptor is
 // needed (IAD groups *multiple* classes under one composite driver; with
 // only CDC present, TUD_CDC_DESCRIPTOR's own interfaces are the whole

@@ -44,6 +44,7 @@
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
 #include "hardware/structs/timer.h"
+#include "hardware/watchdog.h"
 #include "pico/platform.h"
 
 extern const char build_timestamp[];
@@ -87,6 +88,37 @@ void set_delta_alarm(Long t) {
 
 void delta_alarm(void) { now(*alarmEvent); }
 
+// ── Watchdog ─────────────────────────────────────────────────────────────────
+//
+// blink_leds() later(pat_dog)s itself on every call (see below): since
+// blink_leds() is dispatched via in() — true interrupt-level, independent
+// of whether the main loop is making progress — a pat only actually reaches
+// watchdog_update() if run() is still alive and draining the action queue.
+// So this catches all three failure modes at once: the TIMER tick/ALARM0
+// IRQ stopping (blink_leds() itself never fires), interrupts getting
+// globally blocked (same), or the main loop hanging on something that
+// isn't an IRQ at all (blink_leds() keeps firing and queuing pats, but
+// run() never gets back around to running one) — any of those means
+// watchdog_update() stops happening and the chip resets itself instead of
+// needing a physical power-cycle.
+//
+// 3000ms is the longest gap blink_leds() goes between its own calls
+// (SPACE2 below, 798ms) times roughly 3-4x headroom, so ordinary scheduling
+// jitter never trips it.
+#define WATCHDOG_TIMEOUT_MS 3000
+
+static void pat_dog(void) { watchdog_update(); }
+
+// watchdog_enable_caused_reboot() reflects the scratch-register marker
+// *as of whenever it's called* - and init_clocks() below calls
+// watchdog_enable() itself on every boot, which immediately (re)writes
+// that same marker regardless of what actually caused this boot. So the
+// real cause has to be read and latched before our own watchdog_enable()
+// call overwrites it, not read live later from show_sys().
+static bool watchdog_was_cause;
+
+bool watchdog_caused_last_reset(void) { return watchdog_was_cause; }
+
 // ── LED heartbeat ────────────────────────────────────────────────────────────
 //
 // Double-blink: short-on - gap - short-on - long-gap, once a second. Same
@@ -111,6 +143,7 @@ void blink_identify(Long seconds) {
 
 void blink_leds(void) {
     Long t;
+    later(pat_dog);
     if (identify_steps) {
         gpio_put(LED_PIN, (--identify_steps & 1) ? 1 : 0);
         in(msec(IDENTIFY_STEP_MS), blink_leds);
@@ -132,6 +165,10 @@ void blink_leds(void) {
 void init_clocks(void) {
     never(alarmEvent);
 
+    // Must happen before watchdog_enable() below, which overwrites the
+    // very marker this reads - see watchdog_was_cause's own comment.
+    watchdog_was_cause = watchdog_enable_caused_reboot();
+
     // board_serial() (board_id.c) must be called for the first time here,
     // before any interrupt is enabled below: it briefly takes flash out of
     // XIP mode to read the RUID, which an ISR executing from flash during
@@ -149,6 +186,12 @@ void init_clocks(void) {
 
     later(blink_leds);
     namedAction(blink_leds);
+    namedAction(pat_dog);
 
     set_utc(timestamp_to_utc(build_timestamp));
+
+    // Armed last, once the scheduler/heartbeat are already queued to run:
+    // pause_on_debug=true so a debugger stepping through code doesn't get
+    // reset out from under itself.
+    watchdog_enable(WATCHDOG_TIMEOUT_MS, true);
 }

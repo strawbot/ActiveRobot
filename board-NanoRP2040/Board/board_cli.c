@@ -36,6 +36,15 @@ void show_sys(void) {
     print("\nstack:   ");
     stack_render(stack_check());
     printCr();
+
+    // No postmortem record on this board yet (see board CLAUDE.md), but
+    // the watchdog's own scratch register still tells us this much for
+    // free: whether the last reset was it firing (Board/clocks.c's
+    // pat_dog()/watchdog_enable()) rather than a power cycle or manual
+    // reset/uf2/reboot.
+    print("reset:   ");
+    print(watchdog_caused_last_reset() ? "watchdog" : "normal");
+    printCr();
 }
 
 void do_reboot(void) {

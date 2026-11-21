@@ -1,0 +1,5 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "limb_controller")(type "KiCad")(uri "${KIPRJMOD}/limb_controller.pretty")(options "")(descr "Project footprints"))
+  (lib (name "sma_node_lite")(type "KiCad")(uri "${KIPRJMOD}/sma_node_lite.pretty")(options "")(descr "Project footprints"))
+)

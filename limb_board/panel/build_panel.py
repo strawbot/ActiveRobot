@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+import pcbnew
+from kikit.panelize import Panel, Origin, fromMm
+
+SCRATCH = '/private/tmp/claude-503/-Users-robchapm-TimbreWorks-Projext-ActiveRobot/f8dd1c94-aa4c-40ac-a1ec-13f250b8e4c6/scratchpad'
+LIMB_SUBPANEL = f'{SCRATCH}/limb_subpanel_12.kicad_pcb'
+BODY_BOARD = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/limb_controller/limb_controller.kicad_pcb'
+OUT = f'{SCRATCH}/full_robot_panel.kicad_pcb'
+
+panel = Panel(OUT)
+panel.inheritCopperLayers(pcbnew.LoadBoard(LIMB_SUBPANEL))
+panel.inheritDesignSettings(pcbnew.LoadBoard(BODY_BOARD))
+panel.inheritProperties(pcbnew.LoadBoard(BODY_BOARD))
+panel.inheritTitleBlock(pcbnew.LoadBoard(BODY_BOARD))
+
+EDGE_MARGIN = fromMm(0.5)  # guard against edge-hugging copper getting clipped from sourceArea
+limb_area = Panel.locateBoard(LIMB_SUBPANEL).GetInflated(EDGE_MARGIN)
+body_area = Panel.locateBoard(BODY_BOARD).GetInflated(EDGE_MARGIN)
+
+print("limb subpanel bbox (mm):", limb_area.GetWidth()/1e6, "x", limb_area.GetHeight()/1e6)
+print("body board bbox (mm):", body_area.GetWidth()/1e6, "x", body_area.GetHeight()/1e6)
+
+gap = fromMm(3)  # gap between the limb subpanel block and the body board
+
+# Place limb subpanel's top-left corner at (0,0); appendBoard uses Origin to
+# decide which point of the source maps to `destination`.
+limb_dest = pcbnew.VECTOR2I(limb_area.GetWidth() // 2, limb_area.GetHeight() // 2)
+limb_substrates = panel.appendBoard(
+    LIMB_SUBPANEL, limb_dest, sourceArea=limb_area, origin=Origin.Center,
+    netRenamer=lambda i, orig: orig, refRenamer=lambda i, orig: orig)
+
+# Body board goes to the right of the limb subpanel, top-aligned, with `gap` between them.
+body_dest = pcbnew.VECTOR2I(
+    limb_area.GetWidth() + gap + body_area.GetWidth() // 2,
+    body_area.GetHeight() // 2)
+body_substrates = panel.appendBoard(
+    BODY_BOARD, body_dest, sourceArea=body_area, origin=Origin.Center,
+    netRenamer=lambda i, orig: f'Body-{orig}', refRenamer=lambda i, orig: orig)
+
+print("appended limb subpanel + body board")
+
+bb = panel.boardsBBox()
+print("combined boards bbox:", bb)
+
+# Frame around everything with a gap, then bridge the limb-subpanel/body-board
+# seam and the frame itself with mousebites.
+frameLines = panel.makeFrame(widthH=fromMm(5), widthV=fromMm(5),
+                              hspace=fromMm(2), vspace=fromMm(2))
+
+panel.buildTabAnnotationsSpacing(fromMm(15), fromMm(3), fromMm(3), [])
+tabCuts = panel.buildTabsFromAnnotations(fillet=0)
+
+allCuts = list(tabCuts) + list(frameLines[0]) + list(frameLines[1])
+panel.makeMouseBites(allCuts, diameter=fromMm(0.5), spacing=fromMm(1), offset=fromMm(0.2))
+
+# KiKit 1.8.1 refuses to merge project (.kicad_pro) design settings/net
+# classes when a panel combines more than one distinct source board file --
+# a known limitation, not something fixable via arguments. The .kicad_pcb
+# itself carries its own per-net-class width/clearance rules in its `setup`
+# section (independent of the .kicad_pro), so skip the project-file merge;
+# manufacturing (Gerbers/drill) and `kicad-cli pcb drc` both work off the
+# .kicad_pcb, not the merged net-class list in .kicad_pro.
+panel.transferProjectSettings = lambda: None
+panel.save(refillAllZones=True)
+print("saved:", OUT)

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Run build_limb_subpanel.py first to (re)generate LIMB_SUBPANEL below -- it
+# builds the 4x3 grid of sma_node_lite copies with V-scored internal seams.
 import pcbnew
 from kikit.panelize import Panel, Origin, fromMm
 

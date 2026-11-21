@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+import pcbnew
+from kikit.panelize import Panel, fromMm, BasicGridPosition
+
+SCRATCH = '/private/tmp/claude-503/-Users-robchapm-TimbreWorks-Projext-ActiveRobot/f8dd1c94-aa4c-40ac-a1ec-13f250b8e4c6/scratchpad'
+SMA = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/sma_node_lite/sma_node_lite.kicad_pcb'
+OUT = f'{SCRATCH}/limb_subpanel_12.kicad_pcb'
+ROWS, COLS = 4, 3
+
+panel = Panel(OUT)
+src = pcbnew.LoadBoard(SMA)
+panel.inheritCopperLayers(src)
+panel.inheritDesignSettings(src)
+panel.inheritProperties(src)
+panel.inheritTitleBlock(src)
+
+sourceArea = Panel.locateBoard(SMA)
+
+placer = BasicGridPosition(horSpace=0, verSpace=0)
+substrates = panel.makeGrid(
+    boardfile=SMA, sourceArea=sourceArea, rows=ROWS, cols=COLS,
+    destination=pcbnew.VECTOR2I(0, 0), placer=placer,
+    # Keep original refs (matches the CLI's own default and the original
+    # build): sma_node_lite.kicad_dru has courtyard-scoped relief rules
+    # keyed on bare "U2"/"U3" -- makeGrid()'s own method default instead
+    # prefixes refs to "Board_0-U2", which silently breaks that rule's
+    # condition match on every single copy.
+    refRenamePattern='{orig}')
+print("placed", len(substrates), "limb board copies")
+
+panel.buildPartitionLineFromBB([])
+
+# buildFullTabs() merges the touching board rectangles into one continuous
+# substrate (needed for a single clean outline) -- its *returned* cut lines
+# are discarded: for a handful of the row-divider seams they come out a
+# hair off-axis (~0.1mm over the board width), a KiKit geometry-extraction
+# quirk at zero-gap seams, not a real feature of the boards. The row/column
+# boundaries are plain grid arithmetic, so compute them directly instead.
+panel.buildFullTabs(cutoutDepth=fromMm(1), patchCorners=True)
+
+minx, miny, maxx, maxy = substrates[0].bounds()
+boardW, boardH = maxx - minx, maxy - miny
+
+rowYs = [miny + r * boardH for r in range(1, ROWS)]
+colXs = [minx + c * boardW for c in range(1, COLS)]
+print("row V-cuts at mm:", [y / 1e6 for y in rowYs])
+print("col V-cuts at mm:", [x / 1e6 for x in colXs])
+
+for y in rowYs:
+    panel.addVCutH(round(y))
+for x in colXs:
+    panel.addVCutV(round(x))
+
+if panel.hasErrors():
+    for pos, msg in panel.errors:
+        print("ERROR:", pos, msg)
+    raise SystemExit("panel build reported errors, aborting")
+
+panel.save()
+print("saved:", OUT)

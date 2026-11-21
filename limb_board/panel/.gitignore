@@ -1,0 +1,5 @@
+# KiCad lock files and per-user view/session settings (see sibling
+# sma_node_lite/.gitignore for the same convention)
+~*.lck
+*.lck
+*.kicad_prl

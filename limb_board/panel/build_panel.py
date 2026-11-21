@@ -5,7 +5,7 @@ from kikit.panelize import Panel, Origin, fromMm
 SCRATCH = '/private/tmp/claude-503/-Users-robchapm-TimbreWorks-Projext-ActiveRobot/f8dd1c94-aa4c-40ac-a1ec-13f250b8e4c6/scratchpad'
 LIMB_SUBPANEL = f'{SCRATCH}/limb_subpanel_12.kicad_pcb'
 BODY_BOARD = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/limb_controller/limb_controller.kicad_pcb'
-OUT = f'{SCRATCH}/full_robot_panel.kicad_pcb'
+OUT = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/panel/full_robot_panel.kicad_pcb'
 
 panel = Panel(OUT)
 panel.inheritCopperLayers(pcbnew.LoadBoard(LIMB_SUBPANEL))
@@ -43,12 +43,23 @@ bb = panel.boardsBBox()
 print("combined boards bbox:", bb)
 
 # Frame around everything with a gap, then bridge the limb-subpanel/body-board
-# seam and the frame itself with mousebites.
-frameLines = panel.makeFrame(widthH=fromMm(5), widthV=fromMm(5),
+# seam and the frame itself with mousebites. Widened to 10mm (from 5mm) so the
+# rail has room for both fiducials and tooling holes without the two colliding.
+frameLines = panel.makeFrame(widthH=fromMm(10), widthV=fromMm(10),
                               hspace=fromMm(2), vspace=fromMm(2))
 
 panel.buildTabAnnotationsSpacing(fromMm(15), fromMm(3), fromMm(3), [])
 tabCuts = panel.buildTabsFromAnnotations(fillet=0)
+
+# Assembly-house registration features, added per KiKit's canonical build order
+# (frame -> tooling -> fiducials -> cuts). 3 of each (top-left/top-right/
+# bottom-left), leaving bottom-right clear, mirroring KiKit's own "3hole"/
+# "3fid" presets (e.g. its built-in JLCPCB tooling preset). Offsets keep the
+# two feature rings apart within the 10mm rail: fiducials sit 2-4mm in from
+# the panel edge, tooling holes 5.5-8.5mm in, so neither overlaps the other
+# or breaches the outer cut line / inner mousebite line.
+panel.addCornerTooling(3, fromMm(7), fromMm(7), fromMm(3))
+panel.addCornerFiducials(3, fromMm(3), fromMm(3), fromMm(1), fromMm(2))
 
 allCuts = list(tabCuts) + list(frameLines[0]) + list(frameLines[1])
 panel.makeMouseBites(allCuts, diameter=fromMm(0.5), spacing=fromMm(1), offset=fromMm(0.2))

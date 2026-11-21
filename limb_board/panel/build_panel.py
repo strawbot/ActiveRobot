@@ -43,9 +43,10 @@ bb = panel.boardsBBox()
 print("combined boards bbox:", bb)
 
 # Frame around everything with a gap, then bridge the limb-subpanel/body-board
-# seam and the frame itself with mousebites. Widened to 10mm (from 5mm) so the
-# rail has room for both fiducials and tooling holes without the two colliding.
-frameLines = panel.makeFrame(widthH=fromMm(10), widthV=fromMm(10),
+# seam and the frame itself with mousebites. Widened to 12mm (from 5mm) so the
+# rail has room for both fiducials and tooling holes without the two colliding,
+# at PCBWay's own minimum edge clearance for fiducials (see below).
+frameLines = panel.makeFrame(widthH=fromMm(12), widthV=fromMm(12),
                               hspace=fromMm(2), vspace=fromMm(2))
 
 panel.buildTabAnnotationsSpacing(fromMm(15), fromMm(3), fromMm(3), [])
@@ -54,12 +55,13 @@ tabCuts = panel.buildTabsFromAnnotations(fillet=0)
 # Assembly-house registration features, added per KiKit's canonical build order
 # (frame -> tooling -> fiducials -> cuts). 3 of each (top-left/top-right/
 # bottom-left), leaving bottom-right clear, mirroring KiKit's own "3hole"/
-# "3fid" presets (e.g. its built-in JLCPCB tooling preset). Offsets keep the
-# two feature rings apart within the 10mm rail: fiducials sit 2-4mm in from
-# the panel edge, tooling holes 5.5-8.5mm in, so neither overlaps the other
-# or breaches the outer cut line / inner mousebite line.
-panel.addCornerTooling(3, fromMm(7), fromMm(7), fromMm(3))
-panel.addCornerFiducials(3, fromMm(3), fromMm(3), fromMm(1), fromMm(2))
+# "3fid" presets. Sized/placed to PCBWay's published design rules (1-3mm
+# fiducial diameter, fiducial edge >=5mm from the panel edge, 2mm NPTH tooling
+# holes): fiducial copper edge sits 6mm in, tooling holes 8.5-10.5mm in, so
+# neither overlaps the other or breaches the outer cut line / inner mousebite
+# line within the 12mm rail.
+panel.addCornerTooling(3, fromMm(9.5), fromMm(9.5), fromMm(2))
+panel.addCornerFiducials(3, fromMm(6.5), fromMm(6.5), fromMm(1), fromMm(2))
 
 allCuts = list(tabCuts) + list(frameLines[0]) + list(frameLines[1])
 panel.makeMouseBites(allCuts, diameter=fromMm(0.5), spacing=fromMm(1), offset=fromMm(0.2))

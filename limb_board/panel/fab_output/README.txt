@@ -12,6 +12,23 @@ Files:
   full_robot_panel-User_Comments.gbr         V-SCORE lines -- see note below
   full_robot_panel-PTH.drl / NPTH.drl        drill files (plated / non-plated)
   full_robot_panel-job.gbrjob                gerber job file
+  full_robot_panel_centroid.csv               Centroid / pick-and-place file (upload to "Upload Centroid file")
+  full_robot_panel_BOM.csv                    Bill of materials (upload to "Upload Parts List (BOM)")
+
+BOM note -- Part Number column is mostly blank:
+  Only U3 (74LVC2G126GN,115, Nexperia) has a manufacturer part number
+  recorded in the source schematics; sma_node_lite's other 41 line items
+  and all 120 of limb_controller's were designed by Value only (e.g.
+  "1uF", "10k", but also specific-enough values like "AO3400A",
+  "STM32G431KBTx", "TLV70033" that are themselves de facto part numbers
+  for those active parts). Generic passives (R/C by value+package) are
+  usually fine for PCBWay's own catalog sourcing without an exact MPN;
+  anything else, confirm with PCBWay during their file review before
+  the order is placed, or fill in the Part Number column by hand first.
+
+Centroid file note:
+  Includes the fiducial and tooling-hole footprints (normal -- PnP
+  vision systems use these for alignment); A1 (DNP) is correctly absent.
 
 IMPORTANT -- order note for PCBWay:
   The lines on full_robot_panel-User_Comments.gbr (KiCad's Cmts.User /

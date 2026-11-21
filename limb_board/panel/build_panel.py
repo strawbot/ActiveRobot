@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # Run build_limb_subpanel.py first to (re)generate LIMB_SUBPANEL below -- it
 # builds the 4x3 grid of sma_node_lite copies with V-scored internal seams.
+import json
 import pcbnew
 from kikit.panelize import Panel, Origin, fromMm
 
 SCRATCH = '/private/tmp/claude-503/-Users-robchapm-TimbreWorks-Projext-ActiveRobot/f8dd1c94-aa4c-40ac-a1ec-13f250b8e4c6/scratchpad'
 LIMB_SUBPANEL = f'{SCRATCH}/limb_subpanel_12.kicad_pcb'
+SMA_SOURCE_PRO = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/sma_node_lite/sma_node_lite.kicad_pro'
 BODY_BOARD = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/limb_controller/limb_controller.kicad_pcb'
+BODY_SOURCE_PRO = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/limb_controller/limb_controller.kicad_pro'
 OUT = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/panel/full_robot_panel.kicad_pcb'
 
 panel = Panel(OUT)
@@ -77,11 +80,36 @@ panel.makeMouseBites(allCuts, diameter=fromMm(0.5), spacing=fromMm(1), offset=fr
 
 # KiKit 1.8.1 refuses to merge project (.kicad_pro) design settings/net
 # classes when a panel combines more than one distinct source board file --
-# a known limitation, not something fixable via arguments. The .kicad_pcb
-# itself carries its own per-net-class width/clearance rules in its `setup`
-# section (independent of the .kicad_pro), so skip the project-file merge;
-# manufacturing (Gerbers/drill) and `kicad-cli pcb drc` both work off the
-# .kicad_pcb, not the merged net-class list in .kicad_pro.
+# a known limitation, not something fixable via arguments. Skip that merge,
+# but reconcile the parts that matter for DRC by hand below: `kicad-cli pcb
+# drc` DOES read net_settings.classes and design_settings.rules.min_clearance
+# from the panel's own .kicad_pro, and a fresh Panel() starts that file from
+# KiCad's blank-project defaults (Default clearance 0.2mm, min_clearance
+# 0.15mm) -- stricter than either source board, which produces ~500 bogus
+# clearance violations against sma_node_lite's intentionally-tight (0.1mm
+# Default-class) routing. Skipping this reconciliation is what broke the
+# panel the last time it was rebuilt from scratch.
 panel.transferProjectSettings = lambda: None
 panel.save(refillAllZones=True)
+
+with open(SMA_SOURCE_PRO) as f:
+    sma_classes = json.load(f)['net_settings']['classes']
+with open(BODY_SOURCE_PRO) as f:
+    body_classes = json.load(f)['net_settings']['classes']
+
+merged_classes = {c['name']: c for c in body_classes}
+for c in sma_classes:
+    existing = merged_classes.get(c['name'])
+    if existing is None or c['clearance'] < existing['clearance']:
+        merged_classes[c['name']] = c
+
+PRO = OUT.replace('.kicad_pcb', '.kicad_pro')
+with open(PRO) as f:
+    pro = json.load(f)
+pro['net_settings']['classes'] = list(merged_classes.values())
+pro['board']['design_settings']['rules']['min_clearance'] = 0.0
+with open(PRO, 'w') as f:
+    json.dump(pro, f, indent=2)
+print("reconciled net classes + min_clearance in:", PRO)
+
 print("saved:", OUT)

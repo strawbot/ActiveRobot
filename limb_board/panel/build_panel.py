@@ -16,7 +16,14 @@ panel.inheritProperties(pcbnew.LoadBoard(BODY_BOARD))
 panel.inheritTitleBlock(pcbnew.LoadBoard(BODY_BOARD))
 
 EDGE_MARGIN = fromMm(0.5)  # guard against edge-hugging copper getting clipped from sourceArea
-limb_area = Panel.locateBoard(LIMB_SUBPANEL).GetInflated(EDGE_MARGIN)
+# The limb subpanel's internal V-cuts (for the 4x3 grid) are drawn by KiKit
+# with endProlongation=3mm and a label further out at textOffset+
+# textProlongation=6mm past the board edge (VCutSettings defaults). A plain
+# 0.5mm margin clips that geometry out of appendBoard's sourceArea, silently
+# dropping the V-score lines from the combined panel -- use a wider margin
+# just for the limb subpanel so the cut lines and their labels survive.
+LIMB_EDGE_MARGIN = fromMm(6.5)
+limb_area = Panel.locateBoard(LIMB_SUBPANEL).GetInflated(LIMB_EDGE_MARGIN)
 body_area = Panel.locateBoard(BODY_BOARD).GetInflated(EDGE_MARGIN)
 
 print("limb subpanel bbox (mm):", limb_area.GetWidth()/1e6, "x", limb_area.GetHeight()/1e6)

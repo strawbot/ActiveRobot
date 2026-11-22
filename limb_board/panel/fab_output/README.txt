@@ -1,8 +1,8 @@
 full_robot_panel -- gerbers + drill for PCBWay
 
-Board: 188.3 x 84.6mm, 2-layer. 1 limb_controller body board + a 4x3 grid
-of 12 sma_node_lite limb boards, panelized with a 12mm tooling rail
-(fiducials + tooling holes to PCBWay's own spec).
+Board: 188.3 x 84.6mm, 2-layer, 0.6mm thickness. 1 limb_controller body
+board + a 4x3 grid of 12 sma_node_lite limb boards, panelized with a 12mm
+tooling rail (fiducials + tooling holes to PCBWay's own spec).
 
 Files:
   full_robot_panel-F_Cu.gtl / B_Cu.gbl       copper layers
@@ -46,7 +46,11 @@ IMPORTANT -- order note for PCBWay:
     mousebite tabs, already in the drill data."
 
 Also confirm on PCBWay's order form (not fixed by this file):
-  - board thickness / copper weight / surface finish
+  - Board type: "Panel by Customer", 2 different designs in panel
+  - Thickness: 0.6mm (matches the stackup baked into the gerber job file)
+  - Min track/spacing: 3/3mil (sma_node_lite routes some nets at the
+    board's actual 0.1mm clearance floor, below the 4/4mil tier)
+  - copper weight / surface finish
   - 1x assembly of the body board region only (A1, the Arduino Nano
     RP2040 Connect, is marked DNP -- it will be hand-mounted after
     assembly, not placed by PCBWay)

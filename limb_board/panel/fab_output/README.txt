@@ -53,8 +53,12 @@ IMPORTANT -- order note for PCBWay:
 Also confirm on PCBWay's order form (not fixed by this file):
   - Board type: "Panel by Customer", 2 different designs in panel
   - Thickness: 0.6mm (matches the stackup baked into the gerber job file)
-  - Min track/spacing: 3/3mil (sma_node_lite routes some nets at the
-    board's actual 0.1mm clearance floor, below the 4/4mil tier)
+  - Min track/spacing: 4/4mil (both source boards -- sma_node_lite and
+    limb_controller -- and this combined panel are verified clear of
+    the 4/4mil (0.1016mm) floor everywhere via `kicad-cli pcb drc`
+    forced to that clearance; previously this panel needed the
+    pricier 3/3mil tier before sma_node_lite's tight nets were
+    re-routed)
   - copper weight / surface finish
   - 1x assembly of the body board region only (A1, the Arduino Nano
     RP2040 Connect, is marked DNP -- it will be hand-mounted after

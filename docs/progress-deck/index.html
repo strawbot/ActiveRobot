@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ActiveRobot — Progress Update</title>
+<style>
+@font-face { font-family:'Space Grotesk'; font-style:normal; font-weight:300 700; font-display:swap; src:url('media/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:'IBM Plex Sans'; font-style:normal; font-weight:400; font-display:swap; src:url('media/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:'IBM Plex Sans'; font-style:normal; font-weight:400; font-display:swap; src:url('media/fonts/ibm-plex-sans-greek-400-normal.woff2') format('woff2'); unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family:'IBM Plex Sans'; font-style:normal; font-weight:600; font-display:swap; src:url('media/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:'IBM Plex Sans'; font-style:normal; font-weight:600; font-display:swap; src:url('media/fonts/ibm-plex-sans-greek-600-normal.woff2') format('woff2'); unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family:'JetBrains Mono'; font-style:normal; font-weight:400; font-display:swap; src:url('media/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:'JetBrains Mono'; font-style:normal; font-weight:400; font-display:swap; src:url('media/fonts/jetbrains-mono-greek-400-normal.woff2') format('woff2'); unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family:'JetBrains Mono'; font-style:normal; font-weight:600; font-display:swap; src:url('media/fonts/jetbrains-mono-latin-600-normal.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  html, body { margin:0; height:100%; background:#050807; overflow:hidden; }
+  body { font-family:'IBM Plex Sans', Arial, sans-serif; color:#14201e; }
+  #viewport { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #stage { position:absolute; width:1920px; height:1080px; left:50%; top:50%; transform-origin:0 0; }
+  .slide { position:absolute !important; inset:0; width:1920px; height:1080px; box-sizing:border-box;
+           overflow:hidden; opacity:0; visibility:hidden; transition:opacity .35s ease, visibility 0s linear .35s; }
+  .slide.active { opacity:1; visibility:visible; transition:opacity .35s ease; }
+  .slide *, .slide *::before, .slide *::after { box-sizing:border-box; }
+  .slide p, .slide h1, .slide h2, .slide h3, .slide ul, .slide ol, .slide table { margin:0; }
+  .slide h1 { font-size:96px; font-weight:600; }
+  .slide h2 { font-size:64px; font-weight:600; }
+  .slide h3 { font-size:44px; font-weight:600; }
+  .slide p { font-size:32px; }
+  .slide ul ul { margin-top:8px; }
+  .slide div { position:relative; }
+  .slide img { display:block; }
+  .slide a { color:inherit; }
+  .slide table { border-collapse:collapse; width:100%; }
+  .slide th, .slide td { text-align:left; padding:.35em .6em; border-bottom:1px solid rgba(20,32,30,.25); }
+  .slide th { font-weight:600; }
+  .slide video.clip { display:block; cursor:pointer; background:#000; }
+  x-shape { display:block; flex:none; }
+  x-shape[kind="arrow-right"] { clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%); }
+  x-shape[kind="arrow-left"]  { clip-path:polygon(100% 30%,40% 30%,40% 0,0 50%,40% 100%,40% 70%,100% 70%); }
+  x-shape[kind="ellipse"] { border-radius:50%; }
+  #bar { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); display:flex; gap:6px; align-items:center;
+         background:rgba(10,16,15,.78); color:#f2f0e9; border-radius:999px; padding:6px 8px;
+         font:14px/1 'JetBrains Mono', monospace; opacity:0; transition:opacity .3s; z-index:10; }
+  body:hover #bar, #bar:focus-within, body.touch #bar { opacity:1; }
+  #bar button { background:none; border:0; color:inherit; font:inherit; font-size:18px; padding:6px 10px;
+                cursor:pointer; border-radius:999px; }
+  #bar button:hover, #bar button:focus-visible { background:rgba(255,255,255,.14); outline:none; }
+  #count { min-width:64px; text-align:center; }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+<section class="slide" id="cover" data-transition="fade" style="display:flex; flex-direction:row; gap:96px; align-items:center; padding:128px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:40px; flex:1">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; letter-spacing:6px; text-transform:uppercase; color:#1fc8a0">TimbreWorks · Progress update</p>
+    <h1 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:140px; font-weight:600; line-height:1; letter-spacing:-3px; color:#f2f0e9">ActiveRobot</h1>
+    <p style="max-width:900px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:44px; line-height:1.3; color:#a9c4be">From a shared embedded platform to a distributed biomimetic multi limb body</p>
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; color:#d9a030">November 2026</p>
+  </div>
+  <img src="media/ebf7c6293b890361d400302878deb505.webp" alt="ActiveRobot radial logo" style="width:620px; height:620px; border-radius:24px; object-fit:contain">
+  
+</section>
+<section class="slide" id="vision" data-transition="fade" style="background:#D9A030;color:#14201E;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;justify-content:center;gap:56px">
+<p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:26px;letter-spacing:4px;text-transform:uppercase;color:#14201E">The mission</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:80px;font-weight:600;line-height:1.12;letter-spacing:-1px;color:#14201E;max-width:1500px">A muscle that feels its own actuation, usage, condition and pain — and remembers it.</h2>
+<p style="font-size:36px;line-height:1.4;color:#2A2410;max-width:1400px">Sensing, filtering, remembering and learning sit beside every muscle-wire actuator, so balance and motion come from many small, self-aware parts rather than one central loop.</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#3A3018">Paraphrased from the ActiveRobot manifesto and mission statement (README)</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;text-align:right;color:#3A3018">2</p>
+
+</section>
+<section class="slide" id="origin" data-transition="fade" style="display:flex; flex-direction:row; gap:96px; align-items:center; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:44px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Origin</p>
+      <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Strawbotics began with a motorless limb</h2>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:14px; padding:0 0 0 32px; border-left:6px solid #d9a030">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:32px; line-height:1.4; color:#f2f0e9">“A Motorless Artificial Limb and its Control Architecture”</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">R. Chapman, W. Pedrycz and S. Rae. IEEE Canadian Conference on Electrical and Computer Engineering (CCECE ’99), pp. 1734–1739. <a target="_blank" rel="noopener" href="https://doi.org/10.1109/CCECE.1999.804979"><span style="color:#1fc8a0">doi:10.1109/CCECE.1999.804979</span></a></p>
+    </div>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:32px; line-height:1.4; color:#d8e4e0">That paper is the origin of the Strawbotics form that ActiveRobot builds upon as required technologies develop. We explore architectures with more computing power.</p>
+  </div>
+  <p style="width:520px; font-family:'Space Grotesk', Arial, sans-serif; font-size:220px; font-weight:600; line-height:1; letter-spacing:-8px; text-align:right; color:#d9a030">1999</p>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: IEEE Xplore, CCECE ’99 proceedings</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">3</p>
+  
+</section>
+<section class="slide" id="journey" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">The path so far</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Eleven steps to a modular limb</h2>
+  </div>
+  <div style="display:grid; gap:20px; grid-template-columns:1fr 1fr 1fr 1fr">
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#dcefe8; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">01</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Search for a working single limb</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#dcefe8; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">02</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Search for a driver</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#dcefe8; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">03</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Create a reliable analog driver</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">04</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Test a four-muscle limb</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">05</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Decide on a rectangular body</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">06</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">First working analog driver board</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">07</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Build four limbs — fail on a shared limb segment</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">08</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Hexapod body: modular limbs, one central board</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#f6e6bf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">09</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Digital designs on the same analog loop</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#f6e6bf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">10</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Success, burnt muscles, safety features</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:24px 28px; background:#14201e; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">11 · NOW</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#f2f0e9">Two wires per limb, a bus board in every segment</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:112px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Chapters: limb and driver · bodies · analog to digital · modular bus</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">4</p>
+  
+</section>
+<section class="slide" id="limb" data-transition="fade" style="background:#f2f0e9">
+  <p id="e1-1wstux" style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Build photo (limb_board/Limb Assembly)</p>
+  <p id="e2-1wstux" style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">5</p>
+  <div id="pe4e9c8960905r0-34610679" style="position:absolute; top:128px; left:128px; width:992px; height:792px; display:flex; flex-direction:column; gap:28px">
+    <div style="display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Steps 01–02</p>
+      <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">A limb that works, and something to drive it</h2>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; padding:26px 36px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#14201e">A single working limb</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Shape-memory muscle wires run through a lower and an upper segment of a straw segmented to bend when activated. Small diameter straws were tried but the joints were unstable and prone to twisting. A stronger joint was required with antagonistic muscles for true biomimetic motion.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; padding:26px 36px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#14201e">A driver</h3>
+      <p style="width:916px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">SMA wires are variable resistive loads drawing tens to hundreds of milliamps. The current is inversely proportional to the length. The driver has to hold a requested current. The wire can contract up to 8%. With a non-linear transfer curve and hysteresis, it is difficult to build a proper controller to partially engage the muscle wire.</p>
+    </div>
+  </div>
+  <img src="media/c2df433f451c7d6d46090b1530077a73.jpg" alt="A single straw limb with a bent knee, mounted at the end of a breadboard that carries its driver circuit" id="pe4e9c8960905r1_0-34610679" style="position:absolute; top:366.05px; left:1170.62px; width:600px; height:266px; border-radius:16px">
+  <p id="pe4e9c8960905r1_1-34610679" style="position:absolute; top:644.05px; left:1170.62px; width:600px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">A single limb on the breadboard with its driver</p>
+  
+</section>
+<section class="slide" id="analog" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 03</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">A reliable analog current loop</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:20px; flex:1">
+      <img src="media/5f4ba05e0fc11f40c1fb4a153bd7504f.png" alt="Schematic: DAC 30–500 mV into an MCP6001 op-amp driving an IRLZ44N gate, muscle wire on a 5–12 V supply, 1 ohm source resistor fed back to the op-amp, gate monitored on AIN0" style="width:808px; height:470px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">An MCP6001 holds the 1 Ω source resistor at the DAC voltage, so 30–500 mV sets 30–500 mA through the muscle wire on a 5–12 V supply. Very stable control with a knowable transfer curve to calibrate from. While in the linear region, the FET is disipaiting wasted energy as heat.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:20px; flex:1">
+      <img src="media/355311d9c487d8beb561f3bf173bdbb9.png" alt="Scope trace: red triangular DAC ramp; blue op-amp output that rises slowly with the ramp, steps up near the peak and drops out at the bottom" style="width:808px; height:470px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560"><span style="color:#c0303f">Red:</span> DAC setpoint ramp. <span style="color:#2f5fbf">Blue:</span> AIN0, op-amp output driving the gate. It tracks the setpoint, steps to full drive near the top and drops out at the bottom. Very easy to pick off the linear zone where we want to operate the muscle in a linear analog fashion. Before and after the linear region the muscle is not contracting. Adding more current only leads to wasted heat and possible wire rupture.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Linear current regulator, first analog driver; scope capture from the bench</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">6</p>
+  
+</section>
+<section class="slide" id="limb4" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 04</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">A four-muscle limb, full movement</h2>
+  </div>
+  <video class="clip" src="media/limb4.mp4" poster="media/limb4-poster.jpg" muted loop playsinline preload="auto" aria-label="Video: a straw limb with four muscle wires, wired to the analog driver on a breadboard, moving through its full range" style="width:1664px; height:560px; border-radius:16px; object-fit:cover"></video>
+  <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">One limb, two antagonistic joints, driven by four separately controlled analog current loops through a full range of movement.</p>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Bench video, four-muscle limb on the analog driver</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">7</p>
+  
+</section>
+<section class="slide" id="rectbody" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 05</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">A rectangular body for four limbs</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:20px; flex:1">
+      <div style="display:flex; flex-direction:column; gap:12px; padding:32px 40px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">05</p>
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; color:#14201e">Rectangular body</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">Four limbs, one at each corner opposing crab like. A simple quadruped, one leg moving, 3 supporting. Planar shoulder movement allows movement in two directions with the hinged knee. Front and back limbs share and integrate with the front and back body segments. All eight shoulder muscles tie in to that member. Six wires from each limb are routed in the exoskeleton to the centre where they channel out of a straw and connect to the body board.</p>
+      </div>
+    </div>
+    <img src="media/11e2e21dc917254e2b260d78eddc2f29.jpg" alt="Model of the rectangular-body quadruped: a ladder-frame body with a limb at each corner, standing in a crab-like stance" style="width:460px; height:574px; border-radius:16px">
+    <img src="media/5b5764d7e40ad6f095e961e7b9db8860.webp" alt="Model of the rectangular-body quadruped: a ladder-frame body with a limb at each corner, standing in a crab-like stance" style="width:460px; height:574px; border-radius:16px">
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">ActiveRobot build log; quadruped model in a stance</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">8</p>
+  
+</section>
+<section class="slide" id="driverboard" data-transition="fade" style="display:flex; flex-direction:row; gap:72px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:40px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 06</p>
+      <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">The first working analog body board</h2>
+    </div>
+    <ul style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.5; color:#2a3532">
+      <li>Four limb blocks, each running four analog current loops for the muscles for 16 controllers in parallel</li>
+      <li>External expanded DAC setpoints and ADC read-back on I²C, per limb</li>
+      <li>Nano R4 carrier with an IMU module</li>
+      <li>v1 ordered, built and working, there starts a new industry</li>
+      <li>AI assisted design and layout</li>
+      <li>Online small board assembly house</li>
+    </ul>
+    <div style="display:flex; flex-direction:column; gap:12px; padding:32px 36px; background:#f6e6bf; border-radius:16px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Lessons queued for v2</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#3a3018">Nano R4 footprint is mirrored (v1 runs with a workaround); standardize all four limbs on one layout; put the IMU sensor on the board. Use a thinner board.</p>
+    </div>
+  </div>
+  <div style="width:640px; display:flex; flex-direction:column; gap:16px; justify-content:center">
+    <img src="media/ced4e01a23710f3148c9074a075a51c5.jpg" alt="Assembled Strawbot 4×2 board: four limb blocks of MCP6002 op-amps and drivers around an IMU module, silkscreened ‘Strawbot 4x2, an ActiveRobot from Timbreworks’" style="width:640px; height:532px; border-radius:16px">
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Strawbot 4×2 v1, assembled. Micro is underboard due to layout error but otherwise functional. The Arduino 3DOF sensor can be seen as a daughterboard mounted in the middle.</p>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: Strawbot 4×2 v1 board; Strawbot_v2_upgrades.md</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">9</p>
+  
+</section>
+<section class="slide" id="sharedfail" data-transition="fade" style="display:flex; flex-direction:row; gap:64px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:36px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#d9a030">Step 07 · Failed</p>
+      <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Four limbs built, and a shared segment broke it</h2>
+    </div>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.5; color:#d8e4e0">Too many wires was the root cause. Each muscle pair has three wires; a limb carries two pairs, and the shared segment adds a pair of muscle wires which need to be threaded and anchored. Eight total wires from one limb and eight from another met in that segment, and a muscle-wire anchor cable was lost while 95% assembled.</p>
+    <div style="display:flex; flex-direction:row; gap:28px; align-items:center">
+      <p style="width:113px; font-family:'Space Grotesk', Arial, sans-serif; font-size:96px; font-weight:600; line-height:1; color:#d9a030">16</p>
+      <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; color:#5a6b67">→</p>
+      <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:96px; font-weight:600; line-height:1; color:#1fc8a0">2</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">wires through one shared segment, versus two per limb now</p>
+    </div>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:32px; line-height:1.4; color:#1fc8a0">The fix: rework the design to reduce the wiring to minimum of two, and keep limbs separate and modular.</p>
+  </div>
+  <div style="width:680px; display:flex; flex-direction:column; gap:16px; justify-content:center">
+    <img src="media/ffb267621184a2a0456fe6c8d9c5935a.webp" alt="Limb segment assembly before assembly: straw segments joined at a shared central segment, with many fine wires running to it" style="width:680px; height:209px; border-radius:12px">
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#a9c4be">Before assembly</p>
+    <img src="media/a0890579bbb8ed3cb093baf9d715a8d2.jpg" alt="The same assembly after failure, with a loose magnet wire hanging free of its muscle wire at the shared segment" style="width:680px; height:258px; border-radius:12px">
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; line-height:1.4; color:#a9c4be">After failure: a loose magnet wire, caught in the shared segment and pulled off its muscle wire</p>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">ActiveRobot build log; build photos</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">10</p>
+  
+</section>
+<section class="slide" id="hexbody" data-transition="fade" style="background:#0a100f">
+  <p id="e1-1b04pou" style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: central board layout drawing; build photo</p>
+  <p id="e2-1b04pou" style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">11</p>
+  <div id="p7a25635b31d1r0-abac0751" style="position:absolute; top:128px; left:128px; width:1664px; height:120px; display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Step 08</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Modular limbs, still one central board</h2>
+  </div>
+  <div id="p7a25635b31d1r1-abac0751" style="position:absolute; top:288px; left:128px; width:1664px; height:627px; display:flex; flex-direction:row; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:32px; flex:1">
+      <ul style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.5; color:#d8e4e0">
+        <li>With the physical limb as an attachable module, a hexapod body supports four or six limbs</li>
+        <li>Every muscle still driven from a single central board</li>
+        <li>24 muscle channels: six limbs × four, in three current-sensed groups</li>
+        <li>Nano R4 carrier, 74HC595 gate chain for time sharing resources, IMU at the centre</li>
+        <li>Hexagonal frame with legs at 60°; octagonal board, slightly modified, as 45° angles route more easily and leave natural places for a head and tail</li>
+      </ul>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#d9a030">Board limited by wiring: each limb segment adds 3 wires back to the body. A limb with two segments brings back 6 wires.</p>
+    </div>
+    <div style="width:440px; display:flex; flex-direction:column; gap:12px">
+      <img src="media/5fc6eb818fc8b425e694d5718990b3a2.jpg" alt="Hexapod body frame of tube segments on a cutting mat, with one orange limb fitted at a vertex" style="width:440px; height:547px; border-radius:16px">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#a9c4be">Hexapod body frame, one limb modelled</p>
+    </div>
+    <div style="width:440px; display:flex; flex-direction:column; gap:12px">
+      <img src="media/d39d4df825fbd23d24ac9e1f6c5f6d39.png" alt="Central board block layout with six limb ports L1 to L6, each a 4-channel block with five wire holes (W1 to W4 and +10 V), grouped A, B and C with a 595 shift register and current sense per group; IMU at the top centre, Nano R4 underneath, USB-C at the top, power input at lower left" style="width:440px; height:547px; background:#ffffff; border-radius:16px; object-fit:contain">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#a9c4be">Central board layout: six 4-channel limb ports in three groups</p>
+    </div>
+  </div>
+  
+</section>
+<section class="slide" id="forms" data-transition="fade" style="background:#F2F0E9;color:#14201E;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:24px;letter-spacing:4px;text-transform:uppercase;color:#0B7A62">Step 08 · One platform, many forms</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px">One body: quadruped, hexapod or animal</h2>
+</div>
+<img src="media/87ca7ec6bd5b8e09c9fb92da6038e4fb.png" alt="Three forms of the same octagonal body with a 6DOF sensor at its centre. Quadruped form: four limbs on the diagonal faces, left and right, front and back. Hexapod form: the same four plus left-centre and right-centre limbs. Animal form: the six limbs plus a head at the front and a tail at the back." style="width:1664px;height:500px;object-fit:contain;background:#FFFFFF;border:2px solid #D3CEBF;border-radius:16px">
+<div style="display:flex;flex-direction:row;gap:48px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:32px;font-weight:600">A better quadruped</h3>
+<p style="font-size:26px;line-height:1.4;color:#4A5560">Four limbs on the diagonal faces: left and right, front and back.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:32px;font-weight:600">Becomes a hexapod</h3>
+<p style="font-size:26px;line-height:1.4;color:#4A5560">Add a left and a right centre limb. Same body, same board.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:32px;font-weight:600">An animal form</h3>
+<p style="font-size:26px;line-height:1.4;color:#4A5560">Add a head at the front and a tail at the back, with the 6DOF sensor still at the centre.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6560">Quadruped, hexapod and animal forms of the modular body</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;text-align:right;color:#5A6560">12</p>
+
+</section>
+<section class="slide" id="powercom" data-transition="fade" style="display:flex; flex-direction:column; gap:36px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 08 · One platform, many forms</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Limb Bus, 2 wires from body to limb segments</h2>
+  </div>
+  <img src="media/444481071b4e3936804b32672a55b92f.png" alt="Block diagram. Top: Body, Planar Shoulder and Knee joined in a chain by Limb Bus links. Bottom: the body's High Power, Current Sense and Half Duplex blocks feed a PHY onto the Limb Bus; each joint has a PHY in, Switch, Muscle Driver, Local Power and Half Duplex blocks, and a PHY out to the next Limb Bus." style="width:1664px; height:540px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+  <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">Change from a central controller to a distributed control. Power and comms share the Limb Bus. Every limb segment is the same block: PHY in feeds, switch, muscle driver, local power and half-duplex comms, and Switch feeds PHY out to the next joint. The Limb Bus Protocol is used to communicate between the body and limb segments. Only two wires per limb and the control loops have been pushed out to the limb segments where each limb segment has a node that controls two antagonistic muscle wires. The limb segments are connected to planar shoulder or knee joints.</p>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Limb bus block diagram: body, planar shoulder, knee</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">13</p>
+  
+</section>
+<section class="slide" id="bodyplans" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 08 · One platform, many forms</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Modular segments open new body plans</h2>
+  </div>
+  <img src="media/cf99cacfb963acca5fb571219b471ee9.png" alt="Two chains on the limb bus. Top: Body, Rotating Shoulder, Knee and Foot, each joined by a Limb Bus link. Bottom: Snake, then segment 1, segment i and segment N, each joined by a Limb Bus link." style="width:1664px; height:420px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">A rotating shoulder or hip</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Two muscle pairs at 90 degrees to each other through the shoulder U joint, so the shoulder moves in a cone instead of just a plane.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">A foot or a hand</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Added to the end of a limb for additional contact control: one more node on the same limb bus.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">A snake</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Multiple shoulders cascaded, segment 1 to segment N, to embellish the snake form.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Additional body plans on the limb bus</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">14</p>
+  
+</section>
+<section class="slide" id="digital" data-transition="fade" style="display:flex; flex-direction:column; gap:36px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#7a5410">Step 09</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Same control loop, digital parts</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:32px">
+    <div style="width:600px; display:flex; flex-direction:column; gap:8px">
+      <img src="media/5f4ba05e0fc11f40c1fb4a153bd7504f.png" alt="Step 03 schematic: DAC 30–500 mV into an MCP6001 op-amp driving an IRLZ44N gate, muscle wire on a 5–12 V supply, 1 ohm source resistor fed back to the op-amp" style="width:600px; height:320px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">STEP 03 · LINEAR ANALOG LOOP</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1">
+      <img src="media/5a93cc021e1ddf978298ee9a4a08efee.png" alt="Step 09 schematic: 20 V supply to the muscle wire; DAC12 setpoint and amplified feedback compared against a DAC8 ramp; a 74HCT14 Schmitt trigger drives an IRLZ44N with a 0.5 ohm sense resistor; voltage taps P101 to P103" style="width:1032px; height:320px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">STEP 09 · DIGITIZED LOOP</p>
+    </div>
+  </div>
+  <div style="display:grid; gap:40px; row-gap:20px; grid-template-columns:1fr 1fr 1fr">
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#4a5560"><span style="color:#14201e"><b>1 · Same feedback loop.</b></span> The analog gate driver becomes a digital one; the loop is unchanged. FET dissipates no power.</p>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#4a5560"><span style="color:#14201e"><b>2 · Fully on or off.</b></span> The DAC8 ramp and comparator switch the FET hard; duty cycle follows the feedback.</p>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#4a5560"><span style="color:#14201e"><b>3 · Burn-out guard.</b></span> Blocking capacitor 100nf, pull-up 47K and Schmitt trigger stop the FET staying on and burning out muscles.</p>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#4a5560"><span style="color:#14201e"><b>4 · Wider range.</b></span> Amplification in the analog control loop widens the range of settings.</p>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#4a5560"><span style="color:#14201e"><b>5 · Voltage monitors.</b></span> Added taps characterize the drive response.</p>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#4a5560"><span style="color:#14201e"><b>6 · Higher voltage.</b></span> More power reaches the muscle in a shorter time. Smart scheduling can minimize overlap of muscle pulsing.</p>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Step 03 analog loop beside the step 09 digitized loop</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">15</p>
+  
+</section>
+<section class="slide" id="6b7e7ddc" style="background:#f2f0e9">
+  <h2 id="48d2299c" style="position:absolute; top:161.59px; left:50%; width:1664px; font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; line-height:1.1; letter-spacing:-1px; color:#14201e; transform:translateX(-50%)">Phase transition detection</h2>
+  <ul id="fd2a826a" style="position:absolute; top:286.05px; left:1145.7px; width:698.31px; height:447.57px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; color:#4a5560">
+    <li>The green linear noisy line is the voltage on the sense resistor. The noise is from the PWM. Every PWM pulse, Vbus, Vfet and Vsense are read. The blue line is the calculated value of:
+      <ul>
+        <li>(Vbus - Vfet)/(Vsense/Rsense)</li>
+      </ul>
+    </li>
+    <li>It is averaged with the surrounding values to reduce noise. Just as in the analog controller, there is a sigmoidal shape with a useable linear region that can be found and used for calibration.</li>
+  </ul>
+  <img src="media/357aa3a4b953d2f04739d865e7614cb7.png" alt="image.png" id="cea3f9f4" style="position:absolute; top:calc(50% + 88.21px); left:128px; width:972.04px; height:722.98px; transform:translateY(-50%)">
+  <p id="a0b2278e" style="position:absolute; top:128px; left:128px; width:1664px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#7a5410">Step 09</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">16</p>
+</section>
+<section class="slide" id="safety" data-transition="fade" style="display:flex; flex-direction:row; gap:80px; padding:128px 128px 160px; background:#d9a030">
+  <div style="width:620px; display:flex; flex-direction:column; gap:32px; justify-content:center">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#14201e">Step 10</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:80px; font-weight:600; line-height:1.08; letter-spacing:-1px; color:#14201e">Muscle safety</h2>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#2a2410">With digital control and multiple muscle wires sharing a single supply, the voltage was doubled. This quickly led to learning about how every failure can inspire a layer of protection. The gate guard was added to physically prevent wire loss. Muscle wires can be replaced in-situ but it is better not to break them.</p>
+  </div>
+  <div style="display:flex; flex-direction:column; justify-content:center; flex:1">
+    <table style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; color:#14201e">
+      <tr><th style="width:30%">Layer</th><th style="width:70%">Protection</th></tr>
+      <tr><td>Firmware</td><td>On-time clamped at 4.0 ms per pulse</td></tr>
+      <tr><td>Gate</td><td>Capacitor-coupled gate turns the FET off after ~5 ms</td></tr>
+      <tr><td>Channel</td><td>Gate guard stops a stuck output holding a FET on</td></tr>
+      <tr><td>Watchdog</td><td>Kills drive on a lost heartbeat, independent of I²C</td></tr>
+      <tr><td>Bus frame</td><td>Bad or missing frame: muscles off for that frame</td></tr>
+      <tr><td>Supply</td><td>VIN pulse puts nodes into listen mode</td></tr>
+    </table>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#3a3018">Sources: FIRMWARE_NOTES.md, hex_ctrl README, Strawbot v2 list, protocol §6</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#3a3018">17</p>
+  
+</section>
+<section class="slide" id="architecture" data-transition="fade" style="display:flex; flex-direction:row; gap:72px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:44px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Step 11 · Modular bus</p>
+      <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Two wires per limb carry power and comms</h2>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px">
+      <div style="display:flex; flex-direction:row">
+        <div style="width:180px; display:flex; flex-direction:column; padding:20px; background:#1fc8a0; border-radius:12px 0 0 12px">
+          <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f">~3 ms</p>
+        </div>
+        <div style="display:flex; flex-direction:column; flex:1; padding:20px; background:#d9a030; border-radius:0 12px 12px 0">
+          <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f">~17 ms power window — muscle current</p>
+        </div>
+      </div>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#a9c4be">One 20 ms frame: quiet signalling window first, then power. Data and muscle current never share the bus.</p>
+    </div>
+    <ul style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.5; color:#d8e4e0">
+      <li>Every limb segment has its own bus board inside it, driving two muscles</li>
+      <li>A limb can connect any number of segments over the same two wires</li>
+      <li>Every limb routes back to one central controller (up to six)</li>
+      <li>Commands go down as UART Tx bits by voltage pulses; nodes answer as current pulses which become UART Rx bits</li>
+      <li>Comms run at 100Kbaud with CRC and retries for resiliency</li>
+    </ul>
+  </div>
+  <div style="width:520px; display:flex; flex-direction:column; align-items:center; justify-content:center">
+    <div style="width:440px; display:flex; flex-direction:column; padding:24px; background:#1fc8a0; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:26px; text-align:center; color:#0a100f">Central controller</p>
+    </div>
+    <div style="width:6px; height:64px; display:flex; flex-direction:column; background:#d9a030">
+    </div>
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">2 wires · power + comms</p>
+    <div style="width:6px; height:40px; display:flex; flex-direction:column; background:#d9a030">
+    </div>
+    <div style="width:360px; display:flex; flex-direction:column; padding:20px; background:#141c1a; border:2px solid #3a4a46; border-radius:12px">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; text-align:center; color:#f2f0e9">Segment 1 · node board</p>
+    </div>
+    <div style="width:6px; height:40px; display:flex; flex-direction:column; background:#d9a030">
+    </div>
+    <div style="width:360px; display:flex; flex-direction:column; padding:20px; background:#141c1a; border:2px solid #3a4a46; border-radius:12px">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; text-align:center; color:#f2f0e9">Segment 2 · node board</p>
+    </div>
+    <div style="width:6px; height:40px; display:flex; flex-direction:column; background:#d9a030">
+    </div>
+    <div style="width:360px; display:flex; flex-direction:column; padding:20px; background:#141c1a; border:2px dashed #3a4a46; border-radius:12px">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; text-align:center; color:#a9c4be">Segment n …</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: SMA_Limb_Bus_Architecture §1–3, §13–15</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">18</p>
+  
+</section>
+<section class="slide" id="boards" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 11 · The two boards</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Two early boards, designed in KiCad</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:20px; flex:1">
+      <img src="media/f56dc89b2aab7835b87f702a2faa098c.png" alt="3D render of limb_controller: six limb connectors around the edges, Nano R4 header pads and logic in the centre" style="width:740px; height:360px; background:#0e1210; border-radius:12px; object-fit:contain">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; color:#14201e">limb_controller r07</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">60 × 58 mm, 0.8 mm thick, 4 layers, routed. Nano R4 host, six limb ports, Kelvin-sensed 50 mΩ shunts with INA181 amplifiers, IMU at centre.</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#7a5410"><b>≈ 5 g bare</b>, against ≈ 18 g for the 1.6 mm, 70 × 88 mm analog board: about 3½× lighter.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:20px; flex:1">
+      <img src="media/a070572380992f1c64d955ad23f0c156.png" alt="3D render of sma_node: a narrow strip board with bus pads at each end, the MCU in the middle and FETs either side" style="width:740px; height:239px; background:#ffffff; border:2px solid #d3cebf; border-radius:12px; object-fit:contain">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; color:#14201e">sma_node</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Two muscle wires per node with a pass switch to the next. Capacitor-coupled gate shut-off (~5 ms) backs up firmware; through-hole bus pads for 24–26 AWG. Above MCU is an 8 pin PIC. Eventual MCU: STM32G431.</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#7a5410"><b>≈ 0.8 g populated</b> on a 35.5 × 9 mm, 0.8 mm board. With 10 cm of bus wire ≈ 1.1 g, so a 12-segment limb’s electronics come to about 13.2 g. Add body for a total of 18.2 g or about the same overall weight but with two extra limbs and 24 less wires.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: limb_board/limb_controller and sma_node git logs, FIRMWARE_NOTES.md</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">19</p>
+  
+</section>
+<section class="slide" id="protocol" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 11 · Limb-bus protocol</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">The protocol is specified to the byte</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:32px">
+    <div style="display:flex; flex-direction:column; gap:16px; flex:1; padding:40px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">FRAMES</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; color:#14201e">PING · CALIBRATE · SET</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">CRC-checked frames on a 20 ms cadence. Per-limb discovery at startup maps which nodes are present, working or faulty, and hands the result to the topology layer.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; flex:1; padding:40px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">FAIL-SAFE</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; color:#14201e">Off unless told</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">On-time clamped at 4.0 ms, backed by the hardware gate timeout. A bad or missing frame turns muscles off for that frame only. VIN-loss is used as a sync signal which puts all nodes in listen mode.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; flex:1; padding:40px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">MAINTENANCE</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; color:#14201e">Reach every node</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">A bus-mode session tunnels a node’s CLI to the host and passes firmware straight through — no separate bootloader on the node. Firmware updates over the Limb Bus.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: SMA_Limb_Bus_Protocol.md §2–8 (30 Oct – 5 Nov)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">20</p>
+  
+</section>
+<section class="slide" id="phy" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 11 · Physical layer</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Volts down the bus, current back up</h2>
+  </div>
+  <img src="media/9dbc7325412b6346786093514c98b10a.webp" alt="Schematic. Controller: UART Tx drives a BS170 that pulls the gate of a BS250 high-side switch (10k pull-up, 10 V zener clamp, 4.7k gate resistor) onto the 20 V limb bus; a 1 ohm shunt feeds an INA181A1 whose output goes to the ADC for current sense and to a quarter LM339 comparator, with adjustable threshold and hysteresis, into UART Rx. Node: a 120k/22k divider into sync detect (edge drop sense) and UART Rx, UART Tx driving a 2N3904 current sink through 1.3k, local power, muscle driver, and a B" style="width:1664px; height:420px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+  <div style="display:flex; flex-direction:row; gap:32px">
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Downstream</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">The controller’s UART TX switches the 20 V limb bus through a high-side P-FET. The node reads it through a 120k/22k divider, with sync detect on the edge drop.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Upstream</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">The node’s TX sinks current through 1.3 kΩ. A 1 Ω shunt, INA181 and LM339 turn those pulses back into bits; the INA183 also feeds the ADC for current sense.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Pass-through</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Each node takes local power and drives its muscles from the bus; its own switch passes the bus in broadcast communication mode or muscle mode.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Breadboard schematic, controller (left) and node (right)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">21</p>
+  
+</section>
+<section class="slide" id="switches" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 11 · Physical layer</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Two switches shape the bus</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <img src="media/014aef659e82eb8d33d8df5c0cc3524d.png" alt="High side switch plus load: Q3 from D11 drives a BS250 P-FET with 10k pull-up and 10 V zener; Q4 switches a 4.7k load for coms (1) or muscle (0); 100k gate pull-downs" style="width:604px; height:640px; flex:0 0 auto; background:#ffffff; border-radius:16px; object-fit:contain">
+    <img src="media/a06d7fad08b18b3ac02a9a44fd6b8e9a.png" alt="Node high side switch: Q6 drives a BS250 P-FET with 10k pull-up and 10 V zener; 1 passes, 0 blocks; 100k gate pull-down" style="width:325px; height:640px; background:#ffffff; border-radius:16px; object-fit:contain">
+    <div style="display:flex; flex-direction:column; gap:36px; justify-content:center; flex:1">
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Bus driver · controller</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">UART Tx drives Q1, which pulls the Q2 gate down and puts Vhi on the bus. A 10 V zener keeps the gate safe at any supply.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Coms or muscle</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">In coms mode Q4 adds a 4.7 kΩ load so the bus falls cleanly to 0 V between bits; in muscle mode it is off.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Pass switch · node</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">The same circuit on every node: 1 passes the bus to the next node, 0 blocks it.</p>
+      </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Breadboard schematics: controller high-side switch + load; node high-side switch</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">22</p>
+  
+</section>
+<section class="slide" id="fwupdate" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Step 11 · Firmware update over the bus</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Reflashing a node takes about half a second</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:96px; align-items:center">
+    <div style="width:640px; display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:200px; font-weight:600; line-height:1; letter-spacing:-6px; color:#d9a030">0.5 s</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:32px; line-height:1.4; color:#d8e4e0">In a bench test to push limits to update the latest node image, 39,420 bytes were sent error free at 1 Mbaud with the slot pre-erased.</p>
+      <p style="padding:8px 0 0; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#1fc8a0">All limbs run in parallel, so one broadcast can reflash every node in the whole body at once: the same 0.5 s for one node or all of them.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:28px; flex:1">
+      <div style="display:flex; flex-direction:row; gap:14px; align-items:center">
+        <p style="padding:12px 18px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:10px">Download</p>
+        <x-shape kind="arrow-right" style="width:36px; height:20px; background:#5a6b67"></x-shape>
+        <p style="padding:12px 18px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:10px">Verify</p>
+        <x-shape kind="arrow-right" style="width:36px; height:20px; background:#5a6b67"></x-shape>
+        <p style="padding:12px 18px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:10px">Update</p>
+        <x-shape kind="arrow-right" style="width:36px; height:20px; background:#5a6b67"></x-shape>
+        <p style="padding:12px 18px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#d9a030; border-radius:10px">Clear</p>
+      </div>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#d8e4e0">The image lands in a spare slot, its CRC is checked, and the boot stub copies it in on reset. The node then erases the spare slot in the background, ready for next time, so no erase are needed during the download.</p>
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be">1 KiB TEST IMAGE, TOTAL TIME</p>
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; color:#d8e4e0">First measurement — <b>1243 ms</b></p>
+        <div style="width:820px; height:28px; display:flex; flex-direction:column; background:#5a6b67; border-radius:6px">
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; color:#d8e4e0">Image slot pre-erased in the background — <b>256 ms</b></p>
+        <div style="width:169px; height:28px; display:flex; flex-direction:column; background:#1fc8a0; border-radius:6px">
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; color:#d8e4e0">Metadata page pre-erased too — <b>66 ms</b></p>
+        <div style="width:44px; height:28px; display:flex; flex-direction:column; background:#d9a030; border-radius:6px">
+        </div>
+      </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: NucleoG431.bin, 6 Nov build; Firmware_Update.md §9.1–9.2, §9.16 (bench)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">23</p>
+  
+</section>
+<section class="slide" id="g431" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 11 · The real node MCU</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">The full node app fits on the limb micro</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:96px">
+    <div style="width:640px; display:flex; flex-direction:column; gap:40px">
+      <div style="display:flex; flex-direction:column; gap:14px">
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; color:#14201e"><b>Flash</b> — 38.5 of 60 KiB (64%)</p>
+        <div style="width:640px; height:36px; display:flex; flex-direction:row; background:#ddd8c9; border-radius:8px; overflow:hidden">
+          <div style="width:411px; display:flex; flex-direction:column; background:#0b7a62">
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px">
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; color:#14201e"><b>RAM</b> — 26.0 of 32 KB (79%)</p>
+        <div style="width:640px; height:36px; display:flex; flex-direction:row; background:#ddd8c9; border-radius:8px; overflow:hidden">
+          <div style="width:506px; display:flex; flex-direction:column; background:#b07a1a">
+          </div>
+        </div>
+      </div>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">TimbreOS scheduler, CLI, limb bus, update receiver and diagnostics, built without float support.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:28px; flex:1">
+      <div style="display:flex; flex-direction:column; gap:8px; padding:0 0 0 28px; border-left:6px solid #b07a1a">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Failed</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Its flash programs at ~11 ms/KiB, slower than the 10.4 ms/KiB wire. A 16 KiB stream lapped the receive ring.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; padding:0 0 0 28px; border-left:6px solid #0b7a62">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Fixed in the protocol</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">The node states its window and pace; every chunk is offset-addressed and safe to resend.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; padding:0 0 0 28px; border-left:6px solid #14201e">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Measured</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">36 KiB in 463 ms (77 KiB/s) with the slot pre-erased; 16 KiB that failed before now takes 420 ms.</p>
+      </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: SMA_Limb_Bus_Firmware_Update.md §9.15–9.16; protocol §8.5 (3–4 Nov)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">24</p>
+  
+</section>
+<section class="slide" id="bringup" data-transition="fade" style="display:flex; flex-direction:column; gap:36px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Step 11 · Bench bring-up</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Where the bench stands</h2>
+  </div>
+  <div style="display:grid; gap:24px; grid-template-columns:1fr 1fr 1fr 1fr">
+    <div style="display:flex; flex-direction:column; gap:14px; padding:36px; background:#dcefe8; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">STAGE 1 · DONE</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#14201e">UART loopback</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Controller and Node on its own; TX/RX verified driver and peripheral settings.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:14px; padding:36px; background:#f6e6bf; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">STAGE 2 · IN PROGRESS</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#14201e">Current-pulse link</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">This will test the controller flipping the node between comms and muscles.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:14px; padding:36px; background:#dcefe8; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">STAGE 3 · CHECKPOINT</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#14201e">Frame + CRC</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Protocol-only round trip passed on the real Nano R4 on 2 Nov.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:14px; padding:36px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">STAGE 4 · WAITING</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#14201e">Discovery</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Needs a second node board on the bench.</p>
+    </div>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px; align-items:center">
+    <img src="media/b69efd875854c4e9b8b6665b5923af6d.jpg" alt="Breadboard: a Nano R4 controller on the left and a Nucleo-G431 node on the right, joined by the bus driver, current-sense and comparator circuit built from discrete parts between them" style="width:880px; height:289px; border-radius:16px">
+    <div style="display:flex; flex-direction:column; gap:16px; flex:1">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#2a3532">Nano R4 controller (left) talking to a Nucleo-G431 node (right) over the power bus.</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#7a5410"><b>Verify the circuit on the breadboard before fabricating boards.</b></p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: bench_bringup/BRINGUP_PLAN.md; git log 31 Oct – 5 Nov</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">25</p>
+  
+</section>
+<section class="slide" id="efa7223c" style="background:#f2f0e9">
+  <h2 id="6c30c233" style="position:absolute; top:112px; left:128px; width:1664px; font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; line-height:1.1; letter-spacing:-1px; color:#14201e">Immediate Agenda</h2>
+  <div id="7b3e3520" style="position:absolute; top:360px; left:128px; width:1400px; display:flex; flex-direction:column; gap:48px">
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6560">• &nbsp;validate circuit for body and limb node</p>
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6560">• &nbsp;lay out and fabricate boards</p>
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6560">• &nbsp;construct distributed quadruped</p>
+  </div>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">26</p>
+</section>
+<section class="slide" id="platform" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Underneath · Software platform</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">TimbreOS, one shared layer, nine board ports</h2>
+  </div>
+  <div style="display:flex; flex-direction:column">
+    <div style="display:flex; flex-direction:column; gap:20px; padding:32px 40px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:16px 16px 0 0">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">BOARD PORTS — pin maps, HAL, drivers</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; color:#14201e">Discovery F4 · Nucleo-F411 · Nucleo-G431 · P-Nucleo · Tiva · MCXA · Nano R4 · G341 · Nano RP2040</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:20px; padding:32px 40px; background:#dcefe8; border-right:2px solid #d3cebf; border-bottom:2px solid #d3cebf; border-left:2px solid #d3cebf">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">ROBOT — board-agnostic, composed at start-up</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; color:#14201e"><b>net</b> NTP, Telnet, HTTP, web · <b>io</b> limb bus, ADC/DAC, IMU · <b>limbs</b> muscle, wirecal, gait, posture · <b>storage</b> fs, calib · <b>diagnostics</b> canary, post-mortem</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:20px; padding:32px 40px; background:#14201e; border:2px solid #14201e; border-radius:0 0 16px 16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">TIMBREOS — event-driven cooperative scheduler</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; color:#f2f0e9">Action queue, timeout events, CLI, printers; automated test harness over the serial link</p>
+    </div>
+  </div>
+  <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; color:#4a5560">Connect over Ethernet, USB or PPP-over-serial; the web interface gives a command line, live line graphs and a 3D body model.</p>
+  <p style="position:absolute; bottom:64px; left:128px; width:1200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: README.md, Robot/README.md</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">27</p>
+  
+</section>
+<section class="slide" id="cli" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Underneath · CLI and TimbreOS</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">A command line in every node</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:28px; flex:1">
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Testing is typing</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Bench tests are CLI words: <span style="color:#0b7a62">limb-ping</span>, <span style="color:#0b7a62">limb-loopback</span>, <span style="color:#0b7a62">limb-selftest</span>, <span style="color:#0b7a62">limb-fw-size</span>.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Automated</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A pytest harness drives the same CLI over serial or a host build: 105 tests, a transcript kept for every run.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Remote, to any segment</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Maintenance mode tunnels a node’s CLI through the body over console or telnet. The body is a dumb pipe; each node runs its own commands.</p>
+      </div>
+    </div>
+    <div style="width:720px; display:flex; flex-direction:column; gap:22px; padding:44px; background:#14201e; border-radius:20px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:3px; color:#1fc8a0">TIMBREOS · TEA</p>
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#f2f0e9">Time · Event · Action: the backbone</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.45; color:#d8e4e0">Running should not be waiting. Waiting should not be running. Actions execute sequentially.</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.45; color:#bfd8d5">Events start short actions on one queue — no threads, no locks, no heap. The same small OS and CLI run on the controller and on a 1 cm node, so every board is the same kind of machine. Nothing waits. Actions are triggered by events.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: TimbreOS/AutomatedTest; protocol §8.3; Dox/ttbook.md</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">28</p>
+  
+</section>
+<section class="slide" id="software" data-transition="fade" style="background:#F2F0E9;color:#14201E;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:24px;letter-spacing:4px;text-transform:uppercase;color:#0B7A62">Underneath · Software platform</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px">Muscle-level software</h2>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px">
+<div style="display:flex;flex-direction:column;gap:16px;background:#FBFAF6;padding:40px;border:2px solid #D3CEBF;border-radius:16px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600">Per-wire self-calibration</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5560">wirecal learns each SMA wire, waits for a settle tail before trusting a transition, and saves calibration without blocking.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px;background:#FBFAF6;padding:40px;border:2px solid #D3CEBF;border-radius:16px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600">Muscle drive</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5560">Each segment node drives its two antagonistic muscles with the digitized loop, timing pulses from the frame break using the duty value sent each 20 ms frame. The controller senses limb current through the INA181 and ADC.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px;background:#FBFAF6;padding:40px;border:2px solid #D3CEBF;border-radius:16px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600">Motion and model</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5560">Quadruped gaits and posture; a robot body model served to the browser at /model with live /events.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px;background:#FBFAF6;padding:40px;border:2px solid #D3CEBF;border-radius:16px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600">Diagnostics</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5560">Four-state stack canary with high-water mark; a post-mortem recorder that survives reset to catch silent hangs.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6560">Source: Robot/limbs, Robot/io, Robot/diagnostics</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;text-align:right;color:#5A6560">29</p>
+
+</section>
+<section class="slide" id="gaitlab" data-transition="fade" style="background:#F2F0E9;color:#14201E;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:24px;letter-spacing:4px;text-transform:uppercase;color:#0B7A62">Underneath · Simulation</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px">Gait Lab: the quadruped in a browser</h2>
+</div>
+<div style="display:flex;flex-direction:row;gap:56px;align-items:center">
+<img src="media/6b23d3342d56097c89756b5182bb4b23.png" alt="Muscle-Wire Gait Lab running a crawl: side view of the body and legs over flat ground, top view of the support polygon, body readouts for speed, roll, pitch and stability, and controls for gait, speed, terrain roughness and effort" style="width:867px;height:640px;object-fit:contain;background:#FFFFFF;border:2px solid #D3CEBF;border-radius:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:10px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:32px;font-weight:600">Gaits</h3>
+<p style="font-size:26px;line-height:1.4;color:#4A5560">Crawl, trot, pace and bound, run by a direct port of gait.c: the same phase clock, lift-off and touchdown rules.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:32px;font-weight:600">Terrain</h3>
+<p style="font-size:26px;line-height:1.4;color:#4A5560">Rough ground, IMU levelling and foot-contact sensing. Past 45° of tilt it tips over and relaxes every muscle.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:32px;font-weight:600">Power</h3>
+<p style="font-size:26px;line-height:1.4;color:#4A5560">Muscle heat and effort, and how much of the 4096-count PWM frame each step uses; windows never overlap.</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6560">board-NanoR4/Docs/gait-lab.html, running its demo</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;text-align:right;color:#5A6560">30</p>
+
+</section>
+<section class="slide" id="next" data-transition="fade" style="background:#0A100F;color:#F2F0E9;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:56px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:24px;letter-spacing:4px;text-transform:uppercase;color:#1FC8A0">What comes next</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#F2F0E9">From one bench node to a walking limb</h2>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:40px 72px">
+<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">01</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Add the digital comparator stage on the controller for the upstream link</p></div>
+<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">02</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Finish Stage 2: measure the real upstream baud rate and timing constants</p></div>
+<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">03</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Fix the bus voltage, which several circuits still depend on</p></div>
+<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">04</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Get a second node on the bench and run discovery (Stage 4)</p></div>
+<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">05</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Build the independent watchdog that kills drive on a lost heartbeat</p></div>
+<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">06</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif;font-size:30px;line-height:1.4;color:#D8E4E0">Fabricate sma_node and limb_controller and drive real muscle wires on the bus</p></div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1300px;font-size:24px;color:#8FA8A2">Source: protocol §9 open items; BRINGUP_PLAN.md; Strawbot v2 list</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;text-align:right;color:#8FA8A2">31</p>
+
+</section>
+<section class="slide" id="30f2ad82" style="background:#0a100f">
+  <h1 id="42da5cc8" style="position:absolute; top:calc(50% - 40px); left:128px; width:1500px; font-family:'Space Grotesk', Arial, sans-serif; font-size:140px; line-height:1; letter-spacing:-3px; color:#f2f0e9; transform:translateY(-50%)">Updates to follow...</h1>
+</section>
+</div></div>
+<div id="bar" role="toolbar" aria-label="Slide controls">
+  <button id="prev" aria-label="Previous slide">&#8592;</button>
+  <span id="count" aria-live="polite"></span>
+  <button id="next" aria-label="Next slide">&#8594;</button>
+  <button id="fs" aria-label="Full screen">&#x26F6;</button>
+</div>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...stage.querySelectorAll(':scope > .slide')];
+  const count = document.getElementById('count');
+  let i = 0;
+
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
+  }
+
+  function show(n, push = true) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((el, k) => {
+      const on = k === i;
+      el.classList.toggle('active', on);
+      el.setAttribute('aria-hidden', on ? 'false' : 'true');
+      el.querySelectorAll('video.clip').forEach(v => {
+        if (on) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
+      });
+    });
+    count.textContent = `${i + 1} / ${slides.length}`;
+    if (push) history.replaceState(null, '', '#' + (i + 1));
+  }
+
+  const next = () => show(i + 1), prev = () => show(i - 1);
+  document.getElementById('next').onclick = e => { e.stopPropagation(); next(); };
+  document.getElementById('prev').onclick = e => { e.stopPropagation(); prev(); };
+  document.getElementById('fs').onclick = e => {
+    e.stopPropagation();
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  };
+
+  addEventListener('keydown', e => {
+    if (['ArrowRight','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
+  });
+
+  document.getElementById('viewport').addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    const v = e.target.closest('video.clip');
+    if (v) { v.paused ? v.play() : v.pause(); return; }
+    (e.clientX < innerWidth / 3) ? prev() : next();
+  });
+
+  let x0 = null;
+  addEventListener('touchstart', e => { document.body.classList.add('touch'); x0 = e.touches[0].clientX; }, {passive:true});
+  addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
+  });
+
+  addEventListener('resize', fit);
+  addEventListener('hashchange', () => show((parseInt(location.hash.slice(1)) || 1) - 1, false));
+  fit();
+  show((parseInt(location.hash.slice(1)) || 1) - 1, false);
+})();
+</script>
+</body>
+</html>

@@ -44,8 +44,11 @@ IMPORTANT -- order note for PCBWay:
     the internal 12-board grid into individual boards. All other
     board-to-board seams (frame, body-board-to-limb-block) are
     mousebite tabs, already in the drill data. Please depanelize
-    fully before shipping -- board is thin (0.6mm), would rather
-    not snap the tabs by hand."
+    fully before shipping (both the V-scored seams and the
+    mousebite/frame seams) -- board is thin (0.6mm), would rather
+    not snap the tabs by hand. If full depaneling isn't covered by
+    your free/standard service for the mousebite seams, please
+    quote that separately before proceeding."
 
 Also confirm on PCBWay's order form (not fixed by this file):
   - Board type: "Panel by Customer", 2 different designs in panel

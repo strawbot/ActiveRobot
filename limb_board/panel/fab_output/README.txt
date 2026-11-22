@@ -1,6 +1,6 @@
 full_robot_panel -- gerbers + drill for PCBWay
 
-Board: 182.3 x 84.6mm, 2-layer. 1 limb_controller body board + a 4x3 grid
+Board: 188.3 x 84.6mm, 2-layer. 1 limb_controller body board + a 4x3 grid
 of 12 sma_node_lite limb boards, panelized with a 12mm tooling rail
 (fiducials + tooling holes to PCBWay's own spec).
 

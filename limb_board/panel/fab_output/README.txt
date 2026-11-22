@@ -43,7 +43,9 @@ IMPORTANT -- order note for PCBWay:
     layer (full_robot_panel-User_Comments.gbr) -- 5 lines dividing
     the internal 12-board grid into individual boards. All other
     board-to-board seams (frame, body-board-to-limb-block) are
-    mousebite tabs, already in the drill data."
+    mousebite tabs, already in the drill data. Please depanelize
+    fully before shipping -- board is thin (0.6mm), would rather
+    not snap the tabs by hand."
 
 Also confirm on PCBWay's order form (not fixed by this file):
   - Board type: "Panel by Customer", 2 different designs in panel

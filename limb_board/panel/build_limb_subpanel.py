@@ -5,7 +5,16 @@ from kikit.panelize import Panel, fromMm, BasicGridPosition
 SCRATCH = '/private/tmp/claude-503/-Users-robchapm-TimbreWorks-Projext-ActiveRobot/f8dd1c94-aa4c-40ac-a1ec-13f250b8e4c6/scratchpad'
 SMA = '/Users/robchapm/TimbreWorks/Projext/ActiveRobot/limb_board/sma_node_lite/sma_node_lite.kicad_pcb'
 OUT = f'{SCRATCH}/limb_subpanel_12.kicad_pcb'
-ROWS, COLS = 4, 3
+# Single row of 12, each board rotated 90 degrees, instead of a 4x3 grid.
+# PCBWay's DFM review rejected the old 4x3 layout's 3 row-divider V-cuts: a
+# V-score blade runs the full combined-panel width in one pass, and those
+# lines only spanned this limb subpanel, not the body board appended beside
+# it (no matching seam there for the blade to run into). A 1x12 row has only
+# vertical internal seams, each of which already needs to span only the
+# panel's full HEIGHT -- same as the (already-fine) column cuts in the old
+# layout -- so every internal cut here is the kind PCBWay can actually score.
+ROWS, COLS = 1, 12
+ROTATION = pcbnew.EDA_ANGLE(90, pcbnew.DEGREES_T)
 
 panel = Panel(OUT)
 src = pcbnew.LoadBoard(SMA)
@@ -19,7 +28,7 @@ sourceArea = Panel.locateBoard(SMA)
 placer = BasicGridPosition(horSpace=0, verSpace=0)
 substrates = panel.makeGrid(
     boardfile=SMA, sourceArea=sourceArea, rows=ROWS, cols=COLS,
-    destination=pcbnew.VECTOR2I(0, 0), placer=placer,
+    destination=pcbnew.VECTOR2I(0, 0), placer=placer, rotation=ROTATION,
     # Keep original refs (matches the CLI's own default and the original
     # build): sma_node_lite.kicad_dru has courtyard-scoped relief rules
     # keyed on bare "U2"/"U3" -- makeGrid()'s own method default instead

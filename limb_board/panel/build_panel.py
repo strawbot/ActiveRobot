@@ -41,12 +41,23 @@ limb_substrates = panel.appendBoard(
     LIMB_SUBPANEL, limb_dest, sourceArea=limb_area, origin=Origin.Center,
     netRenamer=lambda i, orig: orig, refRenamer=lambda i, orig: orig)
 
+# Body board rotated 90 degrees to match the now-rotated, single-row limb
+# subpanel's height (41.1mm vs. 36.5mm -- close enough to sit side by side
+# without much wasted frame area; see build_limb_subpanel.py for why the
+# limb subpanel is now a 1x12 row of rotated boards instead of a 4x3 grid).
+# body_area is the *unrotated* source bbox (41.1 x 56.6mm); appendBoard
+# rotates about the board's own center, so after rotation its footprint is
+# 56.6 x 41.1mm -- swap the dimensions used for placement math accordingly.
+BODY_ROTATION = pcbnew.EDA_ANGLE(90, pcbnew.DEGREES_T)
+body_w_rotated, body_h_rotated = body_area.GetHeight(), body_area.GetWidth()
+
 # Body board goes to the right of the limb subpanel, top-aligned, with `gap` between them.
 body_dest = pcbnew.VECTOR2I(
-    limb_area.GetWidth() + gap + body_area.GetWidth() // 2,
-    body_area.GetHeight() // 2)
+    limb_area.GetWidth() + gap + body_w_rotated // 2,
+    body_h_rotated // 2)
 body_substrates = panel.appendBoard(
     BODY_BOARD, body_dest, sourceArea=body_area, origin=Origin.Center,
+    rotationAngle=BODY_ROTATION,
     netRenamer=lambda i, orig: f'Body-{orig}', refRenamer=lambda i, orig: orig)
 
 print("appended limb subpanel + body board")

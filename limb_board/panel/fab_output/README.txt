@@ -10,6 +10,14 @@ body board (188.3 x 84.6mm). PCBWay's file review rejected that layout's
 V-cut lines -- see the order note below for why, and why rotating to a
 single row fixes it.
 
+Rev note 2: rebuilt again after sma_node_lite's routing was finished
+(its GND copper pour, lost when it was ripped up mid-layout, was
+rebuilt to match the final board outline) and after PCBWay's second
+review round flagged the BOM format and a second tight-pad-pitch part
+-- see the BOM and soldermask notes below. Verified via `kicad-cli pcb
+drc --refill-zones`: 0 violations, 0 unconnected, at the board's native
+clearance.
+
 Files:
   full_robot_panel-F_Cu.gtl / B_Cu.gbl       copper layers
   full_robot_panel-F_Mask.gts / B_Mask.gbs   soldermask
@@ -31,6 +39,14 @@ BOM note -- Part Number column is mostly blank:
   usually fine for PCBWay's own catalog sourcing without an exact MPN;
   anything else, confirm with PCBWay during their file review before
   the order is placed, or fill in the Part Number column by hand first.
+
+BOM format note (per PCBWay's request): originally one row per reference
+  designator (162 rows). Re-exported with designators of the same part
+  (same Board + Value + Package + Part Number) combined into a single
+  row, e.g. "C1, C2" instead of two separate 1uF/0603 rows -- 47 rows
+  now. Two rows for FLG1/FLG2 (PWR_FLAG) were also dropped: they're
+  schematic-only power-flag symbols with no footprint on the PCB, so
+  there's nothing for PCBWay to place or quote for them.
 
 Centroid file note:
   Includes the fiducial and tooling-hole footprints (normal -- PnP
@@ -66,7 +82,7 @@ IMPORTANT -- order note for PCBWay (V-cut, revised per their file review):
   body board sits in a completely separate column), the same kind of cut
   that worked fine in the previous file's 2 column lines.
 
-Soldermask note (from PCBWay's file review, now fixed in this file): they
+Soldermask note (from PCBWay's 1st review round, fixed in this file): they
   flagged a <0.19mm gap between adjacent pads of U3 as too tight for a
   soldermask dam between them. Rather than asking them to omit
   soldermask ink there, U3 has been swapped from 74LVC2G126GN,115
@@ -74,18 +90,36 @@ Soldermask note (from PCBWay's file review, now fixed in this file): they
   SOT833-1/XSON8, 0.5mm pad pitch) -- same part, same pinout (confirmed
   against Nexperia's datasheet; footprint-only change, no schematic
   edit), nearly double the pad spacing. Resulting pad-to-pad gap is
-  0.25mm, comfortably clear of the 0.19mm floor. No reply needed to
-  PCBWay on this point -- it's resolved in the gerbers/BOM in this zip.
+  0.25mm, comfortably clear of the 0.19mm floor.
+
+Soldermask note 2 (from PCBWay's 2nd review round, NOT fixed in this
+  file -- reply needed): their screenshot's "DX=0.15,DY=0,D=0.15" marker
+  is on U1/U2 (limb_controller body board, 2x), MCP4728 quad DACs in the
+  stock KiCad footprint Package_SO:MSOP-10_3x3mm_P0.5mm. The 0.15mm
+  pad-to-pad gap is inherent to that standard 0.5mm-pitch MSOP-10
+  footprint (1.5x0.35mm pads at 0.5mm pitch -> 0.15mm gap) -- unlike U3,
+  MCP4728 isn't offered in any wider-pitch package, so there's no
+  footprint swap available here. Take PCBWay's offered fix instead: ask
+  them to omit soldermask ink between U1's and U2's pads (routine for
+  0.5mm-pitch gull-wing parts, not a functional risk).
+
+V-cut direction note (from PCBWay's 2nd review round): they asked to
+  confirm the internal V-cuts run straight top-to-bottom (their red
+  annotation), not at an angle/partial (their green annotation). Yes,
+  confirmed -- all 11 internal lines are straight, full-panel-height
+  verticals; see the V-cut order note above for the layout reasoning.
 
 Also confirm on PCBWay's order form (not fixed by this file):
   - Board type: "Panel by Customer", 2 different designs in panel
   - Thickness: 0.6mm (matches the stackup baked into the gerber job file)
-  - Min track/spacing: 4/4mil (both source boards -- sma_node_lite and
-    limb_controller -- and this combined panel are verified clear of
-    the 4/4mil (0.1016mm) floor everywhere via `kicad-cli pcb drc`
-    forced to that clearance; previously this panel needed the
-    pricier 3/3mil tier before sma_node_lite's tight nets were
-    re-routed)
+  - Min track/spacing: both source boards' Default netclass clearance is
+    exactly 0.1mm (~3.94mil), not 4mil (0.1016mm) -- say "0.1mm" to
+    PCBWay rather than "4mil" so the numbers don't need reconciling;
+    `kicad-cli pcb drc` forced to the literal 0.1016mm floor now finds
+    ~500 violations across the finished-routing panel, every one of
+    them exactly this 1.6-micron rounding gap (actual 0.1000mm vs
+    required 0.1016mm), not a real clearance problem. 0 violations at
+    the board's own native (0.1mm) clearance.
   - copper weight / surface finish
   - 1x assembly of the body board region only (A1, the Arduino Nano
     RP2040 Connect, is marked DNP -- it will be hand-mounted after

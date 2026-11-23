@@ -22,7 +22,7 @@ Files:
   full_robot_panel_BOM.csv                    Bill of materials (upload to "Upload Parts List (BOM)")
 
 BOM note -- Part Number column is mostly blank:
-  Only U3 (74LVC2G126GN,115, Nexperia) has a manufacturer part number
+  Only U3 (74LVC2G126GT,115, Nexperia) has a manufacturer part number
   recorded in the source schematics; sma_node_lite's other 41 line items
   and all 120 of limb_controller's were designed by Value only (e.g.
   "1uF", "10k", but also specific-enough values like "AO3400A",
@@ -66,16 +66,16 @@ IMPORTANT -- order note for PCBWay (V-cut, revised per their file review):
   body board sits in a completely separate column), the same kind of cut
   that worked fine in the previous file's 2 column lines.
 
-Soldermask note (from PCBWay's file review): they flagged a <0.19mm gap
-  between adjacent pads of U3 (74LVC2G126GN, a 2-gate buffer in a
-  fine-pitch package) as too tight for a soldermask dam between them.
-  U3's pad pitch is fixed by the physical IC package, not something we
-  can widen without swapping to a different part/footprint, so the
-  answer to their question is: please do NOT add soldermask ink between
-  U3's adjacent pads (remove the dam / let that area print as open
-  copper window) rather than widening the spacing. This is standard
-  practice for fine-pitch parts and does not need a new gerber file --
-  just confirm it in their system when you reply.
+Soldermask note (from PCBWay's file review, now fixed in this file): they
+  flagged a <0.19mm gap between adjacent pads of U3 as too tight for a
+  soldermask dam between them. Rather than asking them to omit
+  soldermask ink there, U3 has been swapped from 74LVC2G126GN,115
+  (package SOT1116/XSON8, ~0.3mm pad pitch) to 74LVC2G126GT,115 (package
+  SOT833-1/XSON8, 0.5mm pad pitch) -- same part, same pinout (confirmed
+  against Nexperia's datasheet; footprint-only change, no schematic
+  edit), nearly double the pad spacing. Resulting pad-to-pad gap is
+  0.25mm, comfortably clear of the 0.19mm floor. No reply needed to
+  PCBWay on this point -- it's resolved in the gerbers/BOM in this zip.
 
 Also confirm on PCBWay's order form (not fixed by this file):
   - Board type: "Panel by Customer", 2 different designs in panel

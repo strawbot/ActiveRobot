@@ -40,7 +40,7 @@ sma_node_lite (limb board) (x12 in this panel),TP1,Muscle A pad,TestPoint:TestPo
 sma_node_lite (limb board) (x12 in this panel),TP2,Muscle B pad,TestPoint:TestPoint_Pad_D1.5mm,1,12,,,
 sma_node_lite (limb board) (x12 in this panel),U1,TLV70033,Package_TO_SOT_SMD:SOT-23-5,1,12,,,
 sma_node_lite (limb board) (x12 in this panel),U2,STM32G431KBTx,Package_QFP:LQFP-32_7x7mm_P0.8mm,1,12,,,
-sma_node_lite (limb board) (x12 in this panel),U3,74LVC2G126,Package_SON:X2SON-8_1.4x1mm_P0.35mm,1,12,"74LVC2G126GN,115",Nexperia,
+sma_node_lite (limb board) (x12 in this panel),U3,74LVC2G126,sma_node_lite:XSON-8_1.95x1mm_P0.5mm,1,12,"74LVC2G126GT,115",Nexperia,
 limb_controller (body board) (x1 in this panel),A1,Arduino Nano RP2040 Connect,limb_controller:Arduino_Nano_R4_Castellated,1,1,,,DNP
 limb_controller (body board) (x1 in this panel),C1,470u 35V,Capacitor_SMD:CP_Elec_10x10.5,1,1,,,
 limb_controller (body board) (x1 in this panel),C2,10u 50V,Capacitor_SMD:C_1210_3225Metric,1,1,,,

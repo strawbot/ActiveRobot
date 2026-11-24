@@ -103,6 +103,15 @@ Soldermask note 2 (from PCBWay's 2nd review round, NOT fixed in this
   them to omit soldermask ink between U1's and U2's pads (routine for
   0.5mm-pitch gull-wing parts, not a functional risk).
 
+Via-in-pad note (from PCBWay's 2nd review round): their via-in-pad warning
+  covered two spots. Q4 pad 2 (AO3401A load-switch FET, net /BUS+, same spot
+  on all 12 limb boards) was a real one -- moved the via just outside the
+  pad in sma_node_lite.kicad_pcb instead of asking for resin fill; 0 DRC
+  violations after the move. The other spot (A2 pad 4 on limb_controller,
+  the Arduino Nano RP2040 Connect's castellated GND pad) is on a DNP part
+  that's hand-mounted after assembly, so PCBWay never stencils paste or
+  reflows it there -- no fill needed, flag this one back to them as N/A.
+
 V-cut direction note (from PCBWay's 2nd review round): they asked to
   confirm the internal V-cuts run straight top-to-bottom (their red
   annotation), not at an angle/partial (their green annotation). Yes,

@@ -21,6 +21,29 @@ Words // nina
 	nina-scan		nina_scan_cli	// scan for Wi-Fi networks and list the SSIDs found
 End
 
+Words // rc-drive
+	motor-a-fwd		motor_a_fwd_cli		// drive motor A forward
+	motor-a-rev		motor_a_rev_cli		// drive motor A in reverse
+	motor-a-stop	motor_a_stop_cli	// coast motor A to a stop
+	motor-b-fwd		motor_b_fwd_cli		// drive motor B forward
+	motor-b-rev		motor_b_rev_cli		// drive motor B in reverse
+	motor-b-stop	motor_b_stop_cli	// coast motor B to a stop
+	rc-stop			rc_stop_cli			// stop both motors (bench safety word)
+	headlight-on	headlight_on_cli	// turn the headlight/LED string on
+	headlight-off	headlight_off_cli	// turn the headlight/LED string off
+End
+
+Words // pdm-mic
+	mic-level		mic_level_cli		// report PDM mic bit-popcount min/max/spread since last call, then reset the window
+	mic-scope-mirror	mic_scope_mirror_cli	// echo the real (unprobeable) mic clock/data onto D8/D9 for an external scope
+	mic-average		mic_average_cli		// report mean popcount x1000 since the last call, for a clean quiet-vs-tone numeric comparison
+	mic-rawminmax	mic_rawminmax_cli	// report raw per-byte min/max popcount since the last call -- immune to AC-signal mean cancellation
+	mic-fft-start	mic_fft_start_cli	// start a raw 2048-word capture for an external FFT, bypassing every level metric
+	mic-fft-dump	mic_fft_dump_cli	// dump the captured raw words as hex, once capture is complete
+	mic-fft-scan	mic_fft_scan_cli	// (s n x) capture live for s seconds, on-device FFT, report up to n peaks above magnitude x
+	mic-fft-scan-dump	mic_fft_scan_dump_cli	// poll mic-fft-scan: progress while running, else CSV (freq_hz,magnitude) results
+End
+
 Include ../../TimbreOS/WordLists/clibindings.txt
 Include ../../TimbreOS/WordLists/floatwords.txt
 

@@ -29,24 +29,43 @@ Files:
   full_robot_panel_centroid.csv               Centroid / pick-and-place file (upload to "Upload Centroid file")
   full_robot_panel_BOM.csv                    Bill of materials (upload to "Upload Parts List (BOM)")
 
-BOM note -- Part Number column is mostly blank:
-  Only U3 (74LVC2G126GT,115, Nexperia) has a manufacturer part number
-  recorded in the source schematics; sma_node_lite's other 41 line items
-  and all 120 of limb_controller's were designed by Value only (e.g.
-  "1uF", "10k", but also specific-enough values like "AO3400A",
-  "STM32G431KBTx", "TLV70033" that are themselves de facto part numbers
-  for those active parts). Generic passives (R/C by value+package) are
-  usually fine for PCBWay's own catalog sourcing without an exact MPN;
-  anything else, confirm with PCBWay during their file review before
-  the order is placed, or fill in the Part Number column by hand first.
+BOM note -- Part Number column (updated after PCBWay's "unable to quote
+  without part numbers" reply): filled in Part Number/Manufacturer for
+  every semiconductor and connector line item. Generic passives (R/C by
+  value+package) are intentionally left blank -- standard CM practice,
+  PCBWay sources these from their own stock by value/package, no exact
+  MPN exists or is needed. Two items got real fixes, not just BOM text:
+    - U2 on sma_node_lite was "STM32G431KBTx" (wildcard, not orderable).
+      Confirmed with the customer: -40 to 85C grade. Now STM32G431KBT6
+      everywhere (schematic, PCB, BOM).
+    - U1/U2 (MCP4728) on limb_controller share one I2C bus (/SDA,/SCL)
+      but MCP4728 has no address pins -- it needs two different
+      factory-programmed-address parts to coexist (confirmed against
+      the design notes already in the schematic: "MCP4728 have I2C
+      addresses settable in internal EEPROM... ordered from the factory
+      with different eeprom address settings"). U1 -> MCP4728A0-E/UN,
+      U2 -> MCP4728A1-E/UN, in schematic/PCB/BOM. This BOM row is now
+      two line items instead of one.
+  Two remaining items still need a decision before ordering:
+    - The "1R" Kelvin-sense shunt resistors (R105/R205/.../R605,
+      limb_controller:R_1206_Kelvin) are a custom 4-terminal land, not
+      a generic 2-terminal 1206 -- PCBWay's catalog sourcing likely
+      won't match this automatically; no Part Number filled in.
+    - The 6 fuses (F101.../F601, "1.5A hold", 1206) are under-specified
+      for ordering (no trip current/voltage/manufacturer). Per the
+      customer, left generic and PCBWay asked to propose a matching
+      1206, 1.5A-hold part for approval rather than guessing one here.
+  Also dropped from the BOM (no footprint/no purchasable part -- bare
+  solder pads, not components): J1/J2 ("Bus In"/"Bus Out" wire pads) and
+  TP1/TP2 (test points) on sma_node_lite, and FLG1/FLG2 (PWR_FLAG, no
+  PCB footprint) previously.
 
 BOM format note (per PCBWay's request): originally one row per reference
   designator (162 rows). Re-exported with designators of the same part
   (same Board + Value + Package + Part Number) combined into a single
-  row, e.g. "C1, C2" instead of two separate 1uF/0603 rows -- 47 rows
-  now. Two rows for FLG1/FLG2 (PWR_FLAG) were also dropped: they're
-  schematic-only power-flag symbols with no footprint on the PCB, so
-  there's nothing for PCBWay to place or quote for them.
+  row, e.g. "C1, C2" instead of two separate 1uF/0603 rows -- 44 rows
+  now (47 after the first consolidation, -4 dropped bare-pad rows, +1
+  from splitting MCP4728 into its two address variants).
 
 Centroid file note:
   Includes the fiducial and tooling-hole footprints (normal -- PnP

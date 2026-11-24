@@ -42,6 +42,9 @@ Words // pdm-mic
 	mic-fft-dump	mic_fft_dump_cli	// dump the captured raw words as hex, once capture is complete
 	mic-fft-scan	mic_fft_scan_cli	// (s n x) capture live for s seconds, on-device FFT, report up to n peaks above magnitude x
 	mic-fft-scan-dump	mic_fft_scan_dump_cli	// poll mic-fft-scan: progress while running, else CSV (freq_hz,magnitude) results
+	dtmf-read		dtmf_read_cli		// drain confirmed DTMF digits pressed since the last call (decoder runs continuously in the background)
+	dtmf-calibrate	dtmf_calibrate_cli	// (s) measure each of the 8 filters' own quiet-room baseline over s seconds -- run this first, somewhere quiet
+	dtmf-level		dtmf_level_cli		// live snapshot of the 8 Goertzel magnitudes normalized against their calibrated baseline (1000=at baseline)
 End
 
 Include ../../TimbreOS/WordLists/clibindings.txt

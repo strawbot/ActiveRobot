@@ -9,6 +9,7 @@
 #include "pdm_mic.h"
 #include "pdm_mic_cli.h"
 #include "pdm_fft_scan.h"
+#include "pdm_dtmf.h"
 #include "cli.h"
 
 void mic_level_cli(void) {
@@ -124,4 +125,66 @@ void mic_fft_scan_dump_cli(void) {
         printDec(pdm_mic_fft_scan_result_mag(i));
         printCr();
     }
+}
+
+// Drains whatever confirmed DTMF digits (see pdm_dtmf.c) have been
+// pressed since the last call -- the decoder itself always runs in the
+// background, this just reads its queue.
+void dtmf_read_cli(void) {
+    pdm_mic_init(); // ensure the capture pipeline this decoder feeds off is running
+    char digits[DTMF_QUEUE_CAP];
+    uint32_t count;
+    pdm_dtmf_read(digits, DTMF_QUEUE_CAP, &count);
+    if (count == 0) {
+        print("dtmf-read: none");
+        printCr();
+        return;
+    }
+    print("dtmf-read: ");
+    for (uint32_t i = 0; i < count; i++) printChar((unsigned char)digits[i]);
+    printCr();
+}
+
+// ( s ) -- measures each of the 8 filters' own quiet-room baseline over s
+// seconds (run this somewhere quiet first). Non-blocking: starts and
+// returns immediately; check progress/completion via dtmf-level.
+void dtmf_calibrate_cli(void) {
+    pdm_mic_init(); // ensure the capture pipeline this decoder feeds off is running
+    uint32_t s = (uint32_t)ret();
+    if (s < 1) {
+        print("dtmf-calibrate: ( s ) with s >= 1 seconds -- run somewhere quiet");
+        printCr();
+        return;
+    }
+    pdm_dtmf_calibrate_start(s);
+    print("dtmf-calibrate: measuring quiet-room baseline for "); printDec(s);
+    print("s -- check dtmf-level for progress");
+    printCr();
+}
+
+// Live snapshot of the 8 Goertzel magnitudes, normalized against each
+// filter's own calibrated baseline (1000 == exactly at baseline), for
+// calibrating DTMF_NORM_ABS_THRESH/DTMF_DISCRIM_RATIO_* (see pdm_dtmf.c)
+// against a real DTMF source. Not debounced -- just what that one block
+// alone would decode, if anything. Reports calibration progress instead
+// while dtmf-calibrate is still running.
+void dtmf_level_cli(void) {
+    pdm_mic_init(); // ensure the capture pipeline this decoder feeds off is running
+    uint32_t elapsed_ms, total_ms;
+    if (pdm_dtmf_calibrating(&elapsed_ms, &total_ms)) {
+        print("dtmf-level: calibrating, "); printDec(elapsed_ms);
+        print("ms of "); printDec(total_ms); print("ms");
+        printCr();
+        return;
+    }
+    uint32_t norm[8];
+    char candidate;
+    pdm_dtmf_level(norm, &candidate);
+    print("dtmf-level: row(697,770,852,941)=");
+    for (int i = 0; i < 4; i++) { printDec(norm[i]); print(" "); }
+    print(" col(1209,1336,1477,1633)=");
+    for (int i = 4; i < 8; i++) { printDec(norm[i]); print(" "); }
+    print(" candidate=");
+    if (candidate) printChar((unsigned char)candidate); else print("none");
+    printCr();
 }

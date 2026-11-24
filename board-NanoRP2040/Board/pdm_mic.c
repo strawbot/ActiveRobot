@@ -89,6 +89,7 @@
 #include "tea.h"
 #include "pdm_mic.h"
 #include "pdm_fft_scan.h"
+#include "pdm_dtmf.h"
 
 #define PDM_DATA_PIN 22
 #define PDM_CLK_PIN  23
@@ -214,6 +215,10 @@ static void pdm_process_buffer(void) {
     // pdm_fft_scan.c for the on-device decimate/FFT/average/report
     // pipeline this feeds.
     pdm_fft_scan_feed(buf, PDM_BUF_BYTES);
+
+    // Continuous DTMF decoder -- always running, no start/stop. See
+    // pdm_dtmf.c.
+    pdm_dtmf_feed(buf, PDM_BUF_BYTES);
 
     uint32_t sum = 0;
     uint32_t local_raw_min = pdm_raw_min_popcount;

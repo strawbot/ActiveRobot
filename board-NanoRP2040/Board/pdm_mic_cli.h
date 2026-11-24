@@ -12,5 +12,8 @@ void mic_fft_start_cli(void);
 void mic_fft_dump_cli(void);
 void mic_fft_scan_cli(void);
 void mic_fft_scan_dump_cli(void);
+void dtmf_read_cli(void);
+void dtmf_calibrate_cli(void);
+void dtmf_level_cli(void);
 
 #endif

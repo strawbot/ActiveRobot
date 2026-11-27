@@ -58,7 +58,7 @@ body_dest = pcbnew.VECTOR2I(
 body_substrates = panel.appendBoard(
     BODY_BOARD, body_dest, sourceArea=body_area, origin=Origin.Center,
     rotationAngle=BODY_ROTATION,
-    netRenamer=lambda i, orig: f'Body-{orig}', refRenamer=lambda i, orig: orig)
+    netRenamer=lambda i, orig: f'Body-{orig}', refRenamer=lambda i, orig: f'Body-{orig}')
 
 print("appended limb subpanel + body board")
 
@@ -101,6 +101,19 @@ panel.makeMouseBites(allCuts, diameter=fromMm(0.5), spacing=fromMm(1), offset=fr
 # Default-class) routing. Skipping this reconciliation is what broke the
 # panel the last time it was rebuilt from scratch.
 panel.transferProjectSettings = lambda: None
+
+# Reference designators are now panel-unique (Board_N-xxx / Body-xxx, see
+# the appendBoard calls above) to stop PCBWay's BOM review from flagging
+# every line as a "duplicated designator". That makes the printed ref text
+# much longer -- e.g. "Board_0-C1" measures ~9.5mm wide at this footprint's
+# normal text size, many times the component's own 1.6mm body on a 0603.
+# Hiding reference-designator silkscreen text panel-wide avoids that
+# overlap outright rather than fighting text-size tradeoffs per footprint
+# class; the BOM and centroid files carry the authoritative (and now
+# unique) designators, which is what assembly/placement actually uses.
+for fp in panel.board.GetFootprints():
+    fp.Reference().SetVisible(False)
+
 panel.save(refillAllZones=True)
 
 with open(SMA_SOURCE_PRO) as f:

@@ -29,12 +29,15 @@ placer = BasicGridPosition(horSpace=0, verSpace=0)
 substrates = panel.makeGrid(
     boardfile=SMA, sourceArea=sourceArea, rows=ROWS, cols=COLS,
     destination=pcbnew.VECTOR2I(0, 0), placer=placer, rotation=ROTATION,
-    # Keep original refs (matches the CLI's own default and the original
-    # build): sma_node_lite.kicad_dru has courtyard-scoped relief rules
-    # keyed on bare "U2"/"U3" -- makeGrid()'s own method default instead
-    # prefixes refs to "Board_0-U2", which silently breaks that rule's
-    # condition match on every single copy.
-    refRenamePattern='{orig}')
+    # Prefix refs per copy (KiKit's own default pattern) so all 12 limb
+    # boards don't share literal reference text with each other or with
+    # the body board -- that collision was flooding PCBWay's BOM review
+    # with "duplicated designator" flags. This used to be left as
+    # '{orig}' because sma_node_lite.kicad_dru's courtyard-scoped relief
+    # rules were keyed on bare "U2"/"U3"; full_robot_panel.kicad_dru has
+    # now been updated to match the prefixed names instead (see its
+    # Board_N-* rules), so that tradeoff no longer applies.
+    refRenamePattern='Board_{n}-{orig}')
 print("placed", len(substrates), "limb board copies")
 
 panel.buildPartitionLineFromBB([])

@@ -1,7 +1,8 @@
 (version 1)
 
+
 (rule "Board_0-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_0-U3' && B.Reference == 'Board_0-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -13,12 +14,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_0-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_0-U2') || A.insideCourtyard('Board_0-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_1-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_1-U3' && B.Reference == 'Board_1-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -30,12 +33,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_1-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_1-U2') || A.insideCourtyard('Board_1-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_2-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_2-U3' && B.Reference == 'Board_2-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -47,12 +52,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_2-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_2-U2') || A.insideCourtyard('Board_2-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_3-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_3-U3' && B.Reference == 'Board_3-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -64,12 +71,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_3-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_3-U2') || A.insideCourtyard('Board_3-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_4-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_4-U3' && B.Reference == 'Board_4-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -81,12 +90,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_4-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_4-U2') || A.insideCourtyard('Board_4-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_5-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_5-U3' && B.Reference == 'Board_5-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -98,12 +109,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_5-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_5-U2') || A.insideCourtyard('Board_5-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_6-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_6-U3' && B.Reference == 'Board_6-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -115,12 +128,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_6-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_6-U2') || A.insideCourtyard('Board_6-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_7-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_7-U3' && B.Reference == 'Board_7-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -132,12 +147,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_7-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_7-U2') || A.insideCourtyard('Board_7-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_8-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_8-U3' && B.Reference == 'Board_8-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -149,12 +166,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_8-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_8-U2') || A.insideCourtyard('Board_8-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_9-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_9-U3' && B.Reference == 'Board_9-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -166,12 +185,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_9-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_9-U2') || A.insideCourtyard('Board_9-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_10-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_10-U3' && B.Reference == 'Board_10-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -183,12 +204,14 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_10-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_10-U2') || A.insideCourtyard('Board_10-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Board_11-U3_fine_pitch_self_clearance"
-	(condition "A.Reference == 'U3' && B.Reference == 'U3'")
+	(condition "A.Reference == 'Board_11-U3' && B.Reference == 'Board_11-U3'")
 	(constraint clearance (min 0.13mm))
 )
 
@@ -200,10 +223,12 @@
 # copper physically inside these two parts' courtyards, not the board at
 # large. (U2 was QFN32/0.5mm pitch, then LQFP32/0.8mm -- same rule still
 # applies at the same value, just less likely to actually bind now.)
+
 (rule "Board_11-fine_pitch_escape_track_width"
-	(condition "A.insideCourtyard('U2') || A.insideCourtyard('U3')")
+	(condition "A.insideCourtyard('Board_11-U2') || A.insideCourtyard('Board_11-U3')")
 	(constraint track_width (min 0.12mm))
 )
+
 (rule "Body-IMU fine pitch"
   (constraint clearance (min 0.125mm))
-  (condition "A.insideCourtyard('U6') && B.insideCourtyard('U6') && A.Type != 'Zone' && B.Type != 'Zone'"))
+  (condition "A.insideCourtyard('Body-U6') && B.insideCourtyard('Body-U6') && A.Type != 'Zone' && B.Type != 'Zone'"))

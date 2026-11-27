@@ -18,6 +18,39 @@ review round flagged the BOM format and a second tight-pad-pitch part
 drc --refill-zones`: 0 violations, 0 unconnected, at the board's native
 clearance.
 
+Rev note 3 (reference designators now panel-unique): PCBWay's BOM
+quote review flagged nearly every line as "duplicated designator".
+Root cause: the panel scripts (build_limb_subpanel.py, build_panel.py)
+had deliberately disabled KiCad/KiKit's normal per-copy reference
+renaming, so all 12 limb boards shared literal refs (C1, D1, Q1, R1,
+U1, U2...) and the body board reused the same ref names again --
+13 physical components could all be silkscreened "C1". Not a
+placement risk (pick-and-place uses the centroid file's X/Y, not ref
+text) but a real source of BOM/QC/rework ambiguity, and the direct
+cause of PCBWay's flood of flags. Fixed by re-enabling per-copy
+renaming: limb board copies are now Board_0-xxx .. Board_11-xxx, body
+board is Body-xxx (matches the net-renaming convention already used
+for nets). full_robot_panel.kicad_dru's courtyard-scoped relief rules
+(for U2/U3's fine-pitch escape routing) were updated to match the new
+names -- they were the reason refs were left unprefixed in the first
+place; their conditions now reference the prefixed names directly.
+Printed reference text was hidden panel-wide (SetVisible(False) on
+every footprint's Reference field in build_panel.py) rather than
+fighting text-size overlap: "Board_0-C1" measures ~9.5mm wide at this
+footprint's normal silkscreen text size, many times a 0603's own
+1.6mm body -- common practice on a panel this dense. BOM and centroid
+now carry full, unique designator lists per consolidated row (e.g.
+"Board_0-C1, Board_1-C1, ..., Board_11-C1" for one C1,C2-style row) --
+verbose by design, since the point was to make every physical
+component's identity unambiguous. BOM is now regenerated directly from
+the live panel file (fab_output/../gen_bom_from_panel.py-style script,
+not hand-patched from a stale export) -- this also fixed a stale
+Package field for D2 (sma_node_lite) that said SOD-123 when the real
+footprint has been SOD-323 since the U3-swap round; PCBWay's "package
+mismatch" flag on D2/BAT54 was partly a reaction to that error, not
+their own catalog default. Verified via `kicad-cli pcb drc
+--refill-zones`: 0 violations, 0 unconnected.
+
 Files:
   full_robot_panel-F_Cu.gtl / B_Cu.gbl       copper layers
   full_robot_panel-F_Mask.gts / B_Mask.gbs   soldermask
@@ -46,18 +79,43 @@ BOM note -- Part Number column (updated after PCBWay's "unable to quote
       with different eeprom address settings"). U1 -> MCP4728A0-E/UN,
       U2 -> MCP4728A1-E/UN, in schematic/PCB/BOM. This BOM row is now
       two line items instead of one.
-  Two remaining items still need a decision before ordering:
+  Round 3 (PCBWay's spreadsheet review, their column M -> our column N):
+  resolved every remaining "incomplete part number" and package-mismatch
+  flag with an exact orderable part:
+    - D2 (sma_node_lite), BAT54: our BOM said SOD-123 (stale -- see the
+      ref-renaming note above), PCBWay's catalog defaulted to SOT-23,
+      the real footprint is SOD-323. Now Nexperia BAT54J,115 / SOD-323.
+    - D1 (limb_controller), MM3Z12V: no manufacturer sells a bare
+      "MM3Z12V" -- it needs a tolerance suffix. Confirmed +-5% with the
+      customer: now onsemi MM3Z12VC.
+    - U1 (sma_node_lite), TLV70033 -> TLV70033DDCT (TI, SOT-23-5 order
+      code). U1 (limb_controller), DMP3013SFV -> DMP3013SFV-7 (Diodes
+      Inc, reel suffix). U101/U201/.../U601, INA180A3 -> INA180A3IDBVR.
+      U102/U202/.../U602, LMV331 -> LMV331IDBVR (TI, SOT-23-5 order
+      codes).
+    - J1 (limb_controller), PWR_IN_UART header -> Molex 0022284045
+      (generic 1x4 2.54mm through-hole header).
+    - R5 (sma_node_lite), "0.5" 1206 current-shunt, and C1
+      (limb_controller), "470u 35V" electrolytic: customer had no SMD
+      source on hand (bench parts were through-hole). Suggested and
+      confirmed compatible substitutes -- Stackpole CSR1206FKR500
+      (0.5ohm, 1%, 1206 current-sense) and Panasonic EEE-FK1V471SL
+      (470uF, 35V, 10x10.5mm can) respectively.
+  One item still needs a decision before ordering:
     - The "1R" Kelvin-sense shunt resistors (R105/R205/.../R605,
       limb_controller:R_1206_Kelvin) are a custom 4-terminal land, not
       a generic 2-terminal 1206 -- PCBWay's catalog sourcing likely
-      won't match this automatically; no Part Number filled in.
-    - The 6 fuses (F101.../F601, "1.5A hold", 1206) are under-specified
-      for ordering (no trip current/voltage/manufacturer). Per the
-      customer, left generic and PCBWay asked to propose a matching
-      1206, 1.5A-hold part for approval rather than guessing one here.
+      won't match this automatically; no Part Number filled in, flag
+      it back to them for confirmation.
+  Already decided, left generic on purpose: the 6 fuses (F101.../F601,
+  "1.5A hold", 1206) are under-specified for ordering (no trip
+  current/voltage/manufacturer) and the customer had no source on hand
+  -- PCBWay asked to propose a matching 1206, 1.5A-hold part for
+  approval rather than guessing one here.
   Also dropped from the BOM (no footprint/no purchasable part -- bare
-  solder pads, not components): J1/J2 ("Bus In"/"Bus Out" wire pads) and
-  TP1/TP2 (test points) on sma_node_lite, and FLG1/FLG2 (PWR_FLAG, no
+  solder pads or mechanical features, not components): J1/J2 ("Bus
+  In"/"Bus Out" wire pads) and TP1/TP2 (test points) on sma_node_lite,
+  the 6 mounting holes on limb_controller, and FLG1/FLG2 (PWR_FLAG, no
   PCB footprint) previously.
 
 BOM format note (per PCBWay's request): originally one row per reference

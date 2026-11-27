@@ -51,6 +51,28 @@ mismatch" flag on D2/BAT54 was partly a reaction to that error, not
 their own catalog default. Verified via `kicad-cli pcb drc
 --refill-zones`: 0 violations, 0 unconnected.
 
+Rev note 4 (fixed a second, independent duplicate-designator source):
+  PCBWay's quote message flagged repeated designators again after Rev
+  note 3's fix -- correctly: Rev note 3 only fixed the real component
+  refs (U1, C1, R5...). It missed 3 footprints per sma_node_lite copy
+  that had a *blank* Reference field in the source board itself (not a
+  panel-renaming bug) -- 2 non-plated locating holes with no net, and
+  1 real wire-solder tap pad on net /BUS+ (same family as J1/J2, just
+  missing a name). Board_{n}-{orig} rename on an empty orig collapses
+  to the literal string "Board_0-", "Board_1-", etc. -- so each of the
+  12 limb-board copies had 3 identical "Board_N-" rows in the centroid
+  (pick-and-place) file, 36 duplicates total, exactly what a P&P
+  machine can't resolve. Fixed at the source (sma_node_lite.kicad_pcb):
+  the wire-solder pad is now named J3 (kept in the centroid, dropped
+  from the BOM like J1/J2, since it's a bare pad, not a stocked part);
+  the two locating holes are now named REF** with
+  exclude_from_pos_files + exclude_from_bom set, matching exactly how
+  limb_controller's own 6 mounting holes are already handled -- so
+  they no longer appear in either file at all, duplicates included.
+  Verified by diffing every designator string in the regenerated
+  centroid file: fully unique, 0 repeats, across all 573 rows.
+  `kicad-cli pcb drc --refill-zones`: 0 violations, 0 unconnected.
+
 Files:
   full_robot_panel-F_Cu.gtl / B_Cu.gbl       copper layers
   full_robot_panel-F_Mask.gts / B_Mask.gbs   soldermask
@@ -126,8 +148,14 @@ BOM format note (per PCBWay's request): originally one row per reference
   from splitting MCP4728 into its two address variants).
 
 Centroid file note:
-  Includes the fiducial and tooling-hole footprints (normal -- PnP
-  vision systems use these for alignment); A1 (DNP) is correctly absent.
+  Includes the panel-level fiducial and tooling-hole footprints (normal
+  -- PnP vision systems use these for alignment) and J3 on every limb
+  board (real wire-solder tap pad, see Rev note 4). Does NOT include
+  limb_controller's 6 mounting holes or sma_node_lite's 2 per-copy
+  locating holes (24 total) -- both are mechanical-only and explicitly
+  excluded from pos files. A1 (DNP) is correctly absent. Every
+  designator in this file is now unique -- verified directly, not
+  assumed.
 
 IMPORTANT -- order note for PCBWay (V-cut, revised per their file review):
   The lines on full_robot_panel-User_Comments.gbr (KiCad's Cmts.User /

@@ -145,6 +145,31 @@ void dtmf_read_cli(void) {
     printCr();
 }
 
+// Drains and prints (digit, hold-duration-ms) for presses whose run has
+// fully ended since the last call -- a diagnostic for how long each
+// keypress was actually held (e.g. to check whether a dropped digit was
+// held shorter than the decoder's confirm window).
+void dtmf_durations_cli(void) {
+    pdm_mic_init(); // ensure the capture pipeline this decoder feeds off is running
+    char digits[DTMF_QUEUE_CAP];
+    uint32_t durations[DTMF_QUEUE_CAP];
+    uint32_t count;
+    pdm_dtmf_read_durations(digits, durations, DTMF_QUEUE_CAP, &count);
+    if (count == 0) {
+        print("dtmf-durations: none");
+        printCr();
+        return;
+    }
+    print("dtmf-durations: ");
+    for (uint32_t i = 0; i < count; i++) {
+        printChar((unsigned char)digits[i]);
+        print("=");
+        printDec(durations[i]);
+        print("ms ");
+    }
+    printCr();
+}
+
 // ( s ) -- measures each of the 8 filters' own quiet-room baseline over s
 // seconds (run this somewhere quiet first). Non-blocking: starts and
 // returns immediately; check progress/completion via dtmf-level.

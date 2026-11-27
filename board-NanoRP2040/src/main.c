@@ -22,7 +22,15 @@
 #include "usb_init.h"
 
 #include "hardware/gpio.h"
+
+// The RP2040 has two cores, but TimbreOS is single-core. The second core is used as a long-action runner: any action that might block the scheduler for more than a few milliseconds is sent to core 1 via multicore_fifo_push_blocking() and run there. The main core (core 0) continues to run the scheduler and handle interrupts, so the system remains responsive. This is especially important for USB, which requires timely handling of interrupts to maintain communication with the host. The core1_entry() function is the entry point for core 1, which continuously waits for actions to be pushed to it and executes them. This design allows the system to offload potentially blocking tasks to the second core, keeping the main core free for real-time operations and maintaining overall system responsiveness.
 #include "pico/platform.h"
+#include "multicore.h"
+
+void core1_entry(void) {
+    while (1)
+        ((action_fn_t)multicore_fifo_pop_blocking())();
+}
 
 // init_cli is defined in TimbreOS/cli.c but not declared in cli.h — follow
 // the convention used by every other board port.
@@ -64,6 +72,8 @@ int main(void) {
 
     print_build_banner();
     init_cli();   // prints its own banner
+
+    multicore_launch_core1(core1_entry); // long action runner
 
     while (1) {
         run();

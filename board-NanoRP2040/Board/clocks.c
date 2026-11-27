@@ -141,12 +141,57 @@ void blink_identify(Long seconds) {
     identify_steps = seconds * (1000 / IDENTIFY_STEP_MS);   // even, so the last step is "off"
 }
 
+// Same fast-flash shape as identify, but its own state: pdm_dtmf.c calls
+// this every time it confirms a new digit, which both starts the blink
+// on the first tone of a sequence (a clear, observable "I'm receiving
+// you" signal, since the DTMF decoder itself runs continuously in the
+// background with no other start/stop) and extends it on every
+// subsequent digit; left untouched, it counts down and blink_leds()
+// falls back to the normal heartbeat once 5s (the caller's choice, not
+// fixed here) pass with no new digit. Kept separate from identify_steps
+// -- conflating "actively decoding a touch-tone sequence" with "flash so
+// this board can be told apart from others by eye" would make whoami and
+// live DTMF decoding fight over the same countdown.
+#define DTMF_LISTEN_STEP_MS 100
+static volatile Long dtmf_listen_steps;
+
+void blink_dtmf_listening(Long seconds) {
+    dtmf_listen_steps = seconds * (1000 / DTMF_LISTEN_STEP_MS);
+}
+
+// A third, slower state: pdm_dtmf.c calls this once a dtmf-calibrate run
+// finishes, as a plain "the board just measured its baseline and is
+// trustworthy to use now" signal -- a single, clearly-paced blink,
+// visually distinct from both dtmf_listen_steps' rapid flash and the
+// normal double-blink heartbeat, so a human watching the LED (not the
+// serial console) can tell boot/calibrating apart from ready apart from
+// actively receiving a sequence. Same priority scheme as the other two:
+// checked after identify and dtmf_listen, before falling through to the
+// heartbeat, and it's the caller's job to decide how long it should show
+// (a few seconds is enough to be seen once without lingering forever).
+#define READY_STEP_MS 400
+static volatile Long ready_steps;
+
+void blink_ready(Long seconds) {
+    ready_steps = seconds * (1000 / READY_STEP_MS);
+}
+
 void blink_leds(void) {
     Long t;
     later(pat_dog);
     if (identify_steps) {
         gpio_put(LED_PIN, (--identify_steps & 1) ? 1 : 0);
         in(msec(IDENTIFY_STEP_MS), blink_leds);
+        return;
+    }
+    if (dtmf_listen_steps) {
+        gpio_put(LED_PIN, (--dtmf_listen_steps & 1) ? 1 : 0);
+        in(msec(DTMF_LISTEN_STEP_MS), blink_leds);
+        return;
+    }
+    if (ready_steps) {
+        gpio_put(LED_PIN, (--ready_steps & 1) ? 1 : 0);
+        in(msec(READY_STEP_MS), blink_leds);
         return;
     }
     static enum { GREEN1, SPACE1, GREEN2, SPACE2 } phase = SPACE2;

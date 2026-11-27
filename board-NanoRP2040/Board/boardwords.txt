@@ -43,8 +43,18 @@ Words // pdm-mic
 	mic-fft-scan	mic_fft_scan_cli	// (s n x) capture live for s seconds, on-device FFT, report up to n peaks above magnitude x
 	mic-fft-scan-dump	mic_fft_scan_dump_cli	// poll mic-fft-scan: progress while running, else CSV (freq_hz,magnitude) results
 	dtmf-read		dtmf_read_cli		// drain confirmed DTMF digits pressed since the last call (decoder runs continuously in the background)
+	dtmf-durations	dtmf_durations_cli	// drain (digit, hold-duration-ms) pairs for presses whose run has fully ended since the last call
 	dtmf-calibrate	dtmf_calibrate_cli	// (s) measure each of the 8 filters' own quiet-room baseline over s seconds -- run this first, somewhere quiet
 	dtmf-level		dtmf_level_cli		// live snapshot of the 8 Goertzel magnitudes normalized against their calibrated baseline (1000=at baseline)
+	melspec-calibrate	melspec_calibrate_cli	// (s) measure the VAD energy gate's quiet-room baseline over s seconds -- run this first, somewhere quiet
+	melspec-level		melspec_level_cli		// live snapshot of the VAD energy gate: normalized frame energy (1000=at baseline) and active/quiet
+	melspec-dump		melspec_dump_cli		// dump the most recent active frame's mel-band energies (20 values), if one has landed since the last call
+End
+
+Words // dtmf-control
+	dtmf-control-start	dtmf_control_start_cli		// start rc_drive + the DTMF-driven control loop (2/8=fwd/rev, 4/6=left/right, 5/0=stop, #=record, *=play)
+	dtmf-control-reset	dtmf_control_reset_cli		// bench recovery: force back to normal mode, clear any recorded sequence, stop both motors
+	dtmf-control-status	dtmf_control_status_cli	// show the current mode (normal/recording/playing) and the recorded sequence, if any
 End
 
 Include ../../TimbreOS/WordLists/clibindings.txt

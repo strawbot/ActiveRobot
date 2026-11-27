@@ -11,6 +11,19 @@ Long tick_get_utc(void);
 
 void blink_identify(Long seconds);   // flash the LED fast for a while instead of the heartbeat
 
+// Same fast-flash shape as blink_identify, but its own independent
+// countdown -- pdm_dtmf.c calls this on every newly confirmed digit, to
+// (re)start/extend a "receiving a touch-tone sequence" indicator without
+// fighting whoami's identify countdown for the same state.
+void blink_dtmf_listening(Long seconds);
+
+// A single, clearly-paced blink (400ms/step, slower than
+// blink_dtmf_listening's rapid flash) -- pdm_dtmf.c calls this once a
+// dtmf-calibrate run finishes, as a "the board just measured its
+// baseline and is ready to use" signal distinct from both the rapid
+// flash and the normal heartbeat.
+void blink_ready(Long seconds);
+
 // True if this boot was caused by the watchdog (Board/clocks.c's
 // pat_dog()/watchdog_enable()) firing, rather than a power cycle or a
 // manual/update/reboot reset. Latched once at boot — see its own comment in

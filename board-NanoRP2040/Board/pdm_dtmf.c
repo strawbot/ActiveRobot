@@ -135,10 +135,38 @@ static uint32_t dtmf_calib_total_ms = 0;
 static int dtmf_pending_idx = -1;
 static uint32_t dtmf_pending_count = 0;
 static int dtmf_last_confirmed_idx = -1;
+// Total blocks held for whichever digit is currently confirmed,
+// including any single-block flickers to something else mid-press (see
+// dtmf_finish_block's comment on why this is tracked separately from
+// dtmf_pending_count).
+static uint32_t dtmf_confirmed_hold_blocks = 0;
 
 static char dtmf_queue[DTMF_QUEUE_CAP];
 static uint32_t dtmf_queue_head = 0;
 static uint32_t dtmf_queue_tail = 0;
+
+// 40ms per block (DTMF_N/PDM_PCM_FS = 640/16000*1000) -- used to turn a
+// run's block count into a real duration for pdm_dtmf_read_durations.
+#define DTMF_BLOCK_MS 40
+
+// Separate from dtmf_queue on purpose: a confirmed digit's final
+// duration is only known once its run ENDS (transitions away), which
+// can happen well after it was already queued/read via pdm_dtmf_read --
+// updating that queue's already-drained slot in place would race
+// whoever already read it. This log is append-only and only ever
+// written once per digit, at the moment its run is known to be over.
+typedef struct { char digit; uint32_t duration_ms; } dtmf_dur_entry_t;
+static dtmf_dur_entry_t dtmf_dur_queue[DTMF_QUEUE_CAP];
+static uint32_t dtmf_dur_queue_head = 0;
+static uint32_t dtmf_dur_queue_tail = 0;
+
+static void dtmf_dur_push(char digit, uint32_t duration_ms) {
+    uint32_t next_tail = (dtmf_dur_queue_tail + 1) % DTMF_QUEUE_CAP;
+    if (next_tail == dtmf_dur_queue_head) return; // drop if the reader's fallen behind, don't block
+    dtmf_dur_queue[dtmf_dur_queue_tail].digit = digit;
+    dtmf_dur_queue[dtmf_dur_queue_tail].duration_ms = duration_ms;
+    dtmf_dur_queue_tail = next_tail;
+}
 
 static uint32_t isqrt_u64(uint64_t v) {
     if (v == 0) return 0;
@@ -200,6 +228,11 @@ static void dtmf_finish_block(void) {
                 dtmf_baseline[f] = b ? b : 1; // never 0 -- it's a divisor below
             }
             dtmf_calibrating = false;
+            // Visible "I just measured my baseline and am trustworthy
+            // now" signal -- see blink_ready's own comment. Calibration
+            // only runs for a few seconds at a time and the human isn't
+            // necessarily watching the serial console for it to finish.
+            blink_ready(3);
         }
         return; // don't decode/debounce against a baseline that's mid-calibration
     }
@@ -219,24 +252,77 @@ static void dtmf_finish_block(void) {
         dtmf_pending_idx = idx;
         dtmf_pending_count = 1;
     }
-    // 4 consecutive blocks (~160ms), not 2 (~80ms): real-mic testing (not
-    // the clean synthetic signal this was simulated against) showed the
-    // decode occasionally flickering between a confident digit and
-    // silence within a single held press, re-queuing the same digit
-    // several times over. A longer, steadier confirmation window trades
-    // a bit of latency for not needing a flicker to land twice in a row
-    // -- still well under a normal button-press duration.
-    if (dtmf_pending_count >= 4) {
-        if (idx >= 0 && idx != dtmf_last_confirmed_idx) {
+
+    // Duration tracking is intentionally decoupled from pending_idx/
+    // pending_count above: pending resets on *every* change of
+    // candidate, including a single-block flicker to something else
+    // mid-press, which used to end-and-restart the duration count on
+    // each flicker -- a real, continuously held key came back as several
+    // short entries instead of one joined one. dtmf_confirmed_hold_blocks
+    // instead only cares whether this block matches the digit that's
+    // *already confirmed*; a flicker to a different idx just doesn't
+    // increment it (doesn't reset it either), so brief noise mid-press
+    // is absorbed rather than splitting the hold. It only finalizes
+    // (pushed to the duration queue) on genuine confirmed silence or a
+    // genuinely different digit taking over, both below.
+    if (dtmf_last_confirmed_idx >= 0 && idx == dtmf_last_confirmed_idx) {
+        dtmf_confirmed_hold_blocks++;
+    }
+
+    // Both thresholds are a real tradeoff, not a one-sided fix:
+    // CONFIRM_DIGIT_BLOCKS (2, ~80ms) was lowered from 4 after a live
+    // typed-sequence test (1924ABCD) silently dropped three quick
+    // keypresses held for less than 160ms. CONFIRM_SILENCE_BLOCKS was
+    // *raised* to 4 after an earlier real-mic test showed the decode
+    // flickering briefly into "no digit" mid-press, which a short
+    // silence threshold let prematurely reset last_confirmed,
+    // re-queuing one held digit several times over -- but that same
+    // 4-block requirement then blocked a *different* real scenario: three
+    // quick taps of the SAME digit in a row (1,1,1) only registered two,
+    // because the gap between two fast same-digit taps can be shorter
+    // than 160ms too. Brought back down to 2 (~80ms, matching
+    // CONFIRM_DIGIT_BLOCKS) on the theory that the sinc^3 decimator fix
+    // (this file's own header) made the decode clean enough that 2
+    // consecutive silent blocks -- not just 1 -- is enough margin against
+    // flicker without being so slow it eats real fast-tap gaps; needs
+    // re-confirming against both scenarios on real hardware before
+    // trusting it. A genuinely different digit taking over still needs
+    // no silence gap at all -- idx != dtmf_last_confirmed_idx alone
+    // blocks a same-digit repeat there.
+    #define CONFIRM_DIGIT_BLOCKS 2
+    #define CONFIRM_SILENCE_BLOCKS 2
+    if (idx >= 0) {
+        if (dtmf_pending_count >= CONFIRM_DIGIT_BLOCKS && idx != dtmf_last_confirmed_idx) {
+            // A genuinely different digit is taking over -- finalize the
+            // OLD confirmed digit's total held duration first, if there
+            // was one.
+            if (dtmf_last_confirmed_idx >= 0) {
+                dtmf_dur_push(dtmf_digit_map[dtmf_last_confirmed_idx / 4][dtmf_last_confirmed_idx % 4],
+                              dtmf_confirmed_hold_blocks * DTMF_BLOCK_MS);
+            }
+            dtmf_confirmed_hold_blocks = dtmf_pending_count; // the blocks that led to this confirmation already happened
             uint32_t next_tail = (dtmf_queue_tail + 1) % DTMF_QUEUE_CAP;
             if (next_tail != dtmf_queue_head) { // drop if the reader's fallen behind, don't block
                 dtmf_queue[dtmf_queue_tail] = dtmf_last_candidate;
                 dtmf_queue_tail = next_tail;
             }
             dtmf_last_confirmed_idx = idx;
-        } else if (idx < 0) {
-            dtmf_last_confirmed_idx = -1; // silence confirmed -- the same digit can register again next press
+            // Visible "I'm receiving a sequence" signal -- starts the
+            // fast blink on the first digit (the decoder itself has no
+            // other start/stop, so this is the only observable cue a
+            // human gets), extends it on every digit after, and falls
+            // back to the normal heartbeat once 5s pass with no new one.
+            blink_dtmf_listening(5);
         }
+    } else if (dtmf_pending_count >= CONFIRM_SILENCE_BLOCKS) {
+        // Genuine silence, sustained long enough to be sure -- finalize
+        // whatever digit was held, if any, now that its run is truly over.
+        if (dtmf_last_confirmed_idx >= 0) {
+            dtmf_dur_push(dtmf_digit_map[dtmf_last_confirmed_idx / 4][dtmf_last_confirmed_idx % 4],
+                          dtmf_confirmed_hold_blocks * DTMF_BLOCK_MS);
+        }
+        dtmf_last_confirmed_idx = -1; // silence confirmed -- the same digit can register again next press
+        dtmf_confirmed_hold_blocks = 0;
     }
 }
 
@@ -261,6 +347,17 @@ void pdm_dtmf_read(char *out_digits, uint32_t max, uint32_t *out_count) {
     while (dtmf_queue_head != dtmf_queue_tail && n < max) {
         out_digits[n++] = dtmf_queue[dtmf_queue_head];
         dtmf_queue_head = (dtmf_queue_head + 1) % DTMF_QUEUE_CAP;
+    }
+    *out_count = n;
+}
+
+void pdm_dtmf_read_durations(char *out_digits, uint32_t *out_durations_ms, uint32_t max, uint32_t *out_count) {
+    uint32_t n = 0;
+    while (dtmf_dur_queue_head != dtmf_dur_queue_tail && n < max) {
+        out_digits[n] = dtmf_dur_queue[dtmf_dur_queue_head].digit;
+        out_durations_ms[n] = dtmf_dur_queue[dtmf_dur_queue_head].duration_ms;
+        n++;
+        dtmf_dur_queue_head = (dtmf_dur_queue_head + 1) % DTMF_QUEUE_CAP;
     }
     *out_count = n;
 }

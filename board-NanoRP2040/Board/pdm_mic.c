@@ -90,6 +90,7 @@
 #include "pdm_mic.h"
 #include "pdm_fft_scan.h"
 #include "pdm_dtmf.h"
+#include "pdm_melspec.h"
 
 #define PDM_DATA_PIN 22
 #define PDM_CLK_PIN  23
@@ -219,6 +220,10 @@ static void pdm_process_buffer(void) {
     // Continuous DTMF decoder -- always running, no start/stop. See
     // pdm_dtmf.c.
     pdm_dtmf_feed(buf, PDM_BUF_BYTES);
+
+    // Continuous mel-spectrogram feature extraction -- always running, no
+    // start/stop. See pdm_melspec.c.
+    pdm_melspec_feed(buf, PDM_BUF_BYTES);
 
     uint32_t sum = 0;
     uint32_t local_raw_min = pdm_raw_min_popcount;

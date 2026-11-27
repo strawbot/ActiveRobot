@@ -14,6 +14,9 @@
 // TEA integration (same pattern as every other TinyUSB board in this repo):
 // usb_action self-reschedules via later(usb_action) so tud_task() is
 // serviced on every scheduler pass without blocking.
+// Ideally, tud_task would only be scheduled when there is USB activity,
+// but the RP2040's USB peripheral does not provide a way to query whether 
+// there is pending activity; to be confirmed
 
 #include "tea.h"
 #include "tusb.h"

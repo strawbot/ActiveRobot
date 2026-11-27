@@ -25,6 +25,14 @@
 // harmless to call repeatedly, when nothing new has been pressed.
 void pdm_dtmf_read(char *out_digits, uint32_t max, uint32_t *out_count);
 
+// Drains up to `max` (digit, duration_ms) pairs for presses whose run
+// has fully ended since the last call -- duration_ms is how long that
+// digit was actually held (not just how long it took to confirm). A
+// digit still being held when this is called won't appear until its
+// run ends on some later call. Separate from pdm_dtmf_read's queue, so
+// reading one doesn't disturb the other.
+void pdm_dtmf_read_durations(char *out_digits, uint32_t *out_durations_ms, uint32_t max, uint32_t *out_count);
+
 // Reports the 8 Goertzel magnitudes from the most recently completed
 // ~40ms block, normalized against each filter's own calibrated baseline
 // (see pdm_dtmf_calibrate_start) -- 1000 means "exactly at baseline",

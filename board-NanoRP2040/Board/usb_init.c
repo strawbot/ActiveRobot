@@ -21,9 +21,17 @@
 #include "tea.h"
 #include "tusb.h"
 #include "usb_init.h"
+#include "cpu_gauge.h"
 
+// usb_action's self-requeue (below) means run() never actually returns to
+// main()'s own idle point in steady state -- tud_task() here, polled every
+// single pass with nothing else necessarily pending, IS core0's recurring
+// idle point instead. See cpu_gauge.h for why core0 and core1 are
+// instrumented differently.
 static void usb_action(void) {
+    cpu_gauge_span_begin();
     tud_task();
+    cpu_gauge_idle_end();
     later(usb_action);
 }
 

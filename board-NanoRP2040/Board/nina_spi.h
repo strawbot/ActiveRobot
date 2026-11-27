@@ -20,6 +20,12 @@
 #define NINA_SCAN_MAXNUM       10  // matches WL_NETWORKS_LIST_MAXNUM
 #define NINA_SSID_MAXLEN       33  // matches WL_SSID_MAX_LENGTH + NUL
 
+// Holds the module in reset (RESETN low) -- cheap (two GPIO register
+// writes, no delay), meant to be called once at boot before anything else
+// runs, to keep an unused NINA module quiet. See nina_spi.c for why this
+// doesn't conflict with nina_init() being called later if NINA is used.
+void nina_hold_in_reset(void);
+
 // Resets the NINA module and brings up SPI1. Safe to call more than once
 // (a no-op after the first successful call) — see nina_spi.c for why the
 // first call is a ~760ms blocking stall and must never run from init_clocks()

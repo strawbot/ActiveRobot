@@ -18,6 +18,7 @@
 #include "project_defs.h"
 #include "board_cli.h"
 #include "canary.h"
+#include "cpu_gauge.h"
 
 #include "hardware/clocks.h"
 #include "RP2040.h"
@@ -32,6 +33,24 @@ void show_sys(void) {
     print("clk_peri:"); printDec(clock_get_hz(clk_peri) / 1000000u); print(" MHz"); printCr();
     print("uptime:  "); print_uptime(); printCr();
     show_timer();
+
+    // Per-core gauge since the last show-sys call (see cpu_gauge.h) -- the
+    // two numbers are NOT the same kind of percentage. core0 never
+    // reaches micro_sleep() in steady state (usb_action's self-requeue
+    // keeps run() from ever returning), so it is always clocked at 100%
+    // duty with no sleep fraction to report; core0_poll_overhead_pct is
+    // just its tud_task()-polling fraction, not an "efficiency" (that
+    // framing was tried and rejected -- see cpu_gauge.h for why it's
+    // wrong). core1 genuinely WFEs between dispatched actions, so
+    // core1_duty_pct IS a true busy/idle duty cycle, the power-relevant
+    // sense of "CPU usage."
+    uint32_t core0_poll_overhead_pct, core1_duty_pct;
+    cpu_gauge_read(&core0_poll_overhead_pct, &core1_duty_pct);
+    printCr();
+    print("cpu:     core0 ALWAYS ON (no sleep), poll overhead="); printDec(core0_poll_overhead_pct); print("%");
+    printCr();
+    print("         core1 duty="); printDec(core1_duty_pct); print("% (sleeps the rest)");
+    printCr();
 
     print("\nstack:   ");
     stack_render(stack_check());

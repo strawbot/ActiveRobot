@@ -168,6 +168,21 @@ static bool nina_wait_for_byte(uint8_t want) {
     return false;
 }
 
+// Drives RESETN low, before anything else touches this module's pins --
+// left untouched at boot (gpio_init() is never called on RESETN until
+// nina_init() runs), it floats, and this module can power up and run on
+// its own, sharing SPI1's pins and drawing current/RF for no reason while
+// the voice-command pipeline (which doesn't use NINA at all) is running on
+// both cores. Safe to call before nina_init(): that function starts its
+// own reset pulse by driving RESETN low again (already low, a no-op)
+// before releasing it high to actually boot the module, so nothing here
+// conflicts with nina-fw/nina-scan working later if they're ever used.
+void nina_hold_in_reset(void) {
+    gpio_init(NINA_RESETN_PIN);
+    gpio_set_dir(NINA_RESETN_PIN, true);
+    gpio_put(NINA_RESETN_PIN, 0);
+}
+
 void nina_init(void) {
     if (nina_initialized) return;
 

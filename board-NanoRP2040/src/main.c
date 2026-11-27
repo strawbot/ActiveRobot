@@ -26,10 +26,17 @@
 // The RP2040 has two cores, but TimbreOS is single-core. The second core is used as a long-action runner: any action that might block the scheduler for more than a few milliseconds is sent to core 1 via multicore_fifo_push_blocking() and run there. The main core (core 0) continues to run the scheduler and handle interrupts, so the system remains responsive. This is especially important for USB, which requires timely handling of interrupts to maintain communication with the host. The core1_entry() function is the entry point for core 1, which continuously waits for actions to be pushed to it and executes them. This design allows the system to offload potentially blocking tasks to the second core, keeping the main core free for real-time operations and maintaining overall system responsiveness.
 #include "pico/platform.h"
 #include "multicore.h"
+#include "cpu_gauge.h"
+#include "nina_spi.h"
 
 void core1_entry(void) {
-    while (1)
-        ((action_fn_t)multicore_fifo_pop_blocking())();
+    cpu_gauge_init(); // core1's own private SysTick -- see cpu_gauge.c
+    while (1) {
+        action_fn_t action = (action_fn_t)multicore_fifo_pop_blocking(); // idle while waiting here
+        cpu_gauge_span_begin();
+        action();
+        cpu_gauge_busy_end();
+    }
 }
 
 // init_cli is defined in TimbreOS/cli.c but not declared in cli.h — follow
@@ -53,6 +60,12 @@ static void boot_sanity_blink(void) {
 }
 
 int main(void) {
+    // Cheap (two register writes, no delay) and first: keep the unused
+    // NINA-W102 module quiet for as much of boot as possible. See
+    // nina_spi.c's nina_hold_in_reset() for why this doesn't conflict with
+    // nina-fw/nina-scan working later if they're ever used.
+    nina_hold_in_reset();
+
     boot_sanity_blink();
 
     stack_canary_init();   // fill the stack region with 0xDEADBEEF before any deep calls
@@ -73,8 +86,13 @@ int main(void) {
     print_build_banner();
     init_cli();   // prints its own banner
 
+    cpu_gauge_init(); // core0's own private SysTick -- see cpu_gauge.c
+
     multicore_launch_core1(core1_entry); // long action runner
 
+    // Note: run() never actually returns once usb_action has run once --
+    // see cpu_gauge.h for why core0's gauge is instrumented inside
+    // usb_action (Board/usb_init.c) instead of wrapping this loop.
     while (1) {
         run();
         micro_sleep();   // __wfi via project_defs.h's micro_sleep() — wake on any interrupt

@@ -12,13 +12,23 @@
 // simplifying can skip -- plus the bare FIFO push/pop primitives.
 //
 // Deliberately NOT included (yet): multicore_reset_core1 (core1 is only
-// ever launched once, at boot), the lockout/doorbell API (not needed
-// until something writes to flash while core1 might be executing from
-// it -- when that's real, build it properly against pico_sync rather
-// than improvising, using pico_flash's flash_safe_execute as the model,
-// since getting flash-write-while-executing-from-flash safety wrong can
-// corrupt the firmware itself), and the timeout variants of push/pop
+// ever launched once, at boot), and the timeout variants of push/pop
 // (only the blocking forms are used so far).
+//
+// The lockout/flash-safety piece this header used to defer is now real:
+// see Board/flash_lockout.c, a hand-written subset of pico_multicore's
+// lockout API rather than pico_sync + the full module -- this project's
+// fixed core0-victim/core1-locker roles don't need pico_sync's mutex.
+//
+// CORE1_STACK_WORDS (multicore.c) raised from the original 2KB to 8KB
+// after Robot/storage/fs's flash operations (dispatched to core1 via
+// Board/fs_hw_flash.c) turned out to use up to ~1KB of it -- too close
+// to the old budget for comfort, even though the actual board-crashing
+// bug hit while isolating this (an ordering bug in flash_lockout.c, see
+// its header) turned out to be unrelated to stack size at all.
+// multicore_core1_stack_hwm_bytes() exists to watch this instead of
+// guessing, given the stack-guard-free hand-rolled launch this header
+// already warns about.
 
 #ifndef BOARD_MULTICORE_H_
 #define BOARD_MULTICORE_H_
@@ -45,5 +55,11 @@ void multicore_launch_core1(void (*entry)(void));
 // push to send to the *other* core, and pop to receive from it.
 void multicore_fifo_push_blocking(uint32_t data);
 uint32_t multicore_fifo_pop_blocking(void);
+
+// High-water mark, in bytes, of core1's statically-allocated stack since
+// launch -- see multicore.c's CORE1_STACK_WORDS comment for why this
+// exists. Safe to call from core0 (read-only scan of a canary pattern
+// core1 can only ever shrink toward zero, never regrow).
+uint32_t multicore_core1_stack_hwm_bytes(void);
 
 #endif

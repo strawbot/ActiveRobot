@@ -226,6 +226,14 @@ SECTIONS
         PROVIDE(__flash_binary_end = .);
     } > FLASH
 
+    /* The upper 15M of this 16M chip is Robot/storage/fs's partition (see
+     * Board/fs_hw_flash.c's FS_PARTITION_OFFSET, the one other place this
+     * 1M boundary is written down -- keep both in sync by hand, there's
+     * no shared header between a linker script and C). This catches
+     * firmware growth silently encroaching on that partition before it
+     * ever gets far enough to actually corrupt it. */
+    ASSERT(__flash_binary_end <= ORIGIN(FLASH) + 1M, "firmware has grown past the 1M reserved for it -- move the fs partition boundary (Board/fs_hw_flash.c) and this ASSERT together")
+
     __StackTop    = ORIGIN(RAM) + LENGTH(RAM);
     __StackBottom = __StackTop - SIZEOF(.stack_dummy);
     PROVIDE(__stack = __StackTop);

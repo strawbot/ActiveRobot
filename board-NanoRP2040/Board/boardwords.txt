@@ -57,6 +57,17 @@ Words // dtmf-control
 	dtmf-control-status	dtmf_control_status_cli	// show the current mode (normal/recording/playing) and the recorded sequence, if any
 End
 
+Words // fs (Robot/storage/fs, upper 15M of flash -- same words as board-NanoR4)
+	ls fs_cli_ls // list files with sizes, plus file-count and space used/free/reclaimable
+	rm fs_cli_rm // <name> remove a file
+	mv fs_cli_mv // <old> <new> rename a file
+	cp fs_cli_cp // <src> <dst> copy a file
+	echo fs_cli_echo // <name> <text...> append the rest of the line (no quotes) plus a CRLF to a file, creating it if needed
+	run fs_cli_run // <name> stream a file's contents through the CLI interpreter, as if typed
+	cat fs_cli_cat // <name> print a file's contents as raw text
+	hexdump fs_cli_hexdump // <name> print a file's contents as an offset/hex/ASCII dump
+End
+
 Include ../../TimbreOS/WordLists/clibindings.txt
 Include ../../TimbreOS/WordLists/floatwords.txt
 

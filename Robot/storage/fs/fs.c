@@ -29,8 +29,15 @@
 // to the log tail. (Mount reads only the two directory headers and then the
 // winning directory straight into place; a file that is already the last thing
 // in the log is extended in place without any copy.) fs_bind_hw() refuses a
-// board whose sector is larger than this.
+// board whose sector is larger than this -- boards with a bigger hardware
+// erase unit than the 1024B default (e.g. QSPI NOR's 4096B sectors, vs. the
+// much smaller data-flash blocks this default was sized for) override it
+// from their own build flags, same as PICO_STACK_SIZE and similar
+// per-board sizing constants elsewhere in this monorepo; this file stays
+// unaware of which board that is.
+#ifndef FS_BUF_BYTES
 #define FS_BUF_BYTES 1024
+#endif
 
 typedef struct {
     char name[FS_NAME_MAX];
@@ -132,11 +139,38 @@ static bool dir_persist(void) {
 // than where it already is. Not just the end of the last live file: a deleted
 // file at the end of the log leaves programmed bytes behind, and so does a
 // write that failed partway; writing over either is not possible in flash.
+//
+// Scans FORWARD from g_write_ptr (the directory's own idea of the tail,
+// always a safe lower bound) in g_buf-sized chunks, extending it past any
+// programmed bytes found, and stops the moment an entire chunk comes back
+// fully erased -- that's the real tail, and nothing scanned past it
+// matters. This is the only direction that stays fast regardless of
+// volume size: orphaned programmed bytes (the leftovers this function
+// exists to find) only ever sit right after g_write_ptr, never scattered
+// further out, so the scan is bounded by how much orphaned data is
+// actually there, not by how much erased space follows it. An earlier
+// version scanned backward from the far end of the whole data region
+// instead, which on a volume sized in single-digit KB (what it was first
+// written against) was instant either way, but on this board's ~15MB
+// volume meant transferring and examining the entire mostly-empty region
+// on every single mount -- long enough, found on real hardware, to blow
+// past a 3-second watchdog before mount() ever returned, which looks
+// exactly like a dead board, repeating forever since every reset retries
+// the identical mount.
 static void scan_tail(void) {
-    for (uint32_t i = data_region_size(); i > g_write_ptr; i--) {
-        uint8_t b;
-        if (!g_hw->read(data_region_start() + i - 1, &b, 1)) return;
-        if (b != 0xFF) { g_write_ptr = i; return; }
+    uint32_t pos = g_write_ptr;
+    uint32_t end = data_region_size();
+    while (pos < end) {
+        uint32_t chunk = end - pos;
+        if (chunk > FS_BUF_BYTES) chunk = FS_BUF_BYTES;
+        if (!g_hw->read(data_region_start() + pos, g_buf, chunk)) return;
+        uint32_t last_programmed = 0; // 1-based offset within this chunk; 0 = none found
+        for (uint32_t i = 0; i < chunk; i++) {
+            if (g_buf[i] != 0xFF) last_programmed = i + 1;
+        }
+        if (last_programmed == 0) return; // whole chunk erased -- real tail found
+        g_write_ptr = pos + last_programmed;
+        pos += chunk;
     }
 }
 

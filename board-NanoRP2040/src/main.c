@@ -28,6 +28,8 @@
 #include "multicore.h"
 #include "cpu_gauge.h"
 #include "nina_spi.h"
+#include "flash_lockout.h"
+#include "fs_hw_flash.h"
 
 void core1_entry(void) {
     cpu_gauge_init(); // core1's own private SysTick -- see cpu_gauge.c
@@ -89,6 +91,18 @@ int main(void) {
     cpu_gauge_init(); // core0's own private SysTick -- see cpu_gauge.c
 
     multicore_launch_core1(core1_entry); // long action runner
+
+    // Must run AFTER core1 is launched, never before: the boot ROM launch
+    // handshake above (multicore.c) polls core0's RX FIFO manually for
+    // core1's echoed replies. Installing/enabling this IRQ on that same
+    // FIFO direction any earlier steals every echoed word before the
+    // handshake's own blocking read ever sees it, hanging the board at
+    // boot -- found on real hardware, not a guess (see flash_lockout.c).
+    // Installs the FIFO IRQ handler that lets core1 safely park core0 out
+    // of flash while writing to the file store (Board/fs_hw_flash.c).
+    flash_lockout_victim_init();
+
+    fs_hw_flash_init(); // Robot/storage/fs, upper 15M of flash -- needs flash_lockout above
 
     // Note: run() never actually returns once usb_action has run once --
     // see cpu_gauge.h for why core0's gauge is instrumented inside

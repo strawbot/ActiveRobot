@@ -19,6 +19,7 @@
 #include "board_cli.h"
 #include "canary.h"
 #include "cpu_gauge.h"
+#include "multicore.h"
 
 #include "hardware/clocks.h"
 #include "RP2040.h"
@@ -55,6 +56,8 @@ void show_sys(void) {
     print("\nstack:   ");
     stack_render(stack_check());
     printCr();
+    print("core1 stack hwm: "); printDec(multicore_core1_stack_hwm_bytes());
+    print(" B"); printCr();
 
     // No postmortem record on this board yet (see board CLAUDE.md), but
     // the watchdog's own scratch register still tells us this much for

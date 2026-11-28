@@ -31,7 +31,10 @@ SAMPLES_PER_CLASS = 800 # Balanced dataset size per class
 # 2. CROWD-SOURCED + NEURAL TTS DATASET BUILDER
 # ==============================================================================
 TTS_VOICES = [
-    "en-US-GuyNeural", "en-US-JennyNeural", "en-US-AriaNeural", "en-US-DavisNeural",
+    # "en-US-DavisNeural" removed: retired by Microsoft (edge_tts.list_voices()
+    # no longer lists it), fails NoAudioReceived on every call/rate -- not a
+    # rate-limit or network issue, confirmed by testing it in isolation.
+    "en-US-GuyNeural", "en-US-JennyNeural", "en-US-AriaNeural",
     "en-GB-SoniaNeural", "en-GB-RyanNeural", "en-AU-NatashaNeural", "en-CA-LiamNeural"
 ]
 
@@ -49,8 +52,26 @@ async def generate_tts_clips(word, out_dir, count):
             mp3_path = f"{out_dir}/base_{v_idx}_{rate}.mp3"
             wav_path = f"{out_dir}/base_{v_idx}_{rate}.wav"
             if not os.path.exists(wav_path):
-                comm = edge_tts.Communicate(word, voice, rate=rate)
-                await comm.save(mp3_path)
+                # edge_tts's websocket call to Microsoft's endpoint drops
+                # with NoAudioReceived under this script's rapid
+                # back-to-back request rate (hundreds of calls across
+                # TTS_VOICES x rates x TARGET_WORDS with no delay between
+                # them) -- confirmed by hand: the exact same (word, voice,
+                # rate) succeeds immediately in isolation, so this is the
+                # endpoint throttling a hot connection, not a bad request.
+                # Retry with longer backoff, and pace every call (even
+                # successful ones) so later requests in the same run don't
+                # retrigger it.
+                for attempt in range(6):
+                    try:
+                        comm = edge_tts.Communicate(word, voice, rate=rate)
+                        await comm.save(mp3_path)
+                        break
+                    except edge_tts.exceptions.NoAudioReceived:
+                        if attempt == 5:
+                            raise
+                        await asyncio.sleep(5.0 * (attempt + 1))
+                await asyncio.sleep(0.5)
                 y, _ = librosa.load(mp3_path, sr=SAMPLE_RATE, mono=True)
                 y, _ = librosa.effects.trim(y, top_db=25)
                 sf.write(wav_path, y, SAMPLE_RATE)

@@ -90,7 +90,7 @@
 #include "pdm_mic.h"
 #include "pdm_fft_scan.h"
 #include "pdm_dtmf.h"
-#include "pdm_melspec.h"
+#include "voice_cmd.h"
 
 #define PDM_DATA_PIN 22
 #define PDM_CLK_PIN  23
@@ -221,9 +221,11 @@ static void pdm_process_buffer(void) {
     // pdm_dtmf.c.
     pdm_dtmf_feed(buf, PDM_BUF_BYTES);
 
-    // Continuous mel-spectrogram feature extraction -- always running, no
-    // start/stop. See pdm_melspec.c.
-    pdm_melspec_feed(buf, PDM_BUF_BYTES);
+    // Continuous voice-command recognition -- always running, no
+    // start/stop. See voice_cmd.c (supersedes the old pdm_melspec.c,
+    // which did the same FFT/mel stage but with no trained model behind
+    // it yet).
+    voice_cmd_feed(buf, PDM_BUF_BYTES);
 
     uint32_t sum = 0;
     uint32_t local_raw_min = pdm_raw_min_popcount;

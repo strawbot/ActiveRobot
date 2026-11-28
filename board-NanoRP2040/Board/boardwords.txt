@@ -46,9 +46,9 @@ Words // pdm-mic
 	dtmf-durations	dtmf_durations_cli	// drain (digit, hold-duration-ms) pairs for presses whose run has fully ended since the last call
 	dtmf-calibrate	dtmf_calibrate_cli	// (s) measure each of the 8 filters' own quiet-room baseline over s seconds -- run this first, somewhere quiet
 	dtmf-level		dtmf_level_cli		// live snapshot of the 8 Goertzel magnitudes normalized against their calibrated baseline (1000=at baseline)
-	melspec-calibrate	melspec_calibrate_cli	// (s) measure the VAD energy gate's quiet-room baseline over s seconds -- run this first, somewhere quiet
-	melspec-level		melspec_level_cli		// live snapshot of the VAD energy gate: normalized frame energy (1000=at baseline) and active/quiet
-	melspec-dump		melspec_dump_cli		// dump the most recent active frame's mel-band energies (20 values), if one has landed since the last call
+	voice-last		voice_last_cli		// last recognized voice command and its argmax score (also auto-printed the moment it's recognized)
+	voice-record	voice_record_cli	// (cycles) record training clips: stay quiet ~1s, then say stop/go/left/right/back/sleep/fast/play/off in order, repeated `cycles` times -- saved to fs as rec_<word>_<NN>
+	voice-report-silence	voice_report_silence_cli	// (0|1) on/off switch for auto-printing recognized SILENCE results (on by default; non-silence results always print)
 End
 
 Words // dtmf-control
@@ -66,6 +66,8 @@ Words // fs (Robot/storage/fs, upper 15M of flash -- same words as board-NanoR4)
 	run fs_cli_run // <name> stream a file's contents through the CLI interpreter, as if typed
 	cat fs_cli_cat // <name> print a file's contents as raw text
 	hexdump fs_cli_hexdump // <name> print a file's contents as an offset/hex/ASCII dump
+	send fs_cli_send // <name> send a file to the host over this serial port via YMODEM -- start the host's Receive File (YMODEM) after
+	receive fs_cli_receive // <name> receive a file from the host over this serial port via YMODEM, saved as <name> -- start the host's Send File (YMODEM) after
 End
 
 Include ../../TimbreOS/WordLists/clibindings.txt

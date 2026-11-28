@@ -176,6 +176,18 @@ void blink_ready(Long seconds) {
     ready_steps = seconds * (1000 / READY_STEP_MS);
 }
 
+// A fourth state, voice_cmd.c's own, at 200ms/step -- between
+// dtmf_listen_steps' 100ms flutter and ready_steps' 400ms blink, kept
+// independent of both for the same reason they're independent of each
+// other: a recognized voice command and a confirmed DTMF digit shouldn't
+// fight over, extend, or cut short each other's indicator.
+#define VOICE_HEARD_STEP_MS 200
+static volatile Long voice_heard_steps;
+
+void blink_voice_heard(Long seconds) {
+    voice_heard_steps = seconds * (1000 / VOICE_HEARD_STEP_MS);
+}
+
 void blink_leds(void) {
     Long t;
     later(pat_dog);
@@ -187,6 +199,11 @@ void blink_leds(void) {
     if (dtmf_listen_steps) {
         gpio_put(LED_PIN, (--dtmf_listen_steps & 1) ? 1 : 0);
         in(msec(DTMF_LISTEN_STEP_MS), blink_leds);
+        return;
+    }
+    if (voice_heard_steps) {
+        gpio_put(LED_PIN, (--voice_heard_steps & 1) ? 1 : 0);
+        in(msec(VOICE_HEARD_STEP_MS), blink_leds);
         return;
     }
     if (ready_steps) {

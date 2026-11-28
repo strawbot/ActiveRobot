@@ -1,0 +1,46 @@
+// voice_cmd.h -- continuous on-device voice-command recognition over the
+// raw PDM bitstream pdm_mic.c captures. See voice_cmd.c's file header for
+// the full pipeline (CIC decimate to 8kHz -> voice_frontend.c's FFT/mel
+// frontend on Core0 -> voice_infer.c's DS-CNN on Core1).
+//
+// Supersedes pdm_melspec.c for this purpose: that module did the same
+// FFT/mel stage (same FFT size, same mel bin count) but at 16kHz and
+// without a trained model behind it -- its own header said as much ("the
+// CNN itself ... is out of scope here"). Now that voice_frontend.c +
+// voice_infer.c + a real trained voice_model_weights.h exist, matched to
+// an 8kHz pipeline, running both would mean two near-identical FFT/mel
+// computations per frame for no benefit -- so pdm_melspec.c (and its
+// melspec-* CLI words) were removed rather than kept alongside this.
+
+#ifndef BOARD_VOICE_CMD_H_
+#define BOARD_VOICE_CMD_H_
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "voice_infer.h" // voice_cmd_t
+
+// Call once, before the first voice_cmd_feed() -- idempotent.
+void voice_cmd_init(void);
+
+// Called by pdm_mic.c's pdm_process_buffer() with each freshly captured
+// raw PDM byte buffer, alongside pdm_dtmf_feed's identical sibling hook.
+// Always active once pdm_mic_init() has run. Decimates to 8kHz PCM, feeds
+// voice_frontend.c's frontend, and dispatches a Core1 inference whenever a
+// full speech window is ready. Prints the result via printers.h as soon
+// as Core1 finishes (this runs on Core0, which owns all CLI/print output;
+// Core1 only ever writes the shared result fields voice_cmd_last() reads).
+void voice_cmd_feed(const uint8_t *buf, int n_bytes);
+
+// Last recognized command and its raw argmax score, regardless of whether
+// it has already been auto-printed. VOICE_CMD_SILENCE / score 0 before
+// anything has ever been recognized.
+void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score);
+
+// On/off switch for voice_cmd_feed's automatic "voice: heard ..." print
+// when the recognized command is SILENCE -- on by default. Ambient noise
+// periodically classified (correctly) as silence can otherwise spam the
+// console over a long session; non-silence results always print
+// regardless of this setting.
+void voice_cmd_set_report_silence(bool on);
+
+#endif // BOARD_VOICE_CMD_H_

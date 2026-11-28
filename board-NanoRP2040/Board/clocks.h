@@ -24,6 +24,15 @@ void blink_dtmf_listening(Long seconds);
 // flash and the normal heartbeat.
 void blink_ready(Long seconds);
 
+// A third independent countdown, 200ms/step -- deliberately between
+// blink_dtmf_listening's 100ms flutter and blink_ready's 400ms blink, so
+// a human watching the single LED can tell "DTMF digit confirmed" apart
+// from "voice command recognized" apart from "ready" by eye. voice_cmd.c
+// calls this on every non-SILENCE recognition, not on every classified
+// window (SILENCE is the common case and would make the LED blink almost
+// continuously, defeating the point).
+void blink_voice_heard(Long seconds);
+
 // True if this boot was caused by the watchdog (Board/clocks.c's
 // pat_dog()/watchdog_enable()) firing, rather than a power cycle or a
 // manual/update/reboot reset. Latched once at boot — see its own comment in

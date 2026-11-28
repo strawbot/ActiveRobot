@@ -35,8 +35,18 @@ static void usb_action(void) {
     later(usb_action);
 }
 
+// Board-agnostic CDC transport bridge (Board/cli_transport_cdc.c) --
+// forward-declared here, same as every other file that later()s them,
+// rather than via a shared header (see that file's own comment on why
+// they're non-static). Named here too so they show up as readable names
+// rather than raw addresses in mstats, same as usb_action below.
+void cdc_rx_action(void);
+void cdc_emit_action(void);
+
 void usb_transport_init(void) {
     tusb_init();
     later(usb_action);
     namedAction(usb_action);
+    namedAction(cdc_rx_action);
+    namedAction(cdc_emit_action);
 }

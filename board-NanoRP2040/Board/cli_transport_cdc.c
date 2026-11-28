@@ -30,6 +30,7 @@
 #include "tusb.h"
 
 #include "cli_transport.h"
+#include "fs_xfer.h"
 
 static void cdc_emit(void);
 static const cli_transport_hw_t cdc_hw = { .emit = cdc_emit, .name = "cdc" };
@@ -81,7 +82,16 @@ void cdc_rx_action(void) {
     uint32_t count = tud_cdc_read(buf, sizeof(buf));
 
     for (uint32_t i = 0; i < count; i++) {
-        cli_transport_rx_byte(&cdc_hw, buf[i]);
+        // While a send/receive (Robot/storage/fs/fs_xfer.c) is in
+        // progress, every byte is YMODEM protocol traffic, not a CLI
+        // keystroke -- divert it there instead of cli_transport_rx_byte's
+        // normal text-command path (keyIn() would otherwise try to
+        // interpret raw binary block data as typed commands).
+        if (fs_xfer_rx_active()) {
+            fs_xfer_rx_byte(buf[i]);
+        } else {
+            cli_transport_rx_byte(&cdc_hw, buf[i]);
+        }
     }
 
     // If more data arrived while we were processing, requeue.

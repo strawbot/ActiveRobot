@@ -30,6 +30,7 @@
 #include "nina_spi.h"
 #include "flash_lockout.h"
 #include "fs_hw_flash.h"
+#include "pdm_mic.h"
 
 void core1_entry(void) {
     cpu_gauge_init(); // core1's own private SysTick -- see cpu_gauge.c
@@ -103,6 +104,15 @@ int main(void) {
     flash_lockout_victim_init();
 
     fs_hw_flash_init(); // Robot/storage/fs, upper 15M of flash -- needs flash_lockout above
+
+    // Starts PDM mic capture (DMA/PIO) unconditionally, so DTMF tone
+    // recognition and voice-command recognition (Board/pdm_dtmf.c,
+    // Board/voice_cmd.c -- both "always running, no start/stop" once this
+    // has run, see pdm_mic.c's pdm_process_buffer()) are listening from
+    // boot, not only after a human first types a pdm-mic/dtmf/voice CLI
+    // word. Every such CLI word still calls pdm_mic_init() too (it's
+    // idempotent) so they keep working if this line is ever removed.
+    pdm_mic_init();
 
     // Note: run() never actually returns once usb_action has run once --
     // see cpu_gauge.h for why core0's gauge is instrumented inside

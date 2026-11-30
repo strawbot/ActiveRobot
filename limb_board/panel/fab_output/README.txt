@@ -147,6 +147,17 @@ BOM format note (per PCBWay's request): originally one row per reference
   now (47 after the first consolidation, -4 dropped bare-pad rows, +1
   from splitting MCP4728 into its two address variants).
 
+BOM format note 2 (PCBWay flagged "number of designators does not match
+  quantity"): the file used to carry two quantity columns, "Qty per
+  board" and "Qty total in panel". The Designators column always lists
+  every instance in the whole panel, so it can only ever equal the
+  *total* figure -- reading it against the *per-board* one (6 limb-board
+  rows show e.g. Qty per board=1 next to a 12-designator list) looks
+  like a mismatch even though both numbers were individually correct.
+  Removed the per-board column; there is now a single "Qty" column
+  (matching PCBWay's own template field name) that always equals
+  len(Designators) exactly -- verified for all 44 rows, 0 mismatches.
+
 Centroid file note:
   Includes the panel-level fiducial and tooling-hole footprints (normal
   -- PnP vision systems use these for alignment) and J3 on every limb

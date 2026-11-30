@@ -6604,7 +6604,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_2x15_P2.54mm_Vertical"
+		(property "Footprint" "Module:Arduino_Nano"
 			(at 100.33 260.35 0)
 			(hide yes)
 			(show_name no)

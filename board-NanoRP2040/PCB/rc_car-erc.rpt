@@ -1,0 +1,57 @@
+ERC report (2026-11-30T00:12:59, Encoding UTF8)
+Report includes: Errors, Warnings, Exclusions
+
+***** Sheet /
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(90.17 mm, 242.57 mm): Label 'NANO_TX1_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(90.17 mm, 245.11 mm): Label 'NANO_RST_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(90.17 mm, 265.43 mm): Label 'NANO_A0_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(90.17 mm, 267.97 mm): Label 'NANO_A2_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(90.17 mm, 270.51 mm): Label 'NANO_A4_SDA_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(90.17 mm, 273.05 mm): Label 'NANO_A6_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(113.03 mm, 242.57 mm): Label 'NANO_RX0_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(113.03 mm, 265.43 mm): Label 'NANO_A1_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(113.03 mm, 267.97 mm): Label 'NANO_A3_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(113.03 mm, 270.51 mm): Label 'NANO_A5_SCL_SPARE'
+[isolated_pin_label]: Label connected to only one pin
+    ; warning
+    @(113.03 mm, 273.05 mm): Label 'NANO_A7_SPARE'
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(205.74 mm, 278.13 mm): Symbol U4 Pin 11 [VCP, Bidirectional, Line]
+    @(314.96 mm, 71.12 mm): Symbol PF9 Pin 1 [Power output, Line]
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(205.74 mm, 280.67 mm): Symbol U4 Pin 3 [AISEN, Bidirectional, Line]
+    @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(205.74 mm, 283.21 mm): Symbol U4 Pin 6 [BISEN, Bidirectional, Line]
+    @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
+
+ ** ERC messages: 14  Errors 0  Warnings 14
+
+ ** Ignored checks:
+    - Global label only appears once in the schematic
+    - Four connection points are joined together
+    - SPICE model issue
+    - Assigned footprint doesn't match footprint filters

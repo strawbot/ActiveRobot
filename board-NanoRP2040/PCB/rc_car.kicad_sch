@@ -6520,7 +6520,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
+		(property "Footprint" "local:SolderPads_1x04_P2.54mm"
 			(at 246.38 290.83 0)
 			(hide yes)
 			(show_name no)
@@ -6604,7 +6604,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Module:Arduino_Nano"
+		(property "Footprint" "local:Arduino_Nano_SMD"
 			(at 100.33 260.35 0)
 			(hide yes)
 			(show_name no)
@@ -8963,7 +8963,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_BarrelJack:BarrelJack_Kycon_KLDX-0202-xC_Horizontal"
+		(property "Footprint" "local:BarrelJack_Kycon_LocPin"
 			(at 100.33 176.53 0)
 			(hide yes)
 			(show_name no)

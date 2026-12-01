@@ -4876,7 +4876,7 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 199.39) (xy 168.91 199.39)
+			(xy 148.59 199.39) (xy 168.91 191.77)
 		)
 		(stroke
 			(width 0)
@@ -7954,6 +7954,277 @@
 				)
 			)
 		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 168.91 195.58 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "3d2a78e5-a86d-4832-b89c-65a4d03b3dc6")
+		(property "Reference" "R12"
+			(at 171.704 195.072 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100 (DW01A VCC filter, matches datasheet reference)"
+			(at 172.72 193.04 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 168.91 195.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 168.91 195.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 168.91 195.58 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "11310a61-42e4-48e6-975c-aaf704ff5e74")
+		)
+		(pin "2"
+			(uuid "20f52a65-b6fc-4051-adb8-3dfdd4009c8b")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R12")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 168.91 179.07 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "fd79b25d-b031-4da6-860e-d9178ec7a4dd")
+		(property "Reference" "C5"
+			(at 171.704 177.982 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "0.1uF (DW01A VCC filter, matches datasheet reference)"
+			(at 172.72 176.53 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+			(at 168.91 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 168.91 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 168.91 179.07 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "675a9da5-06d6-434c-a6a5-858ab549203c")
+		)
+		(pin "2"
+			(uuid "1ff0587f-ecef-43d0-84ff-fece665de93b")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "C5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "U1_VCC"
+		(at 168.91 199.39 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5e4c9da9-a3ed-47f0-87b4-81f48e7a0150")
+	)
+	(label "U1_VCC"
+		(at 168.91 175.26 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "bdc65a36-ede1-4e58-8114-ff926cfe0eb5")
+	)
+	(label "CELL_NEG"
+		(at 168.91 182.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "ed1b1d4c-8ac8-4bbb-ac26-40ab445813f8")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 187.96 195.58 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e8a73257-9194-45d5-b1ca-8cf36064f491")
+		(property "Reference" "PF10"
+			(at 190.5 192.09 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PWR_FLAG"
+			(at 187.96 207.58 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 187.96 195.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 187.96 195.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 187.96 195.58 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "5027cbcf-cc3f-47ce-a682-2a6995ab87db")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "PF10")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "U1_VCC"
+		(at 187.96 195.58 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "8958997b-fc06-4ded-9538-2fa991ddb5f7")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")

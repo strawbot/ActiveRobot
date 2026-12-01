@@ -16,6 +16,20 @@ motor). See board-NanoRP2040/Board/rc_drive.c's file header for the pin
 mapping and interlock behavior, and that commit for the matching
 MOTOR_A/B_IN1/IN2 pin-assignment fix this uncovered.
 
+NOT YET READY FOR AN ASSEMBLY QUOTE: added R12 (100R) + C5 (0.1uF), the
+datasheet's own RC filter on U1(DW01A)'s VCC pin, in the schematic only --
+schematic/ERC verified clean, but the area around U1 on the PCB is
+already packed with 9+ other nets (OD, OC, FET_MID, CELL_NEG, PACK_GND,
+VBATT, SW_NODE, NANO_3V3, CHG_STAT, SW_NODE, SYS_PWR all routed through
+roughly a 20x20mm pocket) with no open space for 2 more 0805 parts and
+their traces -- needs "Update PCB from Schematic" in KiCad to bring
+R12/C5 in as unplaced footprints, then interactive placement/routing,
+the same way the post-autoroute trace-widening pass was done by hand.
+Bare-board gerbers/drill are unaffected (R12/C5 don't exist on the PCB
+yet, so nothing on those layers changed) -- rc_car_BOM.csv already lists
+both, but rc_car_centroid.csv won't have placement data for them until
+that's done; don't send this BOM for an assembly quote until it does.
+
 Verified via `kicad-cli pcb drc --severity-all`: 28 violations, 0 unconnected
 (down from 149 before this pass's net-class/silkscreen cleanup). Every
 remaining violation is accounted for below -- none are copper/electrical

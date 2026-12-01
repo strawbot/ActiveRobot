@@ -1,8 +1,8 @@
 ** Drc report for rc_car.kicad_pcb **
-** Created on 2026-11-30T20:45:54 **
+** Created on 2026-11-30T21:42:12 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 123 DRC violations **
+** Found 121 DRC violations **
 [annular_width]: Annular width (board setup constraints min annular width 0.1000 mm; actual 0.0476 mm)
     Rule: board setup constraints; error
     @(103.9000 mm, 109.0000 mm): PTH pad 1 [DC_IN] of J1
@@ -41,15 +41,7 @@
 [courtyards_overlap]: Courtyards overlap
     Rule: board setup constraints courtyard; error
     @(110.8400 mm, 120.6400 mm): Footprint J2
-    @(100.4000 mm, 119.4000 mm): Footprint J1
-[courtyards_overlap]: Courtyards overlap
-    Rule: board setup constraints courtyard; error
-    @(110.8400 mm, 120.6400 mm): Footprint J2
     @(147.6000 mm, 123.2000 mm): Footprint H2
-[npth_inside_courtyard]: NPTH inside courtyard
-    Local override; error
-    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
-    @(110.8400 mm, 120.6400 mm): Footprint J2
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; warning
     @(101.7000 mm, 100.0000 mm): Segment on Edge.Cuts

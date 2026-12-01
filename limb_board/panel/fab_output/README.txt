@@ -158,6 +158,33 @@ BOM format note 2 (PCBWay flagged "number of designators does not match
   (matching PCBWay's own template field name) that always equals
   len(Designators) exactly -- verified for all 44 rows, 0 mismatches.
 
+BOM format note 3 (PCBWay's 3rd review round -- part-number/package fixes
+  and one missing part number): three BOM rows carried either a generic
+  value with no real manufacturer part, or a part number that doesn't
+  match this design's footprint. PCBWay's reviewer caught all three by
+  naming the actual package their proposed source part uses.
+  - BAT54 (Board_x-D2, SOD-323 footprint): was listed as Nexperia
+    BAT54J,115, which Nexperia's own product page packages as SOD-323F,
+    not SOD-323. Changed to Nexperia BAT54HGWX -- same single-diode
+    Schottky part, same 30V/200mA rating, actually in SOD-323.
+  - MM3Z9V1 on the body board only (Body-D101..D601, SOD-323F
+    footprint): was left generic ("Any industry-standard Zener"), and
+    PCBWay's proposed brand (先科/ST) for a bare MM3Z9V1 is SOD-323, not
+    SOD-323F. Changed to onsemi MM3Z9V1C (SOD-323F, same 5% tolerance
+    class already used for the body board's MM3Z12VC). The *limb* board's
+    MM3Z9V1 (Board_x-D1, SOD-323 footprint) is a separate BOM row and was
+    not touched -- PCBWay's proposed SOD-323 part for that one already
+    matches, no mismatch there.
+  - Fuses (Body-F101..F601, 1206, "1.5A hold"): PCBWay asked for an exact
+    part number instead of a bare value -- had none on file. This fuse is
+    in series with the 20V limb bus (see
+    limb_board/limb_controller/reference/body_controller_modular_brain_2026-11-09.md),
+    and every 1206-package, 1.5A-hold PPTC found from Littelfuse or Bourns
+    tops out around 12V, too low for that rail. Specified LUTE
+    1206L150/24NR (24V, 1.5A hold, 1206, LCSC C20627120) instead -- the
+    only 1206/1.5A-hold part found rated above 20V. Smaller brand than
+    the rest of this BOM; flagged to the customer rather than assumed.
+
 Centroid file note:
   Includes the panel-level fiducial and tooling-hole footprints (normal
   -- PnP vision systems use these for alignment) and J3 on every limb

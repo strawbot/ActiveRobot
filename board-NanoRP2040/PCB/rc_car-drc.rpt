@@ -1,15 +1,11 @@
 ** Drc report for rc_car.kicad_pcb **
-** Created on 2026-11-30T21:42:12 **
+** Created on 2026-12-01T02:46:41 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 121 DRC violations **
+** Found 28 DRC violations **
 [annular_width]: Annular width (board setup constraints min annular width 0.1000 mm; actual 0.0476 mm)
     Rule: board setup constraints; error
     @(103.9000 mm, 109.0000 mm): PTH pad 1 [DC_IN] of J1
-[npth_inside_courtyard]: NPTH inside courtyard
-    Local override; error
-    @(113.4000 mm, 103.0000 mm): NPTH pad of H1
-    @(116.3125 mm, 104.0000 mm): Footprint R3
 [courtyards_overlap]: Courtyards overlap
     Rule: board setup constraints courtyard; error
     @(113.4000 mm, 103.0000 mm): Footprint H1
@@ -42,22 +38,6 @@
     Rule: board setup constraints courtyard; error
     @(110.8400 mm, 120.6400 mm): Footprint J2
     @(147.6000 mm, 123.2000 mm): Footprint H2
-[silk_edge_clearance]: Silkscreen clipped by board edge
-    Rule: board setup constraints silk; warning
-    @(101.7000 mm, 100.0000 mm): Segment on Edge.Cuts
-    @(113.4000 mm, 99.5500 mm): Reference field of H1
-[silk_edge_clearance]: Silkscreen clipped by board edge
-    Rule: board setup constraints silk; warning
-    @(100.0000 mm, 126.0000 mm): Segment on Edge.Cuts
-    @(99.7450 mm, 124.0000 mm): Reference field of BT1
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(147.6700 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(147.6000 mm, 119.7500 mm): Reference field of H2
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(147.6000 mm, 119.7500 mm): Reference field of H2
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
     @(142.4600 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
@@ -68,272 +48,20 @@
     @(149.7400 mm, 118.6000 mm): Segment of SW1 on F.Silkscreen
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
-    @(100.7800 mm, 114.5000 mm): Segment of J1 on F.Silkscreen
-    @(106.9000 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
+    @(100.7800 mm, 115.1500 mm): Segment of J1 on F.Silkscreen
+    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
-    @(106.9000 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
+    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
     @(106.9000 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
-    @(106.9000 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(106.9000 mm, 114.5000 mm): Segment of J1 on F.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
     @(106.9000 mm, 109.5000 mm): Segment of J1 on F.Silkscreen
-    @(106.9000 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
+    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(146.4000 mm, 105.4000 mm): Pad 16 [LED6_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(143.8600 mm, 105.4000 mm): Pad 17 [NANO_3V3] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(141.3200 mm, 105.4000 mm): Pad 18 [<no net>] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(121.0000 mm, 105.4000 mm): Pad 26 [NANO_A7_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(118.4600 mm, 105.4000 mm): Pad 27 [<no net>] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(115.9200 mm, 105.4000 mm): Pad 28 [<no net>] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(113.3800 mm, 105.4000 mm): Pad 29 [PACK_GND] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(131.1600 mm, 105.4000 mm): Pad 22 [NANO_A3_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(128.6200 mm, 105.4000 mm): Pad 23 [NANO_A4_SDA_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(126.0800 mm, 105.4000 mm): Pad 24 [NANO_A5_SCL_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(123.5400 mm, 105.4000 mm): Pad 25 [NANO_A6_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(110.8400 mm, 105.4000 mm): Pad 30 [SYS_5V] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(138.7800 mm, 105.4000 mm): Pad 19 [NANO_A0_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(136.2400 mm, 105.4000 mm): Pad 20 [NANO_A1_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(109.5700 mm, 106.6700 mm): Segment of J2 on F.Silkscreen
-    @(133.7000 mm, 105.4000 mm): Pad 21 [NANO_A2_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(147.6700 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(147.6000 mm, 119.7500 mm): Reference field of H2
-    @(146.4000 mm, 120.6400 mm): Pad 15 [LED5_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 106.6000 mm): PTH pad [<no net>] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(143.8600 mm, 120.6400 mm): Pad 14 [LED4_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(146.4000 mm, 120.6400 mm): Pad 15 [LED5_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(136.2400 mm, 120.6400 mm): Pad 11 [LED1_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(138.7800 mm, 120.6400 mm): Pad 12 [LED2_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(141.3200 mm, 120.6400 mm): Pad 13 [LED3_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(131.1600 mm, 120.6400 mm): Pad 9 [MOTOR_B_IN2] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(133.7000 mm, 120.6400 mm): Pad 10 [HBRIDGE_SLEEP] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(113.3800 mm, 120.6400 mm): Pad 2 [NANO_RX0_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(115.9200 mm, 120.6400 mm): Pad 3 [NANO_RST_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(118.4600 mm, 120.6400 mm): Pad 4 [PACK_GND] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(126.0800 mm, 120.6400 mm): Pad 7 [MOTOR_A_IN2] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(128.6200 mm, 120.6400 mm): Pad 8 [MOTOR_B_IN1] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(121.0000 mm, 120.6400 mm): Pad 5 [CHG_STAT] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(123.5400 mm, 120.6400 mm): Pad 6 [MOTOR_A_IN1] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(143.8600 mm, 120.6400 mm): Pad 14 [LED4_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(146.4000 mm, 120.6400 mm): Pad 15 [LED5_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(136.2400 mm, 120.6400 mm): Pad 11 [LED1_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(138.7800 mm, 120.6400 mm): Pad 12 [LED2_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(141.3200 mm, 120.6400 mm): Pad 13 [LED3_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(131.1600 mm, 120.6400 mm): Pad 9 [MOTOR_B_IN2] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(133.7000 mm, 120.6400 mm): Pad 10 [HBRIDGE_SLEEP] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(113.3800 mm, 120.6400 mm): Pad 2 [NANO_RX0_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(115.9200 mm, 120.6400 mm): Pad 3 [NANO_RST_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(118.4600 mm, 120.6400 mm): Pad 4 [PACK_GND] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(126.0800 mm, 120.6400 mm): Pad 7 [MOTOR_A_IN2] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(128.6200 mm, 120.6400 mm): Pad 8 [MOTOR_B_IN1] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(121.0000 mm, 120.6400 mm): Pad 5 [CHG_STAT] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(123.5400 mm, 120.6400 mm): Pad 6 [MOTOR_A_IN1] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(146.4000 mm, 105.4000 mm): Pad 16 [LED6_DRV] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(143.8600 mm, 105.4000 mm): Pad 17 [NANO_3V3] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(141.3200 mm, 105.4000 mm): Pad 18 [<no net>] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(113.4000 mm, 103.0000 mm): NPTH pad of H1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(121.0000 mm, 105.4000 mm): Pad 26 [NANO_A7_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(118.4600 mm, 105.4000 mm): Pad 27 [<no net>] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(115.9200 mm, 105.4000 mm): Pad 28 [<no net>] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(131.1600 mm, 105.4000 mm): Pad 22 [NANO_A3_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(128.6200 mm, 105.4000 mm): Pad 23 [NANO_A4_SDA_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(126.0800 mm, 105.4000 mm): Pad 24 [NANO_A5_SCL_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(123.5400 mm, 105.4000 mm): Pad 25 [NANO_A6_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(110.8400 mm, 105.4000 mm): Pad 30 [SYS_5V] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(138.7800 mm, 105.4000 mm): Pad 19 [NANO_A0_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(136.2400 mm, 105.4000 mm): Pad 20 [NANO_A1_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(133.7000 mm, 105.4000 mm): Pad 21 [NANO_A2_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 122.0400 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 118.6000 mm): PTH pad [<no net>] of SW1
+    @(142.4600 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
+    @(152.0000 mm, 109.6000 mm): PTH pad 1 [SYS_PWR] of SW1
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(152.8800 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
@@ -348,6 +76,26 @@
     @(152.0000 mm, 115.6000 mm): PTH pad 3 [<no net>] of SW1
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
+    @(147.6700 mm, 118.8900 mm): Segment of J2 on F.Silkscreen
+    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(150.3400 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
+    @(152.0000 mm, 106.6000 mm): PTH pad [<no net>] of SW1
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(150.3400 mm, 122.3900 mm): Segment of J2 on F.Silkscreen
+    @(152.0000 mm, 118.6000 mm): PTH pad [<no net>] of SW1
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(112.1100 mm, 122.3900 mm): Segment of J2 on F.Silkscreen
+    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(150.3400 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
+    @(113.4000 mm, 103.0000 mm): NPTH pad of H1
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
     @(105.7600 mm, 113.0200 mm): Reference field of J2
     @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
 [silk_over_copper]: Silkscreen clipped by solder mask
@@ -356,402 +104,18 @@
     @(102.4000 mm, 112.0000 mm): PTH pad 3 [MOTOR_GND_RET] of J1
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(100.7800 mm, 114.5000 mm): Segment of J1 on F.Silkscreen
-    @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
     @(106.9000 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
     @(103.9000 mm, 109.0000 mm): PTH pad 1 [DC_IN] of J1
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(106.9000 mm, 114.5000 mm): Segment of J1 on F.Silkscreen
+    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
     @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(106.9000 mm, 104.0000 mm): Segment of J2 on F.Silkscreen
-    @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 119.3700 mm): Segment of J2 on F.Silkscreen
-    @(110.8400 mm, 120.6400 mm): Pad 1 [NANO_TX1_SPARE] of J2 on F.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(142.4600 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 109.6000 mm): PTH pad 1 [SYS_PWR] of SW1
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(132.7500 mm, 119.8000 mm): Reference field of R11
-    @(132.7350 mm, 119.5729 mm): Segment of R10 on B.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(125.5350 mm, 119.5729 mm): Segment of R7 on B.Silkscreen
-    @(125.5500 mm, 119.8000 mm): Reference field of R8
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(130.3350 mm, 119.5729 mm): Segment of R9 on B.Silkscreen
-    @(130.3500 mm, 119.8000 mm): Reference field of R10
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(120.6225 mm, 106.0400 mm): Segment of U3 on B.Silkscreen
-    @(120.1125 mm, 105.6500 mm): Reference field of R4
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(119.9125 mm, 109.7200 mm): Reference field of L1
-    @(119.7125 mm, 110.0000 mm): Reference field of U3
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(118.8025 mm, 109.1600 mm): Segment of U3 on B.Silkscreen
-    @(119.9125 mm, 109.7200 mm): Reference field of L1
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(126.2625 mm, 107.2000 mm): Reference field of C2
-    @(127.2125 mm, 107.0000 mm): Reference field of D1
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(127.2125 mm, 107.0000 mm): Reference field of D1
-    @(127.2025 mm, 106.4887 mm): Segment of C2 on B.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(126.3625 mm, 110.5100 mm): Segment of D1 on B.Silkscreen
-    @(126.2625 mm, 107.2000 mm): Reference field of C2
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(127.9350 mm, 119.5729 mm): Segment of R8 on B.Silkscreen
-    @(127.9500 mm, 119.8000 mm): Reference field of R9
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(119.9125 mm, 109.7200 mm): Reference field of L1
-    @(120.6225 mm, 109.1600 mm): Segment of U3 on B.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(123.1350 mm, 119.5729 mm): Segment of R6 on B.Silkscreen
-    @(123.1500 mm, 119.8000 mm): Reference field of R7
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(140.0500 mm, 113.5200 mm): Reference field of C3
-    @(140.7250 mm, 112.6625 mm): Pad 9 [MOTOR_B_IN1] of U4 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(140.0500 mm, 113.5200 mm): Reference field of C3
-    @(140.0750 mm, 112.6625 mm): Pad 10 [MOTOR_B_IN2] of U4 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(140.0500 mm, 113.5200 mm): Reference field of C3
-    @(139.4250 mm, 112.6625 mm): Pad 11 [HBRIDGE_VCP] of U4 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(132.7500 mm, 119.8000 mm): Reference field of R11
-    @(132.0000 mm, 118.8875 mm): Pad 1 [LED5_DRV] of R10 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(127.9500 mm, 119.8000 mm): Reference field of R9
-    @(127.2000 mm, 120.7125 mm): Pad 2 [LED3_OUT] of R8 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(125.5500 mm, 119.8000 mm): Reference field of R8
-    @(124.8000 mm, 118.8875 mm): Pad 1 [LED2_DRV] of R7 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(125.5500 mm, 119.8000 mm): Reference field of R8
-    @(124.8000 mm, 120.7125 mm): Pad 2 [LED2_OUT] of R7 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(130.3500 mm, 119.8000 mm): Reference field of R10
-    @(129.6000 mm, 118.8875 mm): Pad 1 [LED4_DRV] of R9 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(127.9500 mm, 119.8000 mm): Reference field of R9
-    @(127.2000 mm, 118.8875 mm): Pad 1 [LED3_DRV] of R8 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(130.3500 mm, 119.8000 mm): Reference field of R10
-    @(129.6000 mm, 120.7125 mm): Pad 2 [LED4_OUT] of R9 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(132.7500 mm, 119.8000 mm): Reference field of R11
-    @(132.0000 mm, 120.7125 mm): Pad 2 [LED5_OUT] of R10 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(123.1500 mm, 119.8000 mm): Reference field of R7
-    @(122.4000 mm, 120.7125 mm): Pad 2 [LED1_OUT] of R6 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(127.2125 mm, 107.0000 mm): Reference field of D1
-    @(128.1125 mm, 105.7250 mm): Pad 1 [SYS_5V] of C2 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(135.0000 mm, 109.8000 mm): Reference field of U4
-    @(134.4500 mm, 108.9125 mm): Pad 2 [MOTOR_GND_RET] of R5 on B.Cu
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(123.1500 mm, 119.8000 mm): Reference field of R7
-    @(122.4000 mm, 118.8875 mm): Pad 1 [LED1_DRV] of R6 on B.Cu
+    @(134.3500 mm, 110.0000 mm): Reference field of U4
+    @(133.8000 mm, 109.1125 mm): Pad 2 [MOTOR_GND_RET] of R5 on B.Cu
 
-** Found 66 unconnected pads **
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.6375 mm, 115.8000 mm): Pad 1 [SYS_PWR] of C1 on B.Cu
-    @(121.3125 mm, 112.0000 mm): Pad 1 [SYS_PWR] of L1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(120.8500 mm, 106.6500 mm): Pad 4 [SYS_PWR] of U3 on B.Cu
-    @(120.8500 mm, 107.6000 mm): Pad 5 [SYS_PWR] of U3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(121.3125 mm, 112.0000 mm): Pad 1 [SYS_PWR] of L1 on B.Cu
-    @(120.8500 mm, 107.6000 mm): Pad 5 [SYS_PWR] of U3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(138.7750 mm, 112.6625 mm): Pad 12 [SYS_PWR] of U4 on B.Cu
-    @(139.1000 mm, 115.2000 mm): Pad 2 [SYS_PWR] of C3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(138.7750 mm, 112.6625 mm): Pad 12 [SYS_PWR] of U4 on B.Cu
-    @(152.0000 mm, 109.6000 mm): PTH pad 1 [SYS_PWR] of SW1
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(138.7750 mm, 112.6625 mm): Pad 12 [SYS_PWR] of U4 on B.Cu
-    @(121.3125 mm, 112.0000 mm): Pad 1 [SYS_PWR] of L1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(102.1250 mm, 124.0000 mm): PTH pad 1 [VBATT] of BT1
-    @(111.7750 mm, 117.2500 mm): Pad 3 [VBATT] of U2 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(111.7750 mm, 117.2500 mm): Pad 3 [VBATT] of U2 on B.Cu
-    @(114.0500 mm, 112.8000 mm): Pad 5 [VBATT] of U1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(152.0000 mm, 112.6000 mm): PTH pad 2 [VBATT] of SW1
-    @(114.0500 mm, 112.8000 mm): Pad 5 [VBATT] of U1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
-    @(111.7750 mm, 112.8000 mm): Pad 2 [PACK_GND] of U1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(111.7750 mm, 118.2000 mm): Pad 2 [PACK_GND] of U2 on B.Cu
-    @(111.7750 mm, 112.8000 mm): Pad 2 [PACK_GND] of U1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(114.2500 mm, 107.2000 mm): Pad 5 [PACK_GND] of Q1 on B.Cu
-    @(113.3800 mm, 105.4000 mm): Pad 29 [PACK_GND] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(114.2500 mm, 107.2000 mm): Pad 5 [PACK_GND] of Q1 on B.Cu
-    @(111.7750 mm, 112.8000 mm): Pad 2 [PACK_GND] of U1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.5750 mm, 107.6000 mm): Pad 2 [PACK_GND] of U3 on B.Cu
-    @(114.2500 mm, 107.2000 mm): Pad 5 [PACK_GND] of Q1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.5750 mm, 107.6000 mm): Pad 2 [PACK_GND] of U3 on B.Cu
-    @(121.0250 mm, 104.0000 mm): Pad 2 [PACK_GND] of R4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.6250 mm, 119.2000 mm): Pad 2 [PACK_GND] of R1 on B.Cu
-    @(118.4600 mm, 120.6400 mm): Pad 4 [PACK_GND] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.6250 mm, 119.2000 mm): Pad 2 [PACK_GND] of R1 on B.Cu
-    @(121.5875 mm, 115.8000 mm): Pad 2 [PACK_GND] of C1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.6250 mm, 119.2000 mm): Pad 2 [PACK_GND] of R1 on B.Cu
-    @(111.7750 mm, 118.2000 mm): Pad 2 [PACK_GND] of U2 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(128.1125 mm, 108.6750 mm): Pad 2 [PACK_GND] of C2 on B.Cu
-    @(121.0250 mm, 104.0000 mm): Pad 2 [PACK_GND] of R4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(137.4800 mm, 123.8000 mm): PTH pad 7 [PACK_GND] of J4
-    @(128.1125 mm, 108.6750 mm): Pad 2 [PACK_GND] of C2 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(115.0000 mm, 115.6000 mm): Pad 1 [CHG_STAT] of R2 on B.Cu
-    @(111.7750 mm, 119.1500 mm): Pad 1 [CHG_STAT] of U2 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(121.0000 mm, 120.6400 mm): Pad 5 [CHG_STAT] of J2 on F.Cu
-    @(115.0000 mm, 115.6000 mm): Pad 1 [CHG_STAT] of R2 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(123.5400 mm, 120.6400 mm): Pad 6 [MOTOR_A_IN1] of J2 on F.Cu
-    @(136.1750 mm, 112.6625 mm): Pad 16 [MOTOR_A_IN1] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(126.0800 mm, 120.6400 mm): Pad 7 [MOTOR_A_IN2] of J2 on F.Cu
-    @(136.8250 mm, 112.6625 mm): Pad 15 [MOTOR_A_IN2] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(128.6200 mm, 120.6400 mm): Pad 8 [MOTOR_B_IN1] of J2 on F.Cu
-    @(140.7250 mm, 112.6625 mm): Pad 9 [MOTOR_B_IN1] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(131.1600 mm, 120.6400 mm): Pad 9 [MOTOR_B_IN2] of J2 on F.Cu
-    @(140.0750 mm, 112.6625 mm): Pad 10 [MOTOR_B_IN2] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(134.4500 mm, 107.0875 mm): Pad 1 [HBRIDGE_SLEEP] of R5 on B.Cu
-    @(133.7000 mm, 120.6400 mm): Pad 10 [HBRIDGE_SLEEP] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(136.1750 mm, 106.9375 mm): Pad 1 [HBRIDGE_SLEEP] of U4 on B.Cu
-    @(134.4500 mm, 107.0875 mm): Pad 1 [HBRIDGE_SLEEP] of R5 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(122.4000 mm, 118.8875 mm): Pad 1 [LED1_DRV] of R6 on B.Cu
-    @(136.2400 mm, 120.6400 mm): Pad 11 [LED1_DRV] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(124.8000 mm, 118.8875 mm): Pad 1 [LED2_DRV] of R7 on B.Cu
-    @(138.7800 mm, 120.6400 mm): Pad 12 [LED2_DRV] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(127.2000 mm, 118.8875 mm): Pad 1 [LED3_DRV] of R8 on B.Cu
-    @(141.3200 mm, 120.6400 mm): Pad 13 [LED3_DRV] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(129.6000 mm, 118.8875 mm): Pad 1 [LED4_DRV] of R9 on B.Cu
-    @(143.8600 mm, 120.6400 mm): Pad 14 [LED4_DRV] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(132.0000 mm, 118.8875 mm): Pad 1 [LED5_DRV] of R10 on B.Cu
-    @(146.4000 mm, 120.6400 mm): Pad 15 [LED5_DRV] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(134.4000 mm, 118.8875 mm): Pad 1 [LED6_DRV] of R11 on B.Cu
-    @(146.4000 mm, 105.4000 mm): Pad 16 [LED6_DRV] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(116.8250 mm, 115.6000 mm): Pad 2 [NANO_3V3] of R2 on B.Cu
-    @(143.8600 mm, 105.4000 mm): Pad 17 [NANO_3V3] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(115.4000 mm, 104.0000 mm): Pad 1 [SYS_5V] of R3 on B.Cu
-    @(110.8400 mm, 105.4000 mm): Pad 30 [SYS_5V] of J2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(124.7125 mm, 105.0000 mm): Pad 2 [SYS_5V] of D1 on B.Cu
-    @(115.4000 mm, 104.0000 mm): Pad 1 [SYS_5V] of R3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(128.1125 mm, 105.7250 mm): Pad 1 [SYS_5V] of C2 on B.Cu
-    @(124.7125 mm, 105.0000 mm): Pad 2 [SYS_5V] of D1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(103.9000 mm, 109.0000 mm): PTH pad 1 [DC_IN] of J1
-    @(114.0500 mm, 117.2500 mm): Pad 4 [DC_IN] of U2 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(134.4500 mm, 108.9125 mm): Pad 2 [MOTOR_GND_RET] of R5 on B.Cu
-    @(138.1250 mm, 112.6625 mm): Pad 13 [MOTOR_GND_RET] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(134.4500 mm, 108.9125 mm): Pad 2 [MOTOR_GND_RET] of R5 on B.Cu
-    @(102.4000 mm, 112.0000 mm): PTH pad 3 [MOTOR_GND_RET] of J1
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(137.2000 mm, 115.2000 mm): Pad 2 [MOTOR_GND_RET] of C4 on B.Cu
-    @(138.1250 mm, 112.6625 mm): Pad 13 [MOTOR_GND_RET] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(137.4750 mm, 106.9375 mm): Pad 3 [MOTOR_GND_RET] of U4 on B.Cu
-    @(134.4500 mm, 108.9125 mm): Pad 2 [MOTOR_GND_RET] of R5 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(139.4250 mm, 106.9375 mm): Pad 6 [MOTOR_GND_RET] of U4 on B.Cu
-    @(137.4750 mm, 106.9375 mm): Pad 3 [MOTOR_GND_RET] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(133.4300 mm, 102.0000 mm): PTH pad 1 [MOTOR_A_T1] of J3
-    @(136.8250 mm, 106.9375 mm): Pad 2 [MOTOR_A_T1] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(135.9700 mm, 102.0000 mm): PTH pad 2 [MOTOR_A_T2] of J3
-    @(138.1250 mm, 106.9375 mm): Pad 4 [MOTOR_A_T2] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(138.5100 mm, 102.0000 mm): PTH pad 3 [MOTOR_B_T1] of J3
-    @(140.0750 mm, 106.9375 mm): Pad 7 [MOTOR_B_T1] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(138.7750 mm, 106.9375 mm): Pad 5 [MOTOR_B_T2] of U4 on B.Cu
-    @(141.0500 mm, 102.0000 mm): PTH pad 4 [MOTOR_B_T2] of J3
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(111.7750 mm, 113.7500 mm): Pad 1 [OD] of U1 on B.Cu
-    @(111.9750 mm, 107.2000 mm): Pad 2 [OD] of Q1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(111.7750 mm, 111.8500 mm): Pad 3 [OC] of U1 on B.Cu
-    @(114.2500 mm, 106.2500 mm): Pad 4 [OC] of Q1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(104.6650 mm, 124.0000 mm): PTH pad 2 [CELL_NEG] of BT1
-    @(114.0500 mm, 113.7500 mm): Pad 6 [CELL_NEG] of U1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(114.0500 mm, 113.7500 mm): Pad 6 [CELL_NEG] of U1 on B.Cu
-    @(114.2500 mm, 108.1500 mm): Pad 6 [CELL_NEG] of Q1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.5750 mm, 106.6500 mm): Pad 3 [FB_NODE] of U3 on B.Cu
-    @(119.2000 mm, 104.0000 mm): Pad 1 [FB_NODE] of R4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(119.2000 mm, 104.0000 mm): Pad 1 [FB_NODE] of R4 on B.Cu
-    @(117.2250 mm, 104.0000 mm): Pad 2 [FB_NODE] of R3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(139.4250 mm, 112.6625 mm): Pad 11 [HBRIDGE_VCP] of U4 on B.Cu
-    @(141.0000 mm, 115.2000 mm): Pad 1 [HBRIDGE_VCP] of C3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(135.3000 mm, 115.2000 mm): Pad 1 [HBRIDGE_VINT] of C4 on B.Cu
-    @(137.4750 mm, 112.6625 mm): Pad 14 [HBRIDGE_VINT] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(114.0500 mm, 119.1500 mm): Pad 5 [CHG_PROG] of U2 on B.Cu
-    @(116.8000 mm, 119.2000 mm): Pad 1 [CHG_PROG] of R1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(122.2400 mm, 123.8000 mm): PTH pad 1 [LED1_OUT] of J4
-    @(122.4000 mm, 120.7125 mm): Pad 2 [LED1_OUT] of R6 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(124.7800 mm, 123.8000 mm): PTH pad 2 [LED2_OUT] of J4
-    @(124.8000 mm, 120.7125 mm): Pad 2 [LED2_OUT] of R7 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(127.2000 mm, 120.7125 mm): Pad 2 [LED3_OUT] of R8 on B.Cu
-    @(127.3200 mm, 123.8000 mm): PTH pad 3 [LED3_OUT] of J4
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(129.6000 mm, 120.7125 mm): Pad 2 [LED4_OUT] of R9 on B.Cu
-    @(129.8600 mm, 123.8000 mm): PTH pad 4 [LED4_OUT] of J4
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(132.0000 mm, 120.7125 mm): Pad 2 [LED5_OUT] of R10 on B.Cu
-    @(132.4000 mm, 123.8000 mm): PTH pad 5 [LED5_OUT] of J4
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(134.4000 mm, 120.7125 mm): Pad 2 [LED6_OUT] of R11 on B.Cu
-    @(134.9400 mm, 123.8000 mm): PTH pad 6 [LED6_OUT] of J4
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(118.5750 mm, 108.5500 mm): Pad 1 [SW_NODE] of U3 on B.Cu
-    @(118.5125 mm, 112.0000 mm): Pad 2 [SW_NODE] of L1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(124.7125 mm, 109.0000 mm): Pad 1 [SW_NODE] of D1 on B.Cu
-    @(118.5750 mm, 108.5500 mm): Pad 1 [SW_NODE] of U3 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(111.9750 mm, 106.2500 mm): Pad 3 [FET_MID] of Q1 on B.Cu
-    @(111.9750 mm, 108.1500 mm): Pad 1 [FET_MID] of Q1 on B.Cu
+** Found 0 unconnected pads **
 
 ** Found 0 Footprint errors **
 

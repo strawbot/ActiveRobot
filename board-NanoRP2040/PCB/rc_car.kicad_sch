@@ -4443,65 +4443,65 @@
 		)
 	)
 	(junction
-		(at 212.09 203.2)
+		(at 205.74 162.56)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "1a4790ee-789e-4172-b920-90e387499d25")
 	)
 	(junction
-		(at 179.07 214.63)
+		(at 172.72 173.99)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "2d6ccbe8-48fc-43c3-9dac-b998d88c08a5")
 	)
 	(junction
-		(at 179.07 203.2)
+		(at 172.72 162.56)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "49663247-09c2-4975-b308-2c6c552521ef")
 	)
 	(junction
-		(at 199.39 203.2)
+		(at 193.04 162.56)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "744e5d9d-c1dc-45d0-8ae8-8f70c9744a98")
 	)
 	(junction
-		(at 167.64 165.1)
+		(at 195.58 204.47)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "8b47caf6-c9e7-428b-83cc-a1bbd1723c3f")
+	)
+	(junction
+		(at 148.59 199.39)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "9fdcac03-ac3a-4ee7-adff-0331d6e03daf")
 	)
 	(junction
-		(at 154.94 187.96)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "a734d182-bbeb-4124-8cda-4a969d164bb8")
-	)
-	(junction
-		(at 212.09 214.63)
+		(at 205.74 173.99)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "c96d9bbe-e252-4b8b-b5ab-440333c397dd")
 	)
 	(junction
-		(at 179.07 209.55)
+		(at 172.72 168.91)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "cadda7c3-beed-43d5-b0dd-a76b21b635b8")
 	)
 	(junction
-		(at 189.23 170.18)
+		(at 175.26 204.47)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "e10b44e7-9579-46dc-bed7-b3becbd2d7cd")
+		(uuid "d2dbc3d9-051e-4099-bfe5-96bfcf92d9bc")
 	)
 	(no_connect
 		(at 107.95 275.59)
 		(uuid "32f93bf3-9538-471b-b671-d93424694113")
 	)
 	(no_connect
-		(at 168.91 208.28)
+		(at 162.56 167.64)
 		(uuid "376d201c-cfaf-4d0e-9181-66cdd031c6a4")
 	)
 	(no_connect
@@ -4513,11 +4513,11 @@
 		(uuid "7d32e770-b858-4c4c-9ef6-27227dba50fd")
 	)
 	(no_connect
-		(at 214.63 165.1)
+		(at 195.58 199.39)
 		(uuid "862b93ee-2bb3-4088-a4ac-a4a9c30743fa")
 	)
 	(no_connect
-		(at 195.58 212.09)
+		(at 189.23 171.45)
 		(uuid "8d5234e3-0600-4feb-89fc-1cef5b06d740")
 	)
 	(no_connect
@@ -4526,7 +4526,7 @@
 	)
 	(wire
 		(pts
-			(xy 107.95 179.07) (xy 113.03 179.07)
+			(xy 101.6 190.5) (xy 106.68 190.5)
 		)
 		(stroke
 			(width 0)
@@ -4556,37 +4556,17 @@
 	)
 	(wire
 		(pts
-			(xy 154.94 165.1) (xy 154.94 205.74)
+			(xy 195.58 204.47) (xy 195.58 217.17)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "12923c0f-3b12-487d-bb06-ae8f32786871")
+		(uuid "143646ad-6ea9-4c69-a1a4-2afb42d3f4c4")
 	)
 	(wire
 		(pts
-			(xy 120.65 313.69) (xy 120.65 312.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "13df8d0f-8a7e-4ecf-a31e-edb515b29f94")
-	)
-	(wire
-		(pts
-			(xy 219.71 185.42) (xy 219.71 189.23)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "14844fb7-c3dc-4180-84f3-fcacbda03793")
-	)
-	(wire
-		(pts
-			(xy 129.54 173.99) (xy 129.54 182.88)
+			(xy 123.19 185.42) (xy 123.19 194.31)
 		)
 		(stroke
 			(width 0)
@@ -4596,7 +4576,17 @@
 	)
 	(wire
 		(pts
-			(xy 114.3 194.31) (xy 114.3 193.04)
+			(xy 116.84 297.18) (xy 124.46 297.18)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "17a5eaff-baa8-49db-81cb-0e1a2642d91b")
+	)
+	(wire
+		(pts
+			(xy 107.95 205.74) (xy 107.95 204.47)
 		)
 		(stroke
 			(width 0)
@@ -4616,7 +4606,7 @@
 	)
 	(wire
 		(pts
-			(xy 198.12 214.63) (xy 212.09 214.63)
+			(xy 191.77 173.99) (xy 205.74 173.99)
 		)
 		(stroke
 			(width 0)
@@ -4626,27 +4616,7 @@
 	)
 	(wire
 		(pts
-			(xy 214.63 170.18) (xy 219.71 170.18)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "214898c6-761f-4244-839c-b2d15d26e9e3")
-	)
-	(wire
-		(pts
-			(xy 210.82 228.6) (xy 212.09 228.6)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "25dc7bc7-f8f1-40af-961f-751d74e4b709")
-	)
-	(wire
-		(pts
-			(xy 147.32 193.04) (xy 139.7 193.04)
+			(xy 140.97 204.47) (xy 133.35 204.47)
 		)
 		(stroke
 			(width 0)
@@ -4663,16 +4633,6 @@
 			(type default)
 		)
 		(uuid "2a06ad42-a278-4a79-8c0b-5e37564c5be3")
-	)
-	(wire
-		(pts
-			(xy 189.23 189.23) (xy 189.23 185.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2a70a0bb-65ce-4db9-b64c-27caf99c9b95")
 	)
 	(wire
 		(pts
@@ -4696,7 +4656,7 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 228.6) (xy 212.09 224.79)
+			(xy 205.74 184.15) (xy 205.74 189.23)
 		)
 		(stroke
 			(width 0)
@@ -4736,17 +4696,7 @@
 	)
 	(wire
 		(pts
-			(xy 246.38 203.2) (xy 212.09 203.2)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "385796e8-f282-439c-9421-7e418618af6e")
-	)
-	(wire
-		(pts
-			(xy 107.95 176.53) (xy 113.03 176.53)
+			(xy 101.6 187.96) (xy 106.68 187.96)
 		)
 		(stroke
 			(width 0)
@@ -4786,7 +4736,7 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 203.2) (xy 212.09 203.2)
+			(xy 201.93 162.56) (xy 218.44 162.56)
 		)
 		(stroke
 			(width 0)
@@ -4806,7 +4756,7 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 198.12) (xy 129.54 207.01)
+			(xy 123.19 209.55) (xy 123.19 218.44)
 		)
 		(stroke
 			(width 0)
@@ -4826,7 +4776,7 @@
 	)
 	(wire
 		(pts
-			(xy 107.95 173.99) (xy 129.54 173.99)
+			(xy 101.6 185.42) (xy 123.19 185.42)
 		)
 		(stroke
 			(width 0)
@@ -4876,17 +4826,7 @@
 	)
 	(wire
 		(pts
-			(xy 219.71 189.23) (xy 189.23 189.23)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "66258639-016e-427d-8d43-eca8e6f97027")
-	)
-	(wire
-		(pts
-			(xy 147.32 193.04) (xy 147.32 194.31)
+			(xy 140.97 204.47) (xy 140.97 205.74)
 		)
 		(stroke
 			(width 0)
@@ -4896,7 +4836,7 @@
 	)
 	(wire
 		(pts
-			(xy 154.94 205.74) (xy 158.75 205.74)
+			(xy 148.59 165.1) (xy 152.4 165.1)
 		)
 		(stroke
 			(width 0)
@@ -4926,7 +4866,7 @@
 	)
 	(wire
 		(pts
-			(xy 198.12 209.55) (xy 199.39 209.55)
+			(xy 191.77 168.91) (xy 193.04 168.91)
 		)
 		(stroke
 			(width 0)
@@ -4936,7 +4876,7 @@
 	)
 	(wire
 		(pts
-			(xy 167.64 165.1) (xy 194.31 165.1)
+			(xy 148.59 199.39) (xy 175.26 199.39)
 		)
 		(stroke
 			(width 0)
@@ -4956,7 +4896,7 @@
 	)
 	(wire
 		(pts
-			(xy 179.07 203.2) (xy 179.07 209.55)
+			(xy 172.72 162.56) (xy 172.72 168.91)
 		)
 		(stroke
 			(width 0)
@@ -4966,7 +4906,7 @@
 	)
 	(wire
 		(pts
-			(xy 182.88 209.55) (xy 179.07 209.55)
+			(xy 176.53 168.91) (xy 172.72 168.91)
 		)
 		(stroke
 			(width 0)
@@ -4986,7 +4926,7 @@
 	)
 	(wire
 		(pts
-			(xy 179.07 227.33) (xy 179.07 229.87)
+			(xy 172.72 186.69) (xy 172.72 189.23)
 		)
 		(stroke
 			(width 0)
@@ -5006,7 +4946,7 @@
 	)
 	(wire
 		(pts
-			(xy 170.18 170.18) (xy 189.23 170.18)
+			(xy 151.13 204.47) (xy 175.26 204.47)
 		)
 		(stroke
 			(width 0)
@@ -5016,17 +4956,7 @@
 	)
 	(wire
 		(pts
-			(xy 189.23 170.18) (xy 194.31 170.18)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "87604842-801a-4a3f-9f33-82b74a85211b")
-	)
-	(wire
-		(pts
-			(xy 194.31 203.2) (xy 199.39 203.2)
+			(xy 187.96 162.56) (xy 193.04 162.56)
 		)
 		(stroke
 			(width 0)
@@ -5046,16 +4976,6 @@
 	)
 	(wire
 		(pts
-			(xy 210.82 228.6) (xy 210.82 229.87)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8ecbfdb1-f80e-41bd-af23-2862b9fa5a69")
-	)
-	(wire
-		(pts
 			(xy 135.89 71.12) (xy 135.89 76.2)
 		)
 		(stroke
@@ -5066,27 +4986,7 @@
 	)
 	(wire
 		(pts
-			(xy 219.71 175.26) (xy 219.71 170.18)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "9075ce8e-c781-4705-839e-6e05ab352292")
-	)
-	(wire
-		(pts
-			(xy 196.85 180.34) (xy 201.93 180.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "921425dc-adee-4ce4-8c85-6d68023c2fca")
-	)
-	(wire
-		(pts
-			(xy 212.09 205.74) (xy 212.09 203.2)
+			(xy 205.74 165.1) (xy 205.74 162.56)
 		)
 		(stroke
 			(width 0)
@@ -5096,23 +4996,33 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 175.26) (xy 207.01 180.34)
+			(xy 196.85 204.47) (xy 195.58 204.47)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "95595a2b-3674-4381-94d6-911df51103f3")
+		(uuid "93d6871b-7969-4904-bfe0-665e5a389a7e")
 	)
 	(wire
 		(pts
-			(xy 114.3 201.93) (xy 114.3 207.01)
+			(xy 107.95 213.36) (xy 107.95 218.44)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "98532122-637b-4b6d-bb52-c1605f9bcfab")
+	)
+	(wire
+		(pts
+			(xy 182.88 209.55) (xy 180.34 209.55)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9e7715c5-3bc0-49ac-a889-ded3cd36052f")
 	)
 	(wire
 		(pts
@@ -5126,7 +5036,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 201.93) (xy 147.32 205.74)
+			(xy 140.97 213.36) (xy 140.97 217.17)
 		)
 		(stroke
 			(width 0)
@@ -5146,7 +5056,7 @@
 	)
 	(wire
 		(pts
-			(xy 199.39 203.2) (xy 199.39 209.55)
+			(xy 193.04 162.56) (xy 193.04 168.91)
 		)
 		(stroke
 			(width 0)
@@ -5216,7 +5126,7 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 217.17) (xy 212.09 214.63)
+			(xy 205.74 176.53) (xy 205.74 173.99)
 		)
 		(stroke
 			(width 0)
@@ -5226,17 +5136,7 @@
 	)
 	(wire
 		(pts
-			(xy 201.93 175.26) (xy 201.93 180.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "afd02b33-98fe-42f2-8411-dde4a0d86716")
-	)
-	(wire
-		(pts
-			(xy 246.38 224.79) (xy 246.38 229.87)
+			(xy 218.44 179.07) (xy 218.44 189.23)
 		)
 		(stroke
 			(width 0)
@@ -5246,7 +5146,7 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 213.36) (xy 212.09 214.63)
+			(xy 205.74 172.72) (xy 205.74 173.99)
 		)
 		(stroke
 			(width 0)
@@ -5256,7 +5156,7 @@
 	)
 	(wire
 		(pts
-			(xy 179.07 209.55) (xy 179.07 214.63)
+			(xy 172.72 168.91) (xy 172.72 173.99)
 		)
 		(stroke
 			(width 0)
@@ -5346,16 +5246,6 @@
 	)
 	(wire
 		(pts
-			(xy 189.23 170.18) (xy 189.23 175.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c3eaff28-21b1-4e8d-b7e2-fb3f9b1e19b6")
-	)
-	(wire
-		(pts
 			(xy 107.95 242.57) (xy 113.03 242.57)
 		)
 		(stroke
@@ -5376,7 +5266,7 @@
 	)
 	(wire
 		(pts
-			(xy 168.91 203.2) (xy 179.07 203.2)
+			(xy 162.56 162.56) (xy 172.72 162.56)
 		)
 		(stroke
 			(width 0)
@@ -5406,7 +5296,17 @@
 	)
 	(wire
 		(pts
-			(xy 119.38 193.04) (xy 114.3 193.04)
+			(xy 175.26 217.17) (xy 175.26 204.47)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cd6bd6d1-0e25-4400-b3d8-ef993500b276")
+	)
+	(wire
+		(pts
+			(xy 113.03 204.47) (xy 107.95 204.47)
 		)
 		(stroke
 			(width 0)
@@ -5423,16 +5323,6 @@
 			(type default)
 		)
 		(uuid "cf1b7d9e-1dc8-47a1-ad65-e8781f02f307")
-	)
-	(wire
-		(pts
-			(xy 212.09 180.34) (xy 207.01 180.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "cfa3c28e-2271-4e46-a16d-fcbe09e8f4a7")
 	)
 	(wire
 		(pts
@@ -5486,7 +5376,7 @@
 	)
 	(wire
 		(pts
-			(xy 179.07 203.2) (xy 186.69 203.2)
+			(xy 172.72 162.56) (xy 180.34 162.56)
 		)
 		(stroke
 			(width 0)
@@ -5516,17 +5406,7 @@
 	)
 	(wire
 		(pts
-			(xy 120.65 313.69) (xy 119.38 313.69)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "df681c39-7877-4740-b4eb-68894a0a0c45")
-	)
-	(wire
-		(pts
-			(xy 246.38 217.17) (xy 246.38 203.2)
+			(xy 218.44 171.45) (xy 218.44 162.56)
 		)
 		(stroke
 			(width 0)
@@ -5546,16 +5426,6 @@
 	)
 	(wire
 		(pts
-			(xy 154.94 165.1) (xy 167.64 165.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e63f50a2-2e8a-4bd0-b6ec-6cc80914f0e0")
-	)
-	(wire
-		(pts
 			(xy 205.74 295.91) (xy 200.66 295.91)
 		)
 		(stroke
@@ -5566,7 +5436,7 @@
 	)
 	(wire
 		(pts
-			(xy 182.88 214.63) (xy 179.07 214.63)
+			(xy 176.53 173.99) (xy 172.72 173.99)
 		)
 		(stroke
 			(width 0)
@@ -5576,7 +5446,7 @@
 	)
 	(wire
 		(pts
-			(xy 190.5 219.71) (xy 190.5 229.87)
+			(xy 184.15 179.07) (xy 184.15 189.23)
 		)
 		(stroke
 			(width 0)
@@ -5586,7 +5456,7 @@
 	)
 	(wire
 		(pts
-			(xy 179.07 219.71) (xy 179.07 214.63)
+			(xy 172.72 179.07) (xy 172.72 173.99)
 		)
 		(stroke
 			(width 0)
@@ -5596,7 +5466,7 @@
 	)
 	(wire
 		(pts
-			(xy 154.94 187.96) (xy 139.7 187.96)
+			(xy 148.59 199.39) (xy 133.35 199.39)
 		)
 		(stroke
 			(width 0)
@@ -5606,7 +5476,17 @@
 	)
 	(wire
 		(pts
-			(xy 167.64 165.1) (xy 167.64 170.18)
+			(xy 187.96 209.55) (xy 190.5 209.55)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f4315de5-4133-4621-80c4-37655b733ac0")
+	)
+	(wire
+		(pts
+			(xy 148.59 165.1) (xy 148.59 204.47)
 		)
 		(stroke
 			(width 0)
@@ -5616,7 +5496,7 @@
 	)
 	(wire
 		(pts
-			(xy 200.66 203.2) (xy 199.39 203.2)
+			(xy 194.31 162.56) (xy 193.04 162.56)
 		)
 		(stroke
 			(width 0)
@@ -5633,16 +5513,6 @@
 			(type default)
 		)
 		(uuid "fae16e87-2f40-41e5-b16d-2f2a125d6220")
-	)
-	(wire
-		(pts
-			(xy 120.65 312.42) (xy 124.46 312.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "fe308588-bb80-4147-8d66-cd950e24438d")
 	)
 	(wire
 		(pts
@@ -5674,6 +5544,16 @@
 		)
 		(uuid "0972dea9-9132-4826-abaf-a8e31b066794")
 	)
+	(label "PACK_GND"
+		(at 116.84 297.18 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "137b8092-7bba-4126-86c8-0637ccb33345")
+	)
 	(label "LED2_DRV"
 		(at 113.03 255.27 0)
 		(effects
@@ -5693,6 +5573,16 @@
 			(justify left bottom)
 		)
 		(uuid "191b1b22-18af-4b95-920b-b612e88a3e2c")
+	)
+	(label "LED1_DRV"
+		(at 116.84 299.72 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "1ba0d3e0-e910-46b8-9212-374753b6bb45")
 	)
 	(label "NANO_A7_SPARE"
 		(at 113.03 273.05 0)
@@ -5735,7 +5625,7 @@
 		(uuid "2b5756c1-ff95-4d32-afd8-85e32756e97e")
 	)
 	(label "PACK_GND"
-		(at 210.82 229.87 0)
+		(at 205.74 189.23 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5765,7 +5655,7 @@
 		(uuid "33c964fe-d7fc-4017-8f6f-50fc913550ae")
 	)
 	(label "PACK_GND"
-		(at 179.07 229.87 0)
+		(at 172.72 189.23 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5773,16 +5663,6 @@
 			(justify left bottom)
 		)
 		(uuid "37efef5b-bbd0-43d0-87ff-59cf8e3ddc92")
-	)
-	(label "PACK_GND"
-		(at 119.38 313.69 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "3f9ea0db-7356-44a3-b27f-35dc80edeecc")
 	)
 	(label "NANO_A1_SPARE"
 		(at 113.03 265.43 0)
@@ -5795,7 +5675,7 @@
 		(uuid "42195f70-bbfb-4b20-879f-1dfab2b3455e")
 	)
 	(label "PACK_GND"
-		(at 114.3 207.01 180)
+		(at 107.95 218.44 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5825,7 +5705,7 @@
 		(uuid "48250f51-ce6c-4369-a801-2d640bca118d")
 	)
 	(label "PACK_GND"
-		(at 129.54 207.01 180)
+		(at 123.19 218.44 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5835,7 +5715,7 @@
 		(uuid "49db7416-9ab4-44ac-a1c8-166b05ae8d93")
 	)
 	(label "SYS_5V"
-		(at 246.38 203.2 0)
+		(at 218.44 162.56 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5855,7 +5735,7 @@
 		(uuid "53381e92-3a08-4372-8200-eb1c31859d8e")
 	)
 	(label "PACK_GND"
-		(at 190.5 229.87 0)
+		(at 184.15 189.23 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5865,7 +5745,7 @@
 		(uuid "59ca4515-afff-45e8-aabe-942c4d1e99f5")
 	)
 	(label "MOTOR_GND_RET"
-		(at 113.03 176.53 0)
+		(at 106.68 187.96 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5884,6 +5764,16 @@
 		)
 		(uuid "5db5014d-8213-426d-a926-d42c9924efdc")
 	)
+	(label "LED3_DRV"
+		(at 116.84 304.8 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "61b448a7-82a0-407e-9530-5e2e86f2de06")
+	)
 	(label "NANO_RX0_SPARE"
 		(at 113.03 242.57 0)
 		(effects
@@ -5893,16 +5783,6 @@
 			(justify left bottom)
 		)
 		(uuid "6202e089-a6fb-4425-999f-17ba0bde0763")
-	)
-	(label "LED1_DRV"
-		(at 116.84 297.18 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "633cc030-bf7c-4d7f-86ac-f55d0a93595c")
 	)
 	(label "PACK_GND"
 		(at 113.03 245.11 0)
@@ -5915,7 +5795,7 @@
 		(uuid "65005ffb-da15-4e34-a226-9a37f2fd2372")
 	)
 	(label "PACK_GND"
-		(at 219.71 170.18 0)
+		(at 196.85 204.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5944,8 +5824,18 @@
 		)
 		(uuid "694629a4-eaa3-43a7-8be1-bfb1fc536c84")
 	)
+	(label "LED2_DRV"
+		(at 116.84 302.26 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "6a147121-7e3d-46e8-9e8f-c4937f86dcb7")
+	)
 	(label "CHG_STAT"
-		(at 142.24 193.04 0)
+		(at 135.89 204.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5954,18 +5844,8 @@
 		)
 		(uuid "6b21d136-97d7-45bf-8bfd-94733e1b42f3")
 	)
-	(label "LED5_DRV"
-		(at 116.84 307.34 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "6de48cfa-ee48-4eee-8530-f7442d079930")
-	)
 	(label "PACK_GND"
-		(at 113.03 179.07 0)
+		(at 106.68 190.5 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5973,16 +5853,6 @@
 			(justify left bottom)
 		)
 		(uuid "72dec7c4-cf86-409f-8da9-2d5a2b4c296e")
-	)
-	(label "LED4_DRV"
-		(at 116.84 304.8 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "74d7951f-33e7-4e67-8df0-29396cf52018")
 	)
 	(label "MOTOR_A_IN2"
 		(at 200.66 290.83 180)
@@ -6005,7 +5875,7 @@
 		(uuid "7cac0309-7e5c-4082-ab6c-9ed7bb902df5")
 	)
 	(label "CELL_NEG"
-		(at 170.18 170.18 0)
+		(at 151.13 204.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6025,7 +5895,7 @@
 		(uuid "7e6db505-db7e-46b4-980b-1d214b48b151")
 	)
 	(label "SYS_PWR"
-		(at 170.18 203.2 0)
+		(at 163.83 162.56 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6055,7 +5925,7 @@
 		(uuid "8b661463-e9df-4644-a422-f854564b5f89")
 	)
 	(label "PACK_GND"
-		(at 246.38 229.87 0)
+		(at 218.44 189.23 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6063,16 +5933,6 @@
 			(justify left bottom)
 		)
 		(uuid "94b3af64-7e43-45db-bdf0-a3f9b8c81d23")
-	)
-	(label "LED6_DRV"
-		(at 116.84 309.88 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "979d574b-0b5a-4a9a-b1fc-209652d92922")
 	)
 	(label "HBRIDGE_VINT"
 		(at 285.75 76.2 0)
@@ -6083,16 +5943,6 @@
 			(justify left bottom)
 		)
 		(uuid "97cd6e0c-799d-4f11-b426-db1ac6ec09b5")
-	)
-	(label "LED2_DRV"
-		(at 116.84 299.72 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "998a0032-57ad-474b-8386-66682009e64e")
 	)
 	(label "MOTOR_GND_RET"
 		(at 200.66 280.67 180)
@@ -6113,6 +5963,16 @@
 			(justify right bottom)
 		)
 		(uuid "a7f11996-5907-4a33-9883-050ba325c9b0")
+	)
+	(label "LED6_DRV"
+		(at 116.84 312.42 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a9ab2af6-85b2-41ca-98ba-180380118989")
 	)
 	(label "NANO_A2_SPARE"
 		(at 90.17 267.97 180)
@@ -6143,6 +6003,16 @@
 			(justify left bottom)
 		)
 		(uuid "b5e4ce08-1fe6-4d7b-ac31-2f1dfb420190")
+	)
+	(label "LED5_DRV"
+		(at 116.84 309.88 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "b6e3b4ea-18ea-464d-b33f-6569f85da034")
 	)
 	(label "LED5_DRV"
 		(at 90.17 260.35 180)
@@ -6185,7 +6055,7 @@
 		(uuid "bbfa7d86-5670-4f56-9116-37c0ecff7765")
 	)
 	(label "VBATT"
-		(at 167.64 165.1 0)
+		(at 148.59 199.39 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6223,16 +6093,6 @@
 			(justify right bottom)
 		)
 		(uuid "c01f233c-9740-4b23-8be3-a12f5be12d26")
-	)
-	(label "LED3_DRV"
-		(at 116.84 302.26 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "c0631022-f64f-4174-8951-15009244369d")
 	)
 	(label "CELL_NEG"
 		(at 255.27 76.2 0)
@@ -6325,7 +6185,7 @@
 		(uuid "dcde91d9-9e71-4ecc-bdbb-3693192dc818")
 	)
 	(label "DC_IN"
-		(at 110.49 173.99 0)
+		(at 104.14 185.42 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6333,6 +6193,16 @@
 			(justify left bottom)
 		)
 		(uuid "e3f7beea-4154-4dd7-95c0-009286e277c3")
+	)
+	(label "LED4_DRV"
+		(at 116.84 307.34 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e69173b3-3ea2-4cdc-933c-a825e92298ef")
 	)
 	(label "NANO_A5_SCL_SPARE"
 		(at 113.03 270.51 0)
@@ -6345,7 +6215,7 @@
 		(uuid "e9d27b25-6fd8-4e18-9185-79675c539fc6")
 	)
 	(label "NANO_3V3"
-		(at 147.32 205.74 180)
+		(at 140.97 217.17 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6737,17 +6607,18 @@
 	)
 	(symbol
 		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
-		(at 217.17 180.34 0)
-		(unit 2)
+		(at 180.34 214.63 90)
+		(mirror x)
+		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "0f9e5dea-3abb-469b-bfe1-ab03f19d7612")
+		(uuid "179b96dc-8453-4182-a974-6f8375b44f77")
 		(property "Reference" "Q1"
-			(at 215.9 175.768 0)
+			(at 177.8 212.598 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6757,7 +6628,7 @@
 			)
 		)
 		(property "Value" "FS8205A"
-			(at 213.106 183.896 0)
+			(at 180.848 220.726 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6767,7 +6638,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 217.17 180.34 0)
+			(at 180.34 214.63 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6778,7 +6649,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 217.17 180.34 0)
+			(at 180.34 214.63 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6789,7 +6660,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 217.17 180.34 0)
+			(at 180.34 214.63 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6799,35 +6670,35 @@
 			)
 		)
 		(pin "1"
-			(uuid "0ca0f46c-2be3-49ab-85e4-588960616364")
+			(uuid "07ef71dc-24f5-4505-9ed8-b8d43ed18c44")
 		)
 		(pin "2"
-			(uuid "31667fc3-bb5c-4562-b433-dcb98d9e2c9e")
+			(uuid "c5a4dcda-e4fb-4ddf-b67e-97f6b3f979a8")
 		)
 		(pin "6"
-			(uuid "f9f038da-a829-494c-87d1-301e3cd96963")
+			(uuid "c6e87028-0e84-4f05-84d8-af83bdd7053e")
 		)
 		(pin "3"
-			(uuid "a4e8f4bb-0ed0-4990-a4bb-6a5ef824f0aa")
+			(uuid "c8662207-404a-44aa-bddc-74b6d8a2fc6d")
 		)
 		(pin "4"
-			(uuid "1942cee6-578d-44ec-aa8e-21b05692a49d")
+			(uuid "811b7b0c-0b3a-4d94-ad63-f02c4bbd050e")
 		)
 		(pin "5"
-			(uuid "c885b924-0029-48a2-9980-05e65d0c973c")
+			(uuid "b1883f75-c137-4574-83c0-ef6e34ed032c")
 		)
 		(instances
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "Q1")
-					(unit 2)
+					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 147.32 198.12 0)
+		(at 140.97 209.55 0)
 		(mirror y)
 		(unit 1)
 		(body_style 1)
@@ -6838,7 +6709,7 @@
 		(dnp no)
 		(uuid "1d159f5b-8078-4f01-bec6-ea31ec75cab8")
 		(property "Reference" "R2"
-			(at 150.114 197.612 0)
+			(at 143.764 209.042 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6848,7 +6719,7 @@
 			)
 		)
 		(property "Value" "10k (STAT pull-up)"
-			(at 138.43 199.39 0)
+			(at 132.08 210.82 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6858,7 +6729,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 147.32 198.12 0)
+			(at 140.97 209.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6869,7 +6740,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 147.32 198.12 0)
+			(at 140.97 209.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6880,7 +6751,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 147.32 198.12 0)
+			(at 140.97 209.55 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6906,7 +6777,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 246.38 220.98 0)
+		(at 218.44 175.26 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6916,7 +6787,7 @@
 		(dnp no)
 		(uuid "20b6914c-1a48-4a1c-a03b-959dfffb251c")
 		(property "Reference" "C2"
-			(at 248.158 217.678 0)
+			(at 220.218 171.958 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6926,7 +6797,7 @@
 			)
 		)
 		(property "Value" "22uF (boost output)"
-			(at 255.778 224.282 0)
+			(at 227.838 178.562 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6936,7 +6807,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
-			(at 246.38 220.98 0)
+			(at 218.44 175.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6947,7 +6818,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 246.38 220.98 0)
+			(at 218.44 175.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6958,7 +6829,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 246.38 220.98 0)
+			(at 218.44 175.26 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6978,6 +6849,96 @@
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "C2")
 					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
+		(at 190.5 214.63 270)
+		(unit 2)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "20fe6609-def4-4a33-897b-d50338b2b2a8")
+		(property "Reference" "Q1"
+			(at 193.294 212.09 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "FS8205A"
+			(at 191.262 220.726 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+			(at 190.5 214.63 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 190.5 214.63 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 190.5 214.63 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "0ca0f46c-2be3-49ab-85e4-588960616364")
+		)
+		(pin "2"
+			(uuid "31667fc3-bb5c-4562-b433-dcb98d9e2c9e")
+		)
+		(pin "6"
+			(uuid "f9f038da-a829-494c-87d1-301e3cd96963")
+		)
+		(pin "3"
+			(uuid "ea5a35fa-6a2b-4bea-aff0-efb37dd8b1a5")
+		)
+		(pin "4"
+			(uuid "954ac8dc-307b-4680-968b-5b58e9d3485a")
+		)
+		(pin "5"
+			(uuid "839d6706-b1e2-4907-a228-78ed73cc84dd")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "Q1")
+					(unit 2)
 				)
 			)
 		)
@@ -7052,6 +7013,84 @@
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "PF9")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 120.65 309.88 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2ac12028-e3b6-4721-b8d9-a04ce84acf14")
+		(property "Reference" "R10"
+			(at 76.2 309.88 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "330 (LED5 current limit)"
+			(at 87.884 309.88 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 120.65 309.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 120.65 309.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 120.65 309.88 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "b31c4632-9f47-47c9-b432-33fd6bde84fb")
+		)
+		(pin "2"
+			(uuid "557c28b1-aa14-4160-8948-d76dea078ab1")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R10")
 					(unit 1)
 				)
 			)
@@ -7137,7 +7176,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
-		(at 167.64 175.26 90)
+		(at 148.59 209.55 90)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -7148,7 +7187,7 @@
 		(dnp no)
 		(uuid "3c02ded0-90d1-4ca1-b5d0-169765cefa54")
 		(property "Reference" "BT1"
-			(at 173.99 175.26 90)
+			(at 154.94 209.55 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7158,7 +7197,7 @@
 			)
 		)
 		(property "Value" "Battery_pack_harness"
-			(at 173.99 177.8 90)
+			(at 154.94 212.09 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7168,7 +7207,7 @@
 			)
 		)
 		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
-			(at 167.64 175.26 0)
+			(at 148.59 209.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7179,7 +7218,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 167.64 175.26 0)
+			(at 148.59 209.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7190,7 +7229,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 167.64 175.26 0)
+			(at 148.59 209.55 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7216,7 +7255,7 @@
 	)
 	(symbol
 		(lib_id "Switch:SW_SPDT")
-		(at 163.83 205.74 0)
+		(at 157.48 165.1 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7226,7 +7265,7 @@
 		(dnp no)
 		(uuid "3ef927d1-44fd-4ae7-8bc4-ac1bba0e46c0")
 		(property "Reference" "SW1"
-			(at 163.83 199.898 0)
+			(at 157.48 159.258 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7236,7 +7275,7 @@
 			)
 		)
 		(property "Value" "Slide_switch"
-			(at 163.83 211.328 0)
+			(at 157.48 170.688 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7246,7 +7285,7 @@
 			)
 		)
 		(property "Footprint" "Button_Switch_THT:SW_Slide_SPDT_Straight_CK_OS102011MS2Q"
-			(at 163.83 205.74 0)
+			(at 157.48 165.1 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7257,7 +7296,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 163.83 205.74 0)
+			(at 157.48 165.1 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7268,7 +7307,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 163.83 205.74 0)
+			(at 157.48 165.1 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7296,86 +7335,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 120.65 297.18 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "4696064b-c13a-4358-a5f3-e82424b4e667")
-		(property "Reference" "R6"
-			(at 76.454 296.926 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330 (LED1 current limit)"
-			(at 87.63 296.988 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 120.65 297.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 297.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 120.65 297.18 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "3920f852-733f-45a7-850e-02055170b5f6")
-		)
-		(pin "2"
-			(uuid "4137b6e4-8d01-42eb-9be3-bee56b0f6e57")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "R6")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Battery_Management:DW01A")
-		(at 204.47 167.64 0)
+		(at 185.42 201.93 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7385,7 +7346,7 @@
 		(dnp no)
 		(uuid "4b6a07d7-efbc-4e72-9e62-e74b8300154d")
 		(property "Reference" "U1"
-			(at 204.978 165.608 0)
+			(at 185.928 199.898 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7395,7 +7356,7 @@
 			)
 		)
 		(property "Value" "DW01A"
-			(at 206.502 167.894 0)
+			(at 187.452 202.184 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7405,7 +7366,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 204.47 167.64 0)
+			(at 185.42 201.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7416,7 +7377,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 204.47 167.64 0)
+			(at 185.42 201.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7427,7 +7388,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 204.47 167.64 0)
+			(at 185.42 201.93 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7659,86 +7620,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 120.65 309.88 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "5ccdba68-7129-4881-9903-d17398bca439")
-		(property "Reference" "R11"
-			(at 76.2 309.626 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330 (LED6 current limit)"
-			(at 87.63 309.626 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 120.65 309.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 309.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 120.65 309.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "6f1c3f4a-be09-454a-b603-89221c94f040")
-		)
-		(pin "2"
-			(uuid "4bf4c62b-9666-4846-9d33-7d992c980be7")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "R11")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Battery_Management:MCP73831-2-OT")
-		(at 129.54 190.5 0)
+		(at 123.19 201.93 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7748,7 +7631,7 @@
 		(dnp no)
 		(uuid "6069c558-1fd8-4fd4-87dc-76a272f7cdbb")
 		(property "Reference" "U2"
-			(at 124.206 188.976 0)
+			(at 117.856 200.406 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7758,7 +7641,7 @@
 			)
 		)
 		(property "Value" "MCP73831-2-OT"
-			(at 129.54 190.754 0)
+			(at 123.19 202.184 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7768,7 +7651,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
-			(at 129.54 190.5 0)
+			(at 123.19 201.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7779,7 +7662,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 129.54 190.5 0)
+			(at 123.19 201.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7790,7 +7673,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 129.54 190.5 0)
+			(at 123.19 201.93 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7825,7 +7708,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 212.09 209.55 0)
+		(at 205.74 168.91 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7835,7 +7718,7 @@
 		(dnp no)
 		(uuid "63b0438f-a6e4-4bfe-a8ce-ce8b04fd3ccd")
 		(property "Reference" "R3"
-			(at 216.154 209.042 0)
+			(at 209.804 168.402 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7845,7 +7728,7 @@
 			)
 		)
 		(property "Value" "10k (FB top, verify vs MT3608 0.6V ref)"
-			(at 229.108 211.836 0)
+			(at 227.584 168.402 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7855,7 +7738,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 212.09 209.55 0)
+			(at 205.74 168.91 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7866,7 +7749,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 212.09 209.55 0)
+			(at 205.74 168.91 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7877,7 +7760,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 212.09 209.55 0)
+			(at 205.74 168.91 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7989,84 +7872,6 @@
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "J4")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 120.65 304.8 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "64a337fb-568b-4bcb-857d-6def325c0303")
-		(property "Reference" "R9"
-			(at 76.708 304.8 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330 (LED4 current limit)"
-			(at 87.884 304.8 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 120.65 304.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 304.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 120.65 304.8 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "99ddbaeb-841f-48f5-bb07-bcb393091228")
-		)
-		(pin "2"
-			(uuid "866234d0-0f6b-4129-a149-6868d71ea2f8")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "R9")
 					(unit 1)
 				)
 			)
@@ -8226,177 +8031,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
-		(at 191.77 180.34 0)
-		(mirror y)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "6d53a697-8f37-46c4-8dfa-f819b480025d")
-		(property "Reference" "Q1"
-			(at 192.786 176.276 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "FS8205A"
-			(at 195.834 183.642 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 191.77 180.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 191.77 180.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 191.77 180.34 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "33134877-49e7-4a8d-979a-f4c2435567c3")
-		)
-		(pin "2"
-			(uuid "f6b09fbe-e203-430d-bd3e-06b3f5fddc43")
-		)
-		(pin "6"
-			(uuid "392b2f59-0123-4591-ba2a-602d9a4ad6f7")
-		)
-		(pin "3"
-			(uuid "c8662207-404a-44aa-bddc-74b6d8a2fc6d")
-		)
-		(pin "4"
-			(uuid "811b7b0c-0b3a-4d94-ad63-f02c4bbd050e")
-		)
-		(pin "5"
-			(uuid "b1883f75-c137-4574-83c0-ef6e34ed032c")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "Q1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:R")
-		(at 120.65 302.26 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "75da8b83-d573-4962-87ad-15e3e80c40b1")
-		(property "Reference" "R8"
-			(at 76.454 302.26 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330 (LED3 current limit)"
-			(at 87.63 302.26 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 120.65 302.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 302.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 120.65 302.26 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "c4610579-d8ce-4c91-8bce-46e81e17025a")
-		)
-		(pin "2"
-			(uuid "f51d6059-d568-4777-8ea2-cd1dc98cd81d")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "R8")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 212.09 220.98 0)
+		(at 205.74 180.34 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8406,7 +8042,7 @@
 		(dnp no)
 		(uuid "7e20585a-2940-471e-9944-487af87230d6")
 		(property "Reference" "R4"
-			(at 215.646 220.472 0)
+			(at 209.296 179.832 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8416,7 +8052,7 @@
 			)
 		)
 		(property "Value" "1.3k (FB bottom)"
-			(at 221.234 223.774 0)
+			(at 196.596 180.848 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8426,7 +8062,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 212.09 220.98 0)
+			(at 205.74 180.34 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8437,7 +8073,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 212.09 220.98 0)
+			(at 205.74 180.34 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8448,7 +8084,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 212.09 220.98 0)
+			(at 205.74 180.34 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8474,7 +8110,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 179.07 223.52 0)
+		(at 172.72 182.88 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8484,7 +8120,7 @@
 		(dnp no)
 		(uuid "81769eaa-c3cc-4fe1-984a-c388f6d58e3b")
 		(property "Reference" "C1"
-			(at 181.356 220.726 0)
+			(at 175.006 180.086 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8494,7 +8130,7 @@
 			)
 		)
 		(property "Value" "10uF (boost input)"
-			(at 171.196 226.568 0)
+			(at 164.846 185.928 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8504,7 +8140,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
-			(at 179.07 223.52 0)
+			(at 172.72 182.88 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8515,7 +8151,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 179.07 223.52 0)
+			(at 172.72 182.88 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8526,7 +8162,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 179.07 223.52 0)
+			(at 172.72 182.88 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8552,8 +8188,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 114.3 198.12 0)
-		(mirror y)
+		(at 120.65 299.72 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8561,9 +8196,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "8d875d22-97fd-4163-bef1-584e88eee747")
-		(property "Reference" "R1"
-			(at 117.348 198.12 0)
+		(uuid "8d46ba18-a619-47cb-9b53-2f073353b6f2")
+		(property "Reference" "R6"
+			(at 76.454 299.466 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8572,8 +8207,8 @@
 				)
 			)
 		)
-		(property "Value" "2k (sets ~500mA charge current, TBD)"
-			(at 97.282 198.12 0)
+		(property "Value" "330 (LED1 current limit)"
+			(at 87.63 299.528 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8583,7 +8218,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 114.3 198.12 0)
+			(at 120.65 299.72 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8594,7 +8229,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 114.3 198.12 0)
+			(at 120.65 299.72 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8605,7 +8240,86 @@
 			)
 		)
 		(property "Description" ""
-			(at 114.3 198.12 0)
+			(at 120.65 299.72 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "38b968ce-f8a7-4b34-94a2-b2ff914a7ae2")
+		)
+		(pin "2"
+			(uuid "a8914d0e-7dd0-42a2-8e9c-4bcf125656c3")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 107.95 209.55 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "8d875d22-97fd-4163-bef1-584e88eee747")
+		(property "Reference" "R1"
+			(at 110.998 209.55 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "2k (sets ~500mA charge current, TBD)"
+			(at 90.932 209.55 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 107.95 209.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 107.95 209.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 107.95 209.55 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8624,6 +8338,84 @@
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "R1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 120.65 302.26 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "9bba3b73-2e9c-411c-97d5-4aabb523be78")
+		(property "Reference" "R7"
+			(at 76.708 302.514 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "330 (LED2 current limit)"
+			(at 87.884 302.26 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 120.65 302.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 120.65 302.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 120.65 302.26 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "4b965c77-6bab-4bcf-95ab-997a3f25a2be")
+		)
+		(pin "2"
+			(uuid "0ec6781d-7228-48d3-bc1d-6e85db30df20")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R7")
 					(unit 1)
 				)
 			)
@@ -8699,6 +8491,84 @@
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "PF6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 120.65 304.8 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "a7c3a84c-a332-45aa-aaf0-37821cbd190e")
+		(property "Reference" "R8"
+			(at 76.454 304.8 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "330 (LED3 current limit)"
+			(at 87.63 304.8 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 120.65 304.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 120.65 304.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 120.65 304.8 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a875b365-0f26-4411-9944-65adadb16181")
+		)
+		(pin "2"
+			(uuid "f4a66ec9-6d5b-4d59-978a-f51c1c568797")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R8")
 					(unit 1)
 				)
 			)
@@ -8856,7 +8726,7 @@
 	)
 	(symbol
 		(lib_id "Device:L")
-		(at 190.5 203.2 90)
+		(at 184.15 162.56 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8866,7 +8736,7 @@
 		(dnp no)
 		(uuid "b3fec8cf-d3ad-41a0-b727-d13e8273deb7")
 		(property "Reference" "L1"
-			(at 191.008 200.66 90)
+			(at 184.658 160.02 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8876,7 +8746,7 @@
 			)
 		)
 		(property "Value" "4.7uH"
-			(at 190.754 204.724 90)
+			(at 184.404 164.084 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8886,7 +8756,7 @@
 			)
 		)
 		(property "Footprint" "Inductor_SMD:L_1210_3225Metric"
-			(at 190.5 203.2 0)
+			(at 184.15 162.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8897,7 +8767,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 190.5 203.2 0)
+			(at 184.15 162.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8908,7 +8778,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 190.5 203.2 0)
+			(at 184.15 162.56 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8934,7 +8804,7 @@
 	)
 	(symbol
 		(lib_id "Connector:Barrel_Jack_Switch")
-		(at 100.33 176.53 0)
+		(at 93.98 187.96 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8944,7 +8814,7 @@
 		(dnp no)
 		(uuid "c107226b-769a-4da1-8833-0f0b50051dda")
 		(property "Reference" "J1"
-			(at 100.33 170.942 0)
+			(at 93.98 182.372 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8954,7 +8824,7 @@
 			)
 		)
 		(property "Value" "DC_barrel_jack_w_switch"
-			(at 101.092 182.88 0)
+			(at 94.742 194.31 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8964,7 +8834,7 @@
 			)
 		)
 		(property "Footprint" "local:BarrelJack_Kycon_LocPin"
-			(at 100.33 176.53 0)
+			(at 93.98 187.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8975,7 +8845,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 100.33 176.53 0)
+			(at 93.98 187.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8986,7 +8856,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 100.33 176.53 0)
+			(at 93.98 187.96 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9014,8 +8884,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:D")
-		(at 204.47 203.2 0)
+		(lib_id "Device:R")
+		(at 120.65 307.34 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9023,9 +8893,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "c6d4cf69-c2e7-4c51-9ff4-b4eed34f7b67")
-		(property "Reference" "D1"
-			(at 204.47 191.2 0)
+		(uuid "c1b9931f-7765-4a87-8cea-e2a40653c77e")
+		(property "Reference" "R9"
+			(at 76.708 307.34 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9034,8 +8904,8 @@
 				)
 			)
 		)
-		(property "Value" "SS34 (schottky)"
-			(at 204.724 199.136 0)
+		(property "Value" "330 (LED4 current limit)"
+			(at 87.884 307.34 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9044,8 +8914,8 @@
 				)
 			)
 		)
-		(property "Footprint" "Diode_SMD:D_SMA"
-			(at 204.47 203.2 0)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 120.65 307.34 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9056,7 +8926,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 204.47 203.2 0)
+			(at 120.65 307.34 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9067,7 +8937,85 @@
 			)
 		)
 		(property "Description" ""
-			(at 204.47 203.2 0)
+			(at 120.65 307.34 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "4a3afe5a-6f74-4314-a9be-204c1a24f652")
+		)
+		(pin "2"
+			(uuid "8cc17336-843e-45ec-955b-ef795d8872ac")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R9")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:D")
+		(at 198.12 162.56 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "c6d4cf69-c2e7-4c51-9ff4-b4eed34f7b67")
+		(property "Reference" "D1"
+			(at 198.374 165.862 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "SS34 (schottky)"
+			(at 198.374 158.496 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SMA"
+			(at 198.12 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 198.12 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 198.12 162.56 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9170,84 +9118,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 120.65 307.34 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "d13cb980-26e2-40c8-914e-8316d02821c8")
-		(property "Reference" "R10"
-			(at 76.2 307.34 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330 (LED5 current limit)"
-			(at 87.884 307.34 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 120.65 307.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 307.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 120.65 307.34 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "25193dd5-b854-4310-80a3-c81ab946f3ce")
-		)
-		(pin "2"
-			(uuid "e34f3877-96f5-4e66-9072-06e322abd775")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "R10")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 165.1 71.12 0)
 		(unit 1)
@@ -9317,84 +9187,6 @@
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "PF4")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 120.65 299.72 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "e9607f55-b688-4462-8afd-6d709f70e08e")
-		(property "Reference" "R7"
-			(at 76.708 299.974 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330 (LED2 current limit)"
-			(at 87.884 299.72 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 120.65 299.72 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 299.72 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 120.65 299.72 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a4aee34c-fafa-4d78-9944-96f73a84c103")
-		)
-		(pin "2"
-			(uuid "cf0d9579-9360-4970-bff2-0b9f18066eb9")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "R7")
 					(unit 1)
 				)
 			)
@@ -9476,8 +9268,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Regulator_Switching:MT3608")
-		(at 190.5 212.09 0)
+		(lib_id "Device:R")
+		(at 120.65 312.42 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9485,9 +9277,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "ff45408f-6e86-4d57-9607-54fb6030f2db")
-		(property "Reference" "U3"
-			(at 190.246 208.28 0)
+		(uuid "fef1bb2a-a180-47ad-aba7-3b03df99dcc2")
+		(property "Reference" "R11"
+			(at 76.2 312.166 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9496,8 +9288,8 @@
 				)
 			)
 		)
-		(property "Value" "MT3608"
-			(at 190.5 211.328 0)
+		(property "Value" "330 (LED6 current limit)"
+			(at 87.63 312.166 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9506,8 +9298,8 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 190.5 212.09 0)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 120.65 312.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9518,7 +9310,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 190.5 212.09 0)
+			(at 120.65 312.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9529,7 +9321,85 @@
 			)
 		)
 		(property "Description" ""
-			(at 190.5 212.09 0)
+			(at 120.65 312.42 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "1efb3fdd-94d2-4e95-87e8-bb1418193985")
+		)
+		(pin "2"
+			(uuid "2930ca0e-c862-4115-b105-97855e05cfe7")
+		)
+		(instances
+			(project "rc_car"
+				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
+					(reference "R11")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Regulator_Switching:MT3608")
+		(at 184.15 171.45 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "ff45408f-6e86-4d57-9607-54fb6030f2db")
+		(property "Reference" "U3"
+			(at 183.896 167.64 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "MT3608"
+			(at 184.15 170.688 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+			(at 184.15 171.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 184.15 171.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 184.15 171.45 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects

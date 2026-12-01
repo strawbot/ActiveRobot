@@ -39,9 +39,9 @@
         "other_text_thickness": 0.15,
         "other_text_upright": false,
         "pads": {
-          "drill": 0.8,
-          "height": 1.27,
-          "width": 1.27
+          "drill": 1.0,
+          "height": 1.7,
+          "width": 1.7
         },
         "silk_line_width": 0.1,
         "silk_text_italic": false,
@@ -240,7 +240,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": ""
+      "sch_revision": "1"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -511,6 +511,60 @@
         "via_diameter": 0.6,
         "via_drill": 0.3,
         "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Motor_Phase",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.5,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Motor_Return",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 1.0,
+        "tuning_profile": "",
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Power_Trunk",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 0,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 1.5,
+        "tuning_profile": "",
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "wire_width": 6
       }
     ],
     "meta": {
@@ -518,14 +572,51 @@
     },
     "net_colors": null,
     "netclass_assignments": null,
-    "netclass_patterns": []
+    "netclass_patterns": [
+      {
+        "netclass": "Motor_Phase",
+        "pattern": "MOTOR_A_T1"
+      },
+      {
+        "netclass": "Motor_Phase",
+        "pattern": "MOTOR_A_T2"
+      },
+      {
+        "netclass": "Motor_Phase",
+        "pattern": "MOTOR_B_T1"
+      },
+      {
+        "netclass": "Motor_Phase",
+        "pattern": "MOTOR_B_T2"
+      },
+      {
+        "netclass": "Motor_Return",
+        "pattern": "MOTOR_GND_RET"
+      },
+      {
+        "netclass": "Power_Trunk",
+        "pattern": "SYS_PWR"
+      },
+      {
+        "netclass": "Power_Trunk",
+        "pattern": "PACK_GND"
+      },
+      {
+        "netclass": "Power_Trunk",
+        "pattern": "VBATT"
+      },
+      {
+        "netclass": "Power_Trunk",
+        "pattern": "CELL_NEG"
+      }
+    ]
   },
   "pcbnew": {
     "last_paths": {
       "idf": "",
       "netlist": "",
       "plot": "",
-      "specctra_dsn": "",
+      "specctra_dsn": "rc_car.dsn",
       "step": "",
       "vrml": ""
     },
@@ -658,13 +749,18 @@
       {
         "filename": "rc_car.kicad_sch",
         "name": "rc_car",
-        "uuid": "00000000-0000-0000-0000-000000000000"
+        "uuid": "23bd47bb-333c-4d71-a02f-9eba6e230633"
       }
     ],
-    "used_designators": "",
+    "used_designators": "R6-11,Q1",
     "variants": []
   },
-  "sheets": [],
+  "sheets": [
+    [
+      "23bd47bb-333c-4d71-a02f-9eba6e230633",
+      "rc_car"
+    ]
+  ],
   "text_variables": {},
   "tuning_profiles": {
     "meta": {

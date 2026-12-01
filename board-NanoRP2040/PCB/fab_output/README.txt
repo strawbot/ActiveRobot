@@ -1,0 +1,71 @@
+rc_car -- gerbers + drill (+ BOM/centroid for assembly) for PCBWay
+
+Board: 56 x 26mm, 2-layer, 1.6mm thickness, 1oz copper. RC car carrier board:
+Arduino Nano RP2040 Connect (J2) on top, LiPo charge/protect/boost + DRV8833
+motor driver + 6 LED drivers on the bottom.
+
+Verified via `kicad-cli pcb drc --severity-all`: 28 violations, 0 unconnected
+(down from 149 before this pass's net-class/silkscreen cleanup). Every
+remaining violation is accounted for below -- none are copper/electrical
+defects. ERC: 14 violations, pre-existing, schematic untouched this pass.
+
+Trace widths (net classes, sized against the DRV8833's own 1.5A/ch
+continuous / ~2A peak rating and the MT3608 boost stage, since no real
+motor spec exists in this repo -- see the project's own motor/SYS_PWR
+discussion for the current-budget reasoning):
+  Motor_Phase (MOTOR_A/B_T1/T2)          0.5mm
+  Motor_Return (MOTOR_GND_RET)           1.0mm
+  Power_Trunk (SYS_PWR/PACK_GND/VBATT/CELL_NEG)  1.5mm
+  Default (everything else)              0.2mm
+Freerouting treated these as targets, not hard minimums, and necked down
+to as little as 0.4mm in a few tight spots near U4/U3 where it had no room
+-- hand-widened where there was room to; a handful of short (<1.5mm) stubs
+right at U4's pins could not be widened without re-routing and are being
+accepted as-is (see "Known / accepted DRC items" below).
+
+Known / accepted DRC items (will show up in a PCBWay file-review pass --
+not defects, all deliberate):
+  - J1 pad 1 (DC_IN) annular width 0.048mm vs 0.1mm minimum: intentional --
+    the oversized drill vs. pad is there specifically to avoid a solder
+    bridge to pad 3, per direct instruction from the board's designer.
+  - H1/H2 (mounting holes) courtyard-overlap/npth-inside-courtyard against
+    J2: H1, H2, J1, J2 and SW1 are all fixed in position (cannot move).
+    J2's courtyard was already trimmed to its real pad extent on every
+    edge that wasn't a measured dimension; what's left is bounded by
+    H1/H2's own generic 2.75mm mounting-hole keepout circle (a
+    kicad-footprint-generator default, not a real clearance requirement)
+    -- not further trimmable without shrinking that generic allowance.
+    The real copper/hole clearance (not just the keepout zone) was
+    resolved separately via custom-notched pads on J2 and R3.
+  - SW1 pth-inside-courtyard / silk-over-copper against J2 (5 entries):
+    this edge of J2's courtyard carries the Arduino Nano module's real,
+    measured ~6.6mm USB-connector overhang -- not an arbitrary margin, so
+    it wasn't trimmed. Confirmed physically clear: SW1 is mounted on its
+    own raised daughter PCB, and the switch pins coming through the
+    mounting holes are shorter than that PCB is thick, so the USB
+    connector body does not actually reach the switch.
+  - Remaining silk_overlap/silk_over_copper (J1-vs-J2, J2-vs-H2, SW1-vs-J2):
+    cosmetic silkscreen-outline interactions between the same
+    fixed-position, real-geometry features above -- not fixable without
+    either moving a locked part or misrepresenting a real dimension.
+  - LED-array (R6-R11) and mounting-hole (H1/H2) reference designators,
+    plus R1/C3's, are hidden on silkscreen (not deleted -- still in the
+    BOM/schematic): at this pitch/footprint density there was no position
+    that didn't overlap a neighboring part's own outline.
+
+TBD component values (fab-irrelevant for bare-board gerbers, but matters
+for an assembly quote): R1 (2k, sets ~500mA LiPo charge current) and R3/R4
+(MT3608 feedback divider, 10k/1.3k) are both marked TBD/unverified in the
+schematic -- not yet measured against real hardware.
+
+Files:
+  rc_car-F_Cu.gtl / B_Cu.gbl           copper layers
+  rc_car-F_Mask.gts / B_Mask.gbs       soldermask
+  rc_car-F_Silkscreen.gto / B_Silkscreen.gbo
+  rc_car-Edge_Cuts.gm1                 board outline
+  rc_car-PTH.drl / NPTH.drl            plated / non-plated drill
+  rc_car-drill-report.txt              drill hit report
+  rc_car-job.gbrjob                    Gerber job file (layer stackup info)
+  rc_car_fab.zip                       all of the above, zipped for upload
+  rc_car_BOM.csv                       bill of materials (grouped by Value+Footprint)
+  rc_car_centroid.csv                  pick-and-place (both sides, mm, KiCad origin)

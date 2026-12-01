@@ -1,11 +1,8 @@
 ** Drc report for rc_car.kicad_pcb **
-** Created on 2026-12-01T02:46:41 **
+** Created on 2026-12-01T14:15:48 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 28 DRC violations **
-[annular_width]: Annular width (board setup constraints min annular width 0.1000 mm; actual 0.0476 mm)
-    Rule: board setup constraints; error
-    @(103.9000 mm, 109.0000 mm): PTH pad 1 [DC_IN] of J1
+** Found 27 DRC violations **
 [courtyards_overlap]: Courtyards overlap
     Rule: board setup constraints courtyard; error
     @(113.4000 mm, 103.0000 mm): Footprint H1
@@ -101,7 +98,7 @@
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(100.7800 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
-    @(102.4000 mm, 112.0000 mm): PTH pad 3 [MOTOR_GND_RET] of J1
+    @(102.4000 mm, 112.0000 mm): PTH pad 3 [PACK_GND] of J1
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(106.9000 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
@@ -113,7 +110,7 @@
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(134.3500 mm, 110.0000 mm): Reference field of U4
-    @(133.8000 mm, 109.1125 mm): Pad 2 [MOTOR_GND_RET] of R5 on B.Cu
+    @(133.8000 mm, 109.1125 mm): Pad 2 [PACK_GND] of R5 on B.Cu
 
 ** Found 0 unconnected pads **
 

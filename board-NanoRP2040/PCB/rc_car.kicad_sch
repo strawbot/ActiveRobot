@@ -4467,7 +4467,7 @@
 		(uuid "744e5d9d-c1dc-45d0-8ae8-8f70c9744a98")
 	)
 	(junction
-		(at 195.58 204.47)
+		(at 189.23 204.47)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "8b47caf6-c9e7-428b-83cc-a1bbd1723c3f")
@@ -4491,7 +4491,7 @@
 		(uuid "cadda7c3-beed-43d5-b0dd-a76b21b635b8")
 	)
 	(junction
-		(at 175.26 204.47)
+		(at 168.91 204.47)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "d2dbc3d9-051e-4099-bfe5-96bfcf92d9bc")
@@ -4513,7 +4513,7 @@
 		(uuid "7d32e770-b858-4c4c-9ef6-27227dba50fd")
 	)
 	(no_connect
-		(at 195.58 199.39)
+		(at 189.23 199.39)
 		(uuid "862b93ee-2bb3-4088-a4ac-a4a9c30743fa")
 	)
 	(no_connect
@@ -4556,7 +4556,7 @@
 	)
 	(wire
 		(pts
-			(xy 195.58 204.47) (xy 195.58 217.17)
+			(xy 189.23 204.47) (xy 189.23 217.17)
 		)
 		(stroke
 			(width 0)
@@ -4876,7 +4876,7 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 199.39) (xy 175.26 199.39)
+			(xy 148.59 199.39) (xy 168.91 199.39)
 		)
 		(stroke
 			(width 0)
@@ -4946,7 +4946,7 @@
 	)
 	(wire
 		(pts
-			(xy 151.13 204.47) (xy 175.26 204.47)
+			(xy 151.13 204.47) (xy 168.91 204.47)
 		)
 		(stroke
 			(width 0)
@@ -4996,7 +4996,7 @@
 	)
 	(wire
 		(pts
-			(xy 196.85 204.47) (xy 195.58 204.47)
+			(xy 190.5 204.47) (xy 189.23 204.47)
 		)
 		(stroke
 			(width 0)
@@ -5016,7 +5016,7 @@
 	)
 	(wire
 		(pts
-			(xy 182.88 209.55) (xy 180.34 209.55)
+			(xy 176.53 209.55) (xy 173.99 209.55)
 		)
 		(stroke
 			(width 0)
@@ -5296,7 +5296,7 @@
 	)
 	(wire
 		(pts
-			(xy 175.26 217.17) (xy 175.26 204.47)
+			(xy 168.91 217.17) (xy 168.91 204.47)
 		)
 		(stroke
 			(width 0)
@@ -5476,7 +5476,7 @@
 	)
 	(wire
 		(pts
-			(xy 187.96 209.55) (xy 190.5 209.55)
+			(xy 181.61 209.55) (xy 184.15 209.55)
 		)
 		(stroke
 			(width 0)
@@ -5534,7 +5534,7 @@
 		)
 		(uuid "08bf8c32-2dbd-4853-8f68-909d8cc696e9")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 218.44 306.07 0)
 		(effects
 			(font
@@ -5634,7 +5634,7 @@
 		)
 		(uuid "2f9900bf-2b9a-4db5-a405-281bbd1fa880")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 200.66 283.21 180)
 		(effects
 			(font
@@ -5744,7 +5744,7 @@
 		)
 		(uuid "59ca4515-afff-45e8-aabe-942c4d1e99f5")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 106.68 187.96 0)
 		(effects
 			(font
@@ -5795,7 +5795,7 @@
 		(uuid "65005ffb-da15-4e34-a226-9a37f2fd2372")
 	)
 	(label "PACK_GND"
-		(at 196.85 204.47 0)
+		(at 190.5 204.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5904,7 +5904,7 @@
 		)
 		(uuid "804be7fd-dced-4365-b8ea-663150b732e3")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 160.02 321.31 0)
 		(effects
 			(font
@@ -5944,7 +5944,7 @@
 		)
 		(uuid "97cd6e0c-799d-4f11-b426-db1ac6ec09b5")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 200.66 280.67 180)
 		(effects
 			(font
@@ -6124,7 +6124,7 @@
 		)
 		(uuid "cbd51dee-b852-4f7e-aa89-d4828f92403a")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 224.79 76.2 0)
 		(effects
 			(font
@@ -6254,7 +6254,7 @@
 		)
 		(uuid "f5b1cbe2-7916-429b-9b50-57c953a54c8f")
 	)
-	(label "MOTOR_GND_RET"
+	(label "PACK_GND"
 		(at 160.02 261.62 0)
 		(effects
 			(font
@@ -6607,7 +6607,7 @@
 	)
 	(symbol
 		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
-		(at 180.34 214.63 90)
+		(at 173.99 214.63 90)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -6618,7 +6618,7 @@
 		(dnp no)
 		(uuid "179b96dc-8453-4182-a974-6f8375b44f77")
 		(property "Reference" "Q1"
-			(at 177.8 212.598 90)
+			(at 171.45 212.598 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6628,7 +6628,7 @@
 			)
 		)
 		(property "Value" "FS8205A"
-			(at 180.848 220.726 90)
+			(at 174.498 220.726 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6638,7 +6638,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 180.34 214.63 0)
+			(at 173.99 214.63 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6649,7 +6649,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 180.34 214.63 0)
+			(at 173.99 214.63 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6660,7 +6660,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 180.34 214.63 0)
+			(at 173.99 214.63 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6855,7 +6855,7 @@
 	)
 	(symbol
 		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
-		(at 190.5 214.63 270)
+		(at 184.15 214.63 270)
 		(unit 2)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6865,7 +6865,7 @@
 		(dnp no)
 		(uuid "20fe6609-def4-4a33-897b-d50338b2b2a8")
 		(property "Reference" "Q1"
-			(at 193.294 212.09 90)
+			(at 186.944 212.09 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6875,7 +6875,7 @@
 			)
 		)
 		(property "Value" "FS8205A"
-			(at 191.262 220.726 90)
+			(at 184.912 220.726 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6885,7 +6885,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 190.5 214.63 0)
+			(at 184.15 214.63 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6896,7 +6896,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 190.5 214.63 0)
+			(at 184.15 214.63 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6907,7 +6907,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 190.5 214.63 0)
+			(at 184.15 214.63 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7336,7 +7336,7 @@
 	)
 	(symbol
 		(lib_id "Battery_Management:DW01A")
-		(at 185.42 201.93 0)
+		(at 179.07 201.93 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7346,7 +7346,7 @@
 		(dnp no)
 		(uuid "4b6a07d7-efbc-4e72-9e62-e74b8300154d")
 		(property "Reference" "U1"
-			(at 185.928 199.898 0)
+			(at 179.578 199.898 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7356,7 +7356,7 @@
 			)
 		)
 		(property "Value" "DW01A"
-			(at 187.452 202.184 0)
+			(at 181.102 202.184 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7366,7 +7366,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 185.42 201.93 0)
+			(at 179.07 201.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7377,7 +7377,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 185.42 201.93 0)
+			(at 179.07 201.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7388,7 +7388,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 185.42 201.93 0)
+			(at 179.07 201.93 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7727,7 +7727,7 @@
 				)
 			)
 		)
-		(property "Value" "10k (FB top, verify vs MT3608 0.6V ref)"
+		(property "Value" "110k 1% (FB top, matches MT3608 datasheet 5V reference design)"
 			(at 227.584 168.402 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8051,7 +8051,7 @@
 				)
 			)
 		)
-		(property "Value" "1.3k (FB bottom)"
+		(property "Value" "15k 1% (FB bottom, matches MT3608 datasheet 5V reference design)"
 			(at 196.596 180.848 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8963,7 +8963,7 @@
 	)
 	(symbol
 		(lib_id "Device:D")
-		(at 198.12 162.56 0)
+		(at 198.12 162.56 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8973,7 +8973,7 @@
 		(dnp no)
 		(uuid "c6d4cf69-c2e7-4c51-9ff4-b4eed34f7b67")
 		(property "Reference" "D1"
-			(at 198.374 165.862 0)
+			(at 197.866 159.258 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8983,7 +8983,7 @@
 			)
 		)
 		(property "Value" "SS34 (schottky)"
-			(at 198.374 158.496 0)
+			(at 197.866 166.624 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects

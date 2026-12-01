@@ -1,7 +1,11 @@
-ERC report (2026-12-01T02:46:58, Encoding UTF8)
+ERC report (2026-12-01T14:19:26, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
+[pin_to_pin]: Pins of type Power output and Power output are connected
+    ; error
+    @(74.93 mm, 71.12 mm): Symbol PF1 Pin 1 [Power output, Line]
+    @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
 [isolated_pin_label]: Label connected to only one pin
     ; warning
     @(90.17 mm, 242.57 mm): Label 'NANO_TX1_SPARE'
@@ -48,7 +52,7 @@ Report includes: Errors, Warnings, Exclusions
     @(205.74 mm, 283.21 mm): Symbol U4 Pin 6 [BISEN, Bidirectional, Line]
     @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
 
- ** ERC messages: 14  Errors 0  Warnings 14
+ ** ERC messages: 15  Errors 1  Warnings 14
 
  ** Ignored checks:
     - Global label only appears once in the schematic

@@ -4,6 +4,18 @@ Board: 56 x 26mm, 2-layer, 1.6mm thickness, 1oz copper. RC car carrier board:
 Arduino Nano RP2040 Connect (J2) on top, LiPo charge/protect/boost + DRV8833
 motor driver + 6 LED drivers on the bottom.
 
+Rev note: D1 was reversed (fixed, cathode now on SYS_5V matching the boost
+topology); R3/R4 (MT3608 feedback divider) changed from a guessed 10k/1.3k
+to the datasheet's own 110k/15k 1% reference design (same ~5V output,
+~10x less divider quiescent current). MOTOR_GND_RET and PACK_GND are now
+one net, tied by a direct PCB trace (J1 pad3->pad2) rather than relying on
+J1's barrel-jack switch contact, which was found to fail stuck-open in
+testing -- the charge/drive interlock that switch used to provide is now
+done in firmware instead (rc_drive.c checks CHG_STAT before driving either
+motor). See board-NanoRP2040/Board/rc_drive.c's file header for the pin
+mapping and interlock behavior, and that commit for the matching
+MOTOR_A/B_IN1/IN2 pin-assignment fix this uncovered.
+
 Verified via `kicad-cli pcb drc --severity-all`: 28 violations, 0 unconnected
 (down from 149 before this pass's net-class/silkscreen cleanup). Every
 remaining violation is accounted for below -- none are copper/electrical

@@ -6452,7 +6452,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "0e835c18-6156-4be7-aa68-80c3cf828c38")
 		(property "Reference" "J2"
 			(at 100.33 248.35 0)
@@ -7262,7 +7262,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "3ef927d1-44fd-4ae7-8bc4-ac1bba0e46c0")
 		(property "Reference" "SW1"
 			(at 157.48 159.258 0)
@@ -8811,7 +8811,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "c107226b-769a-4da1-8833-0f0b50051dda")
 		(property "Reference" "J1"
 			(at 93.98 182.372 0)

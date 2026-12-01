@@ -9,6 +9,12 @@ Verified via `kicad-cli pcb drc --severity-all`: 28 violations, 0 unconnected
 remaining violation is accounted for below -- none are copper/electrical
 defects. ERC: 14 violations, pre-existing, schematic untouched this pass.
 
+J1 (DC barrel jack/switch), J2 (Nano RP2040 Connect), and SW1 (slide
+switch) are all marked Do Not Populate (DNP), in both schematic and PCB
+-- excluded from rc_car_centroid.csv, flagged "DNP" (not removed) in
+rc_car_BOM.csv. They stay in the gerbers/DRC like any other footprint
+(DNP doesn't remove copper or courtyard geometry, just placement).
+
 Trace widths (net classes, sized against the DRV8833's own 1.5A/ch
 continuous / ~2A peak rating and the MT3608 boost stage, since no real
 motor spec exists in this repo -- see the project's own motor/SYS_PWR

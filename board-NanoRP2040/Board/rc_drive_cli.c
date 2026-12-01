@@ -1,5 +1,7 @@
 // rc_drive_cli.c — CLI words exercising rc_drive.c (see rc_drive.c's file
-// header for pin assignments and expected wiring).
+// header for pin assignments and expected wiring). No headlight words here
+// — that net doesn't exist on this board revision (superseded by the 6
+// independent LED1-6_DRV lines, not yet driven by any firmware).
 //
 // Each word calls rc_drive_init() first (idempotent, cheap — just a handful
 // of gpio_init()/gpio_set_dir() calls, nothing like nina_init()'s blocking
@@ -25,6 +27,3 @@ void rc_stop_cli(void) {
     rc_motor_stop(RC_MOTOR_B);
     print("rc: both motors stopped"); printCr();
 }
-
-void headlight_on_cli(void)  { rc_drive_init(); rc_headlight_on();  print("headlight: on");  printCr(); }
-void headlight_off_cli(void) { rc_drive_init(); rc_headlight_off(); print("headlight: off"); printCr(); }

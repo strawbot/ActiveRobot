@@ -29,8 +29,6 @@ Words // rc-drive
 	motor-b-rev		motor_b_rev_cli		// drive motor B in reverse
 	motor-b-stop	motor_b_stop_cli	// coast motor B to a stop
 	rc-stop			rc_stop_cli			// stop both motors (bench safety word)
-	headlight-on	headlight_on_cli	// turn the headlight/LED string on
-	headlight-off	headlight_off_cli	// turn the headlight/LED string off
 End
 
 Words // pdm-mic

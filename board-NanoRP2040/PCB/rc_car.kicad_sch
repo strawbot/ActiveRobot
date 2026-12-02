@@ -3969,290 +3969,72 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1"
+		(symbol "local:FS8205A_Dual_NMOS"
 			(pin_names
-				(offset 0)
-				(hide yes)
+				(offset 0.254)
 			)
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "Q"
-				(at 5.08 1.905 0)
-				(show_name no)
-				(do_not_autoplace no)
+				(at 0 9.906 0)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left)
 				)
 			)
-			(property "Value" "Q_Dual_NMOS_S1G1S2G2D2D1"
-				(at 5.08 0 0)
-				(show_name no)
-				(do_not_autoplace no)
+			(property "Value" "FS8205A_Dual_NMOS"
+				(at 0 -9.906 0)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left)
 				)
 			)
 			(property "Footprint" ""
-				(at 5.08 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 5.08 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Dual NMOS transistor, 6 pin package"
-				(at 2.286 -12.192 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "transistor NMOS N-MOS N-MOSFET"
 				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
+					(hide yes)
 				)
 			)
-			(symbol "Q_Dual_NMOS_S1G1S2G2D2D1_0_1"
-				(polyline
-					(pts
-						(xy 0.254 1.905) (xy 0.254 -1.905)
+			(property "Datasheet" "https://www.lcsc.com/datasheet/C2830320.pdf"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
 					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.254 0) (xy -2.54 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.762 2.286) (xy 0.762 1.27)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.762 0.508) (xy 0.762 -0.508)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.762 -1.27) (xy 0.762 -2.286)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.762 -1.778) (xy 3.302 -1.778) (xy 3.302 1.778) (xy 0.762 1.778)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.016 0) (xy 2.032 0.381) (xy 2.032 -0.381) (xy 1.016 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(circle
-					(center 1.651 0)
-					(radius 2.794)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 2.54 2.54) (xy 2.54 1.778)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(circle
-					(center 2.54 1.778)
-					(radius 0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(circle
-					(center 2.54 -1.778)
-					(radius 0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(polyline
-					(pts
-						(xy 2.54 -2.54) (xy 2.54 0) (xy 0.762 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 2.921 0.381) (xy 3.683 0.381)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 3.302 0.381) (xy 2.921 -0.254) (xy 3.683 -0.254) (xy 3.302 0.381)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
+					(hide yes)
 				)
 			)
-			(symbol "Q_Dual_NMOS_S1G1S2G2D2D1_1_1"
-				(pin passive line
-					(at 2.54 -5.08 90)
-					(length 2.54)
-					(name "S"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
+			(property "Description" "Dual N-channel MOSFET, SOT-23-6L -- D1/D2 tied together internally, not brought out (pins 2 and 5 are genuinely unused leads); drawn as a plain block, not a transistor symbol, since there is no accessible channel to depict. Pin layout matches the datasheet's own top-view silkscreen exactly: G1/NC/G2 on top, S1/NC/S2 on bottom."
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
 					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
+					(hide yes)
+				)
+			)
+			(symbol "FS8205A_Dual_NMOS_0_1"
+				(rectangle
+					(start -5.08 7.62)
+					(end 5.08 -7.62)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
 					)
 				)
 				(pin input line
-					(at -5.08 0 0)
+					(at -2.54 10.16 270)
 					(length 2.54)
-					(name "G"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 2.54 5.08 270)
-					(length 2.54)
-					(name "D"
+					(name "G1"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -4267,19 +4049,17 @@
 						)
 					)
 				)
-			)
-			(symbol "Q_Dual_NMOS_S1G1S2G2D2D1_2_1"
-				(pin passive line
-					(at 2.54 -5.08 90)
+				(pin no_connect line
+					(at 0 10.16 270)
 					(length 2.54)
-					(name "S"
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
 							)
 						)
 					)
-					(number "3"
+					(number "5"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -4288,9 +4068,9 @@
 					)
 				)
 				(pin input line
-					(at -5.08 0 0)
+					(at 2.54 10.16 270)
 					(length 2.54)
-					(name "G"
+					(name "G2"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -4306,16 +4086,52 @@
 					)
 				)
 				(pin passive line
-					(at 2.54 5.08 270)
+					(at -2.54 -10.16 90)
 					(length 2.54)
-					(name "D"
+					(name "S1"
 						(effects
 							(font
 								(size 1.27 1.27)
 							)
 						)
 					)
-					(number "5"
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 0 -10.16 90)
+					(length 2.54)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 2.54 -10.16 90)
+					(length 2.54)
+					(name "S2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -4513,11 +4329,11 @@
 		(uuid "32f93bf3-9538-471b-b671-d93424694113")
 	)
 	(no_connect
-		(at 173.99 209.55)
+		(at 179.07 224.79)
 		(uuid "5f5bcd41-b252-4cc1-a814-adb1e3154540")
 	)
 	(no_connect
-		(at 194.31 217.17)
+		(at 179.07 245.11)
 		(uuid "64031be6-433a-4adb-9f1b-0ead840e11e8")
 	)
 	(no_connect
@@ -4955,7 +4771,7 @@
 		(uuid "3371a136-1f86-49fe-8bf2-573f14cb4736")
 	)
 	(label "CELL_NEG"
-		(at 179.07 217.17 0)
+		(at 176.53 245.11 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4965,7 +4781,7 @@
 		(uuid "c605acc4-5efe-4bdd-ab70-ba2ff079f944")
 	)
 	(label "PACK_GND"
-		(at 184.15 217.17 0)
+		(at 181.61 245.11 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4985,7 +4801,7 @@
 		(uuid "77d0da40-9445-4111-81e9-2aa5bd4426cc")
 	)
 	(label "OD"
-		(at 168.91 217.17 0)
+		(at 176.53 224.79 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5566,7 +5382,7 @@
 	)
 	(wire
 		(pts
-			(xy 181.61 209.55) (xy 189.23 209.55)
+			(xy 181.61 209.55) (xy 181.61 224.79)
 		)
 		(stroke
 			(width 0)
@@ -6696,97 +6512,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
-		(at 173.99 214.63 90)
-		(mirror x)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "179b96dc-8453-4182-a974-6f8375b44f77")
-		(property "Reference" "Q1"
-			(at 171.45 212.598 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "FS8205A"
-			(at 174.498 220.726 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1 1)
-				)
-			)
-		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 173.99 214.63 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 173.99 214.63 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 173.99 214.63 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "07ef71dc-24f5-4505-9ed8-b8d43ed18c44")
-		)
-		(pin "2"
-			(uuid "c5a4dcda-e4fb-4ddf-b67e-97f6b3f979a8")
-		)
-		(pin "6"
-			(uuid "c6e87028-0e84-4f05-84d8-af83bdd7053e")
-		)
-		(pin "3"
-			(uuid "c8662207-404a-44aa-bddc-74b6d8a2fc6d")
-		)
-		(pin "4"
-			(uuid "811b7b0c-0b3a-4d94-ad63-f02c4bbd050e")
-		)
-		(pin "5"
-			(uuid "b1883f75-c137-4574-83c0-ef6e34ed032c")
-		)
-		(instances
-			(project "rc_car"
-				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
-					(reference "Q1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:R")
 		(at 140.97 209.55 0)
 		(mirror y)
@@ -6944,18 +6669,18 @@
 		)
 	)
 	(symbol
-		(lib_id "Transistor_FET:Q_Dual_NMOS_S1G1S2G2D2D1")
-		(at 189.23 214.63 270)
-		(unit 2)
+		(lib_id "local:FS8205A_Dual_NMOS")
+		(at 179.07 234.95 0)
+		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "20fe6609-def4-4a33-897b-d50338b2b2a8")
+		(uuid "8bcf1562-b6c4-4fe2-bd43-fe304c6fd87e")
 		(property "Reference" "Q1"
-			(at 186.944 212.09 90)
+			(at 179.07 242.04 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6965,7 +6690,7 @@
 			)
 		)
 		(property "Value" "FS8205A"
-			(at 184.912 220.726 90)
+			(at 179.07 227.86 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6975,7 +6700,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
-			(at 184.15 214.63 0)
+			(at 179.07 234.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6985,8 +6710,8 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
-			(at 184.15 214.63 0)
+		(property "Datasheet" "https://www.lcsc.com/datasheet/C2830320.pdf"
+			(at 179.07 234.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6997,7 +6722,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 184.15 214.63 0)
+			(at 179.07 234.95 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7007,28 +6732,28 @@
 			)
 		)
 		(pin "1"
-			(uuid "0ca0f46c-2be3-49ab-85e4-588960616364")
+			(uuid "474dfb1a-f851-478b-a529-973d4391b126")
 		)
 		(pin "2"
-			(uuid "31667fc3-bb5c-4562-b433-dcb98d9e2c9e")
-		)
-		(pin "6"
-			(uuid "f9f038da-a829-494c-87d1-301e3cd96963")
+			(uuid "8c72f7f0-aa62-434a-808a-7d08e702364a")
 		)
 		(pin "3"
-			(uuid "ea5a35fa-6a2b-4bea-aff0-efb37dd8b1a5")
+			(uuid "c068a911-f9da-47b7-b383-f7c6c2127976")
 		)
 		(pin "4"
-			(uuid "954ac8dc-307b-4680-968b-5b58e9d3485a")
+			(uuid "340af9dd-8090-42f4-baac-7d1858783eaf")
 		)
 		(pin "5"
-			(uuid "839d6706-b1e2-4907-a228-78ed73cc84dd")
+			(uuid "8b550413-8999-4208-ac86-8b2e293572b6")
+		)
+		(pin "6"
+			(uuid "69f2516a-d83b-41ed-ad6a-390d82b4186b")
 		)
 		(instances
 			(project "rc_car"
 				(path "/23bd47bb-333c-4d71-a02f-9eba6e230633"
 					(reference "Q1")
-					(unit 2)
+					(unit 1)
 				)
 			)
 		)

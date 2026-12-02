@@ -1,4 +1,4 @@
-ERC report (2026-12-02T00:02:54, Encoding UTF8)
+ERC report (2026-12-02T00:20:39, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
@@ -43,6 +43,9 @@ Report includes: Errors, Warnings, Exclusions
     ; warning
     @(148.59 mm, 199.39 mm): Label 'VBATT'
     @(133.35 mm, 199.39 mm): Horizontal Wire, length 20.32 mm
+[lib_symbol_issues]: The current configuration does not include the symbol library 'local'
+    ; warning
+    @(179.07 mm, 234.95 mm): Symbol Q1 [FS8205A_Dual_NMOS]
 [pin_to_pin]: Pins of type Bidirectional and Power output are connected
     ; warning
     @(205.74 mm, 278.13 mm): Symbol U4 Pin 11 [VCP, Bidirectional, Line]
@@ -56,7 +59,7 @@ Report includes: Errors, Warnings, Exclusions
     @(205.74 mm, 283.21 mm): Symbol U4 Pin 6 [BISEN, Bidirectional, Line]
     @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
 
- ** ERC messages: 16  Errors 1  Warnings 15
+ ** ERC messages: 17  Errors 1  Warnings 16
 
  ** Ignored checks:
     - Global label only appears once in the schematic

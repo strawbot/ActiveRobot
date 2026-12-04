@@ -58,7 +58,7 @@ void rlh_request(rlh_t *h, uint8_t *buf, uint16_t *len, uint32_t *timeout_ms) {
     switch (h->state) {
     case RLH_S_PING:
         h->last_cmd = RL_PING;
-        *len = frame(buf, RL_PING, pl, 0);
+        *len = frame(buf, RL_PING, NULL, 0);
         *timeout_ms = 150U;
         break;
     case RLH_S_ERASE: {
@@ -90,7 +90,7 @@ void rlh_request(rlh_t *h, uint8_t *buf, uint16_t *len, uint32_t *timeout_ms) {
         break;
     default: // BOOT
         h->last_cmd = RL_BOOT;
-        *len = frame(buf, RL_BOOT, pl, 0);
+        *len = frame(buf, RL_BOOT, NULL, 0);
         *timeout_ms = 300U;
         break;
     }

@@ -7,9 +7,13 @@ Words // system
 	show-time		show_timer		// show delta timer state and tick counter
 	reboot			do_reboot		// reboot the device via NVIC system reset
 	show-cli		show_cli		// display cli status
+	pa10-cap		pa10_cap		// bench diagnostic: wait up to 2 s for a falling edge on PA10 and print the following edges (us:level); send a byte from the controller meanwhile
+	loader			do_loader		// clear nBOOT0 and reset into the STM32 ROM loader (AN3155) for an image download over USART; no SWD needed
 	limb-debug		limb_bus_debug_status	// print limb-bus frames_ok/frames_bad CRC counters and the last frame's type/frame_cnt (Robot/io/limb_bus, USART1 node role)
+	limb-baud		limb_usart1_set_baud	// ( n -- ) change USART1's baud at run time (bench: pair with the controller's limb-baud to find the bus's top rate)
 	limb-status		limb_usart1_status	// USART1/DMA ring counters: baud, bytes received, overruns, ring position
 	limb-loopback		limb_usart1_loopback	// send a PING through USART1's TX->RX->DMA->node path in single-wire loopback; no wiring needed
+	limb-tx			limb_usart1_tx_pattern	// ( byte count -- ) send a byte repeatedly out USART1 TX; bench diagnostic for the far receiver
 	te			print_te		// print counter, compare value and list of time event actions with due dates
 	pa			print_actions		// print actions in queue
 	mstats			machineStats		// list stats for machines

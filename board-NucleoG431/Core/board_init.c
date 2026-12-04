@@ -84,7 +84,13 @@ void board_gpio_init(void) {
     LL_GPIO_SetPinSpeed(GPIOA, LL_GPIO_PIN_9, LL_GPIO_SPEED_FREQ_VERY_HIGH);
     LL_GPIO_SetPinMode(GPIOA, LL_GPIO_PIN_10, LL_GPIO_MODE_ALTERNATE);
     LL_GPIO_SetAFPin_8_15(GPIOA, LL_GPIO_PIN_10, LL_GPIO_AF_7);
+#if LIMB_ANALOG
+    // Analog bus (make LIMB_ANALOG=1): the 122k/22k divider from the bus feeds PA10, and the
+    // internal ~40k pull-up would lift a low bus to about 1.05 V, above VIL (0.3 x VDD).
+    LL_GPIO_SetPinPull(GPIOA, LL_GPIO_PIN_10, LL_GPIO_PULL_NO);
+#else
     LL_GPIO_SetPinPull(GPIOA, LL_GPIO_PIN_10, LL_GPIO_PULL_UP);
+#endif
 }
 
 // 170 MHz / 17000 = 10 kHz = ONE_SECOND (project_defs.h). Both timers just

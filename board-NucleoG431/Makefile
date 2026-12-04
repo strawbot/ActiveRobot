@@ -52,14 +52,31 @@ INCS := -ICore -IBoard \
 # The vector table sits at the start of APP_LOWER (0x08001800), not flash
 # base: system_stm32g4xx.c writes it to SCB->VTOR. Must match the .ld.
 CPU := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+
+# Link options. Defaults are the direct 3.3 V wire at 1 Mbaud. For the analog current-pulse
+# bus (bring-up Stage 2) build the node with
+#     make LIMB_ANALOG=1 LIMB_UART_BAUD=250000 flash-app
+# LIMB_ANALOG=1 inverts USART1 TX (the NPN sink conducts on a HIGH pin; LIMB_TXINV=0 overrides
+# that, for a direct PA9 -> controller D12 wire) and drops PA10's pull-up. The controller must be built at the same baud (board-NanoR4, -DLIMB_UART_BAUD=250000U).
+LIMB_UART_BAUD ?= 1000000
+LIMB_ANALOG ?= 0
+LIMB_TXINV ?= $(LIMB_ANALOG)
+OPTS := -DLIMB_UART_BAUD=$(LIMB_UART_BAUD)U -DLIMB_ANALOG=$(LIMB_ANALOG) -DLIMB_TXINV=$(LIMB_TXINV)
+# Changing an option must rebuild: objects depend on a stamp that is rewritten only when
+# the options differ from the last build.
+OPTS_STAMP := $(BUILD)/opts.stamp
+$(shell mkdir -p $(BUILD); echo '$(OPTS)' | cmp -s - $(OPTS_STAMP) || echo '$(OPTS)' > $(OPTS_STAMP))
+
 CFLAGS := $(CPU) -std=gnu11 -Os -g3 -Wall -ffunction-sections -fdata-sections \
-  -DSTM32G431xx -DUSER_VECT_TAB_ADDRESS -DVECT_TAB_OFFSET=0x1800U $(INCS) \
+  -DSTM32G431xx -DUSER_VECT_TAB_ADDRESS -DVECT_TAB_OFFSET=0x1800U $(OPTS) $(INCS) \
   --specs=nano.specs -MMD -MP
 LDFLAGS := $(CPU) -T STM32G431KB_APP.ld -Wl,--gc-sections --specs=nano.specs \
   --specs=nosys.specs -Wl,-Map=$(BUILD)/$(TARGET).map -Wl,--print-memory-usage
 
 OBJS := $(patsubst %.s,$(BUILD)/%.o,$(patsubst %.c,$(BUILD)/%.o,$(SRCS)))
 OBJS := $(subst $(BUILD)/../,$(BUILD)/up/,$(OBJS))
+.DEFAULT_GOAL := all
+$(OBJS): $(OPTS_STAMP)
 
 all: $(BUILD)/$(TARGET)_patched.bin
 	@$(SIZE) $(BUILD)/$(TARGET).elf

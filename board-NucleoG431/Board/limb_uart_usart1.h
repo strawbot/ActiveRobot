@@ -19,8 +19,14 @@ void limb_usart1_dma_irq(void);
 // limb_usart1_status — CLI word: print the byte/overrun counters.
 void limb_usart1_status(void);
 
+// limb-baud ( n -- ): run-time baud change, bench diagnostic.
+void limb_usart1_set_baud(void);
+
 // limb_usart1_loopback — CLI word: send a PING through the whole UART/DMA
 // path in single-wire loopback and report what came back. No wiring needed.
 void limb_usart1_loopback(void);
+
+// limb_usart1_tx_pattern -- CLI word limb-tx ( byte count -- ): send a byte repeatedly (bench diagnostic).
+void limb_usart1_tx_pattern(void);
 
 #endif // BOARD_LIMB_UART_USART1_H

@@ -106,6 +106,128 @@ few thousand bytes (logic analyzer or just counting RX ISR mismatches).
 
 ### Stage 2 — current-pulse link, scope-verified (substitute node + breadboard)
 
+**Baud: proven at 1 Mbaud, now dropping to 250 kbaud.** The direct 3.3 V wire
+(Nano D11/D12 ↔ NUCLEO-G431KB PA9/PA10, no analog stage) ran at 1 Mbaud with
+DMA RX: pings, the §8.5 firmware transfer (4/16/36 KiB, no timeouts or
+resends) and `maint_bad=0`, `ore=0` on the node. That is the digital-path
+ceiling (`LIMB_UART_BAUD`, default 1000000). Stage 2 must run at **250 kbaud**
+(the architecture rate): the INA181A1's 350 kHz bandwidth and the LM393's
+~1.3 µs response cannot pass 1 Mbaud edges. Build both ends for it and keep
+the default 1 Mbaud build for the direct-wire case:
+
+- **Node (G431):** `make LIMB_ANALOG=1 LIMB_UART_BAUD=250000 flash-app` in
+  `board-NucleoG431/`. `LIMB_ANALOG=1` inverts USART1 TX (`TXINV`: idle low, 0-bit high,
+  because Q1 conducts on a high pin) and turns off PA10's internal pull-up (with the
+  122k/22k tap it would lift a low bus to ≈1.05 V, above VIL). `limb-status` prints
+  `baud=… txinv=…`. `limb-loopback` still works in this build (it inverts RX too).
+  Plain `make` / `make flash-app` give the 1 Mbaud direct-wire build back.
+- **Controller (Nano):** `PLATFORMIO_BUILD_FLAGS="-DLIMB_UART_BAUD=250000U" pio run -e nano_r4_limb -t upload`
+  (flash the right Nano; see the multi-Nano notes). `limb-status` prints the baud.
+
+Transfer time scales roughly 4× slower (G431 flash at ~77 KiB/s is then no
+longer the limit; the wire is).
+
+**Bench circuit (as built, verified against the schematic 2026-11-04):**
+R1 1 Ω bench shunt (20 V/A through the INA181A1), R10 5.6 kΩ + R2 1 kΩ
+10-turn trimpot from 3.3 V (threshold 0–0.5 V, set ≈ 100 mV; later R10 was reduced, value not
+recorded, to reach 0.6 V for the INA180A3 runs, since 3.3 V × 1 k / 6.6 k tops out at 0.5 V), R9 100 kΩ
+hysteresis (~6 mV), R6 1 kΩ pull-up to 3.3 V, node R5 1.3 kΩ ½ W sink
+(≈15 mA at 20 V) with Q1 2N3904, R7 1 kΩ, R8 100 kΩ. Comparator polarity:
+current on pulls D12 low, so the node needs `USART1 TXINV` (idle low, 0-bit
+high) — not yet implemented.
+
+**Controller port stage (bench):** BS250 P-FET high side keyed by D11 (gate
+network from the Vhi side of R1, 10 V zener, 2N7000/BS170 level shifter) plus
+a switchable bleed (R_b 4.7 kΩ + N-FET, on in "Coms" mode, off for "Muscle"; gate on Nano D10 / P112, the architecture's spare pin)
+that discharges the bus on the falling edge. The bleed adds a DC baseline on
+R1 (≈55–90 mV), so set the comparator threshold ≈170 mV with the bleed on.
+The Nano drives D10 from `Board/limb_bleed.c` (env:nano_r4_limb): it boots in
+Muscle (low, bleed off); `1 limb-mode` selects Coms, `0 limb-mode` Muscle,
+`limb-mode?` prints it. Nothing switches it automatically yet. P112 used to be
+the ADC scope marker; the Nano no longer starts that (muscle sensing moved to the
+limb processors), so the pin is free.
+
+**Bus capacitance and the baud limit: deliberately not measured on the
+breadboard.** Breadboard wiring adds its own capacitance, and only the
+critical parts are breadboarded. The real limit (bleed vs. hard low-side pull,
+per-node TVS/diode capacitance along the chain) is measured at PCB bring-up.
+Lowering the baud rate is the standing fallback if the edges are too slow.
+
+**Bench result (2026-11-07, bus at 20 V, 4.7 kΩ bleed on):** controller → node works at
+**62.5 kbaud** (3/3 PINGs received and parsed by the node, no bad frames) and does **not**
+at 250 kbaud on this breadboard: the node received only damaged bytes, and almost nothing
+with the bleed off, so the falling bus edge is too slow for 4 µs bits. This is breadboard
+capacitance plus the bleed's time constant, not the firmware; the real limit is for PCB
+bring-up. Node → controller through the sink / INA181A1 / LM393 stage had not registered
+when this was written (INA and LM393 parts were damaged by rework; replacement boards on order).
+Connection checks that drive one board's pin as a GPIO and read the other
+(Nano D11/D10/D12, node PA9/PA10/PA1) are in the session scratchpad, `conncheck.py`.
+
+**With the reply path bypassed** (node PA9 wired straight to Nano D12, Q1/R7 lifted; node built
+`make LIMB_ANALOG=1 LIMB_TXINV=0 LIMB_UART_BAUD=62500`, Nano `-DLIMB_UART_BAUD=62500U`): the
+controller → node analog bus path plus a plain 3.3 V reply gives 3/3 `limb-ping ok`, and the §8.5
+firmware transfer passes at 62.5 kbaud: 4 KiB in 1.3 s (3 timeouts recovered), 16 KiB in 3.7 s
+(5 timeouts recovered), 36 KiB in 6.4 s (no timeouts), ~5 KiB/s, node `maint_bad=1`, `ore=0`. So the
+Nano and G431 firmware, the bus drive path (D11 → Q3 → Q2 → bus → 122k/22k) and the transfer
+protocol are good at this rate; what remains is the node's Q1 sink and the INA181A1/LM393 receive
+stage on the controller. After a transfer test the node's `UPDATE_META` is pending: reflash it
+(`make … flash-app` erases it) before any reset.
+
+**Full analog round trip (2026-11-10, replacement INA181A1/LM393 in, bus at 20 V, Coms bleed on,
+node `LIMB_ANALOG=1` with TXINV on):** the reply through Q1 → R1 → INA181A1 → LM393 → Nano D12 now
+works: 100/100 `limb-ping ok` at 62.5 kbaud, and 50/50 at 100 kbaud. 125 kbaud fails (the node
+receives nothing) and 250 kbaud receives only damaged bytes, so on this breadboard the forward
+(bus-drive) edge limits the link at roughly 100 kbaud. The §8.5 transfer passes through the analog
+bus at 62.5 kbaud: 4 KiB in 1.7 s (3 timeouts), 36 KiB in 17.9 s (34 timeouts, 1 fast resend), no
+failures, `maint_bad=0`. Slower than the direct reply wire (36 KiB in 6.4 s), cause not yet traced.
+
+Three things made the reply path fail and are worth knowing for the PCB:
+
+1. **Comparator threshold.** The INA181A1 (gain 20, 1 Ω) reads ~0.10 V at idle (the bleed's ~4.3 mA)
+   and ~0.41 V with the sink on (~15 mA). A 0.17 V threshold left only ~70 mV of margin, drift made
+   D12 stick low, and request-edge current spikes tripped it. 0.27 V (about the midpoint) cleared both.
+2. **Node TXINV.** With TXINV=0 the idle UART line is high, which holds Q1 on (~16 mA of standing
+   current). The analog build needs TXINV=1 (idle low = sink off).
+3. **Nano logic level.** The Nano R4's RA4M1 runs at 5 V. A 3.3 V-pulled-up LM393 output (3.2 V high) is
+   below its input-high level, so D12 read as low or flaky and the SCI saw nothing. Pulling the LM393
+   up to the Nano's 5 V made it work. On a 3.3 V controller (for example an RP2040) the 3.3 V pull-up is right.
+
+The Nano UART also now switches its receiver off while transmitting and on at TX-complete
+(`LIMB_HALF_DUPLEX`, default on in `board-NanoR4/Board/limb_uart.c`), and has optional
+`-DLIMB_RX_NOISEFILTER` and `-DLIMB_RX_LOWLEVEL` switches; neither was what fixed the link, and
+`-DLIMB_RX_LOWLEVEL` produced a break-event flood, so leave it off.
+
+**Gated bleed (2026-11-10):** `limb-mode 2` on the Nano turns the bleed on only while the controller
+transmits (`limb_bleed_tx_begin/_end` around each send) and off for the node's reply. Result: 100/100
+pings at 62.5 kbaud with zero receive errors (mode 1, bleed always on, had logged some framing errors),
+and the 4 KiB / 36 KiB transfers pass with the same timing as before. It removes the bleed's ~4 mA from
+the reply's sense baseline, so the baseline drops to ~0 and the threshold can sit between ~0 and the pulse
+level instead of between 0.10 V and 0.41 V. Next step on the bench: re-set the threshold for the new
+baseline, then swap in the INA180A2 (gain 50) for about 2.5x the margin. The transfer timeouts
+(3 per 4 KiB, 34 per 36 KiB) are identical in modes 1 and 2, which suggests the sender's chunk pacing
+rather than random link noise; not yet traced (the direct-wire runs had 0-5 timeouts).
+
+**INA180A2 (gain 50) with gated bleed, threshold 0.4 V (2026-11-10):** 200/200 pings at 62.5 kbaud with zero
+receive errors at both a 0.2 V and a 0.4 V threshold, and 200/200 at **100 kbaud** with the 4 KiB (0.8 s) and
+36 KiB (8.3 s) §8.5 transfers passing with no timeouts. 125 and 150 kbaud still fail (the node receives nothing,
+or only damaged bytes), so on this breadboard the forward bus-drive edge limits the link at roughly 100-110
+kbaud; the reply path is no longer the limit. Boards are left at 100 kbaud: node
+`make LIMB_ANALOG=1 LIMB_UART_BAUD=100000 flash-app`, Nano `-DLIMB_UART_BAUD=100000U -DLIMB_RX_NOISEFILTER`,
+`2 limb-mode` after every Nano reset (it boots in Muscle). The static `conncheck.py` reply-path checks hold the
+bleed on, so at gain 50 (0.21 V idle) they read D12 low; that is the check, not the link. Open: the 60 Hz ripple
+on the INA output (it vanishes when a hand shields the probe board, so it is mostly probe pickup; check with
+a short ground lead, and on battery, before trusting it as bus noise).
+
+**INA180A3 (gain 100) + 2.2 kohm sink (R5), threshold 0.5 V (2026-11-11):** sink ~9 mA, reply ~0.93 V, idle
+(bleed gated off) ~0.08 V. With the bleed on, the INA reads ~0.46 V whenever the bus is high (4.3 mA x 100), just
+under the 0.5 V threshold; at TX-complete the bleed turns off and that step glitched the comparator just as the
+receiver came on (72 break events in 200 pings, still 200/200 pings ok). Fix: `LIMB_RX_SETTLE_US` (default 40 us)
+between bleed-off and receiver-on in `board-NanoR4/Board/limb_uart.c`. After it: 200/200 pings at 100 kbaud with
+0 framing/break errors; 4 KiB in 0.78 s, 36 KiB in 8.7 s (2 timeouts, `maint_bad=2`, recovered). Suggested
+threshold ~0.6 V to sit clear of the 0.46 V bleed step (reply side margin ~0.33 V). Measured at 0.6 V, 100 kbaud: 899/900 pings
+(one miss alongside one SCI receive overrun in the first 300; none in the next 600). The overrun source is not traced. R5 at 2.2 kohm dissipates
+~0.18 W when on: use a 1/4 W or larger part. The 60 Hz ripple was a nearby wall wart.
+
 Build the current-sink stage (above) on the breadboard. Drive PA9 with a
 raw GPIO pulse train standing in for inverted OOK (idle high / pulse low)
 before trusting the full USART framing. Put a scope across a visible
@@ -121,6 +243,160 @@ a range (not just ~20 V) while doing this and note what breaks first — see
 "Voltage dependencies" below; this is the cheapest stage to gather that
 data in.
 
+#### Per-limb comparator threshold DAC (AD5593R) — planned
+
+Instead of a trimpot per limb, the six comparator + inputs (0.6 V on the bench now) come from an
+AD5593R used only as a DAC bank. The six INA180 outputs stay on six Nano analog inputs; the chip
+adds no ADC use, so it can later be swapped for any 6-channel I2C DAC.
+
+- **Pins:** Nano A4 = P101 = SDA, Nano A5 = P100 = SCL (IIC1, 400 kHz). They are the only two
+  Nano pins used. A0–A3, A6 and A7 stay free for analog inputs, and D4/D5 (P103/P102, AN019/AN020)
+  can take VIN_S or another sense signal. On the bench P101 is currently the VIN tap
+  (`vin_sense.c`), so `vin@` is meaningless once `ad-init` has run.
+- **Chip:** VDD from the Nano 3.3 V pin (its I2C inputs switch at 0.7 × VDD, so a 5 V supply
+  would not see a 3.3 V controller), A0 low = address 0x10, 4.7 kΩ pull-ups to 3.3 V on SDA/SCL
+  unless the breakout has them. Internal 2.5 V reference, 0–2.5 V range, 0.61 mV per code.
+  I/O0–I/O5 = limb 0–5 thresholds, I/O6/I/O7 unused.
+- **Power-up:** the outputs are high impedance until `ad-init` configures them, so the comparator +
+  input floats and the comparator output is undefined until then. Run `ad-init`, then
+  `ad-set ( ch mv -- )` for every limb before enabling the bus.
+- **Firmware:** `Robot/io/ad5593r` (`ad5593r_init_dacs(6)`), `Board/ad5593r_cli.c`, I2C driver
+  `Board/i2c1.c` (restored from history). Words: `ad-scan` (expect 0x10), `ad-init`, `ad-set`,
+  `ad-show`. Built into `nano_r4_limb`; not yet run on hardware.
+- **Check:** `ad-scan` finds 0x10; `600 0 ad-set` (channel 0 to 600 mV) puts 0.600 V on I/O0, and
+  that is the comparator + input once the trimpot is out.
+
+#### G431 ROM bootloader: fresh-chip programming (2026-12-03)
+
+Goal: a node straight from the PCB house, with empty flash, can be programmed over its USART1 link.
+
+**Boot selection (AN2606 §52, "Pattern 15", G431 only; no empty-flash auto-entry):**
+
+| nSWBOOT0 | nBOOT0 | PB8 (BOOT0 pin) at reset | Boots |
+|---|---|---|---|
+| 1 (factory default) | – | high | system bootloader |
+| 1 | – | low | main flash (empty flash: core locks up, no bootloader) |
+| 0 | 0 | ignored | system bootloader |
+| 0 | 1 | ignored | main flash |
+
+Bench confirmation (G431KB Nucleo): nSWBOOT0=0/nBOOT0=1 with an empty flash locked up (DHCSR S_LOCKUP) and
+no GPIO configured. After `-ob nSWBOOT0=1`, mass erase and a reset with PB8 held high (1 kΩ to 3.3 V on SB6/SB7),
+the bootloader runs: USART pins in alternate function, no lockup. Via the ST-LINK VCP (USART2, 115200 8E1):
+0x7F -> 0x79, GET -> protocol v3.1 with commands 00 01 02 11 21 31 44 63 73 82 92 (Get, Get Version,
+Get ID, Read Memory, Go, Write Memory, Extended Erase, Write Protect/Unprotect, Readout Protect/Unprotect;
+no legacy Erase 0x43), GET_ID -> 0x0468. Bootloader V13.4 (0xD4).
+
+**Interfaces it listens on at once** (the first to see 0x7F / an address / sync wins): USART1 PA10 (RX) / PA9 (TX),
+USART2 PA3/PA2, USART3 PC11/PC10, I2C2 (PC4/PA8) and I2C3 (PC8/PC9) at 0x54, SPI1/SPI2 slave, USB DFU.
+USART: 8E1, hardware auto-baud from the 0x7F byte (no software jitter on G4).
+
+**Leaving the bootloader:** Go (0x21) jumps to the application without a reset, but the bootloader's peripheral
+setup is not undone (the app must reinitialize clocks, GPIO, USART). A reset returns to the bootloader if the
+selection above still says so. Entering the loader from the app: either clear nBOOT0 (nSWBOOT0=0) or jump to
+system memory at 0x1FFF0000 after disabling peripheral clocks, the PLL and interrupts and clearing pending
+interrupts (AN2606 §4.1). The ROM loader changes no option bytes by itself; Write Memory to the option-byte area
+can, and so can the app (unlock FLASH_OPTKEYR, write FLASH_OPTR, OPTSTRT, OBL_LAUNCH).
+
+**Limb-board consequences:**
+- A fresh chip needs PB8 high at reset once (pad or jumper to 3.3 V); with PB8 left to float low the empty chip does nothing.
+- With nSWBOOT0 left at 1, PB8 must have a pull-down so the app boots; the same pad then doubles as the recovery entry.
+- With nSWBOOT0=0/nBOOT0=1 programmed once, PB8 is free and the app boots, but a bad app can only be recovered over SWD.
+- Updates in the field do not need either: the app can jump to system memory on a bus command.
+
+**Option-byte write through the loader (bench, 2026-12-03):** `STM32_Programmer_CLI -c port=<VCP> br=115200 P=EVEN -ob nSWBOOT0=0`
+(AN3155 Write Memory to 0x1FFF7800) programmed the option area, then the chip stopped answering: the G431 loader
+does reset itself and reload the options after such a write (AN3155 lists this only for some families), so the
+host's read-back timed out. Over SWD afterwards: nSWBOOT0=0, nBOOT0=1, empty flash, DHCSR 0x01090000 (S_LOCKUP).
+Consequences: (1) an app/controller can flip nBOOT0 by Write Memory (or the app by FLASH_OPTR + OBL_LAUNCH) and get a
+clean reset into the new boot selection; (2) the host must treat "no reply after the option write" as success and
+re-sync (0x7F) afterwards, not as an error; (3) a loader image whose last step writes nBOOT0=1 gets a reset into
+the new application with no extra command. Restoring the fresh-chip state: `-ob nSWBOOT0=1` over SWD, hard reset
+with PB8 high; the loader then answered 0x7F/GET/GET_ID again.
+
+**Proven on the bench (2026-12-03), host client `g431_loader/` (stml.py = AN3155 client, cycle.py = one cycle):**
+- Factory state (nSWBOOT0=1, flash erased, PB8 high; SWD used only to set this) -> loader over USART2/VCP at 115200 8E1:
+  sync, GET_ID, mass erase (0x44 0xFFFF), write boot stub (0x08000000) + app (0x08001800), read back and compare,
+  UPDATE_META blank, then option write nSWBOOT0=0/nBOOT0=1 (raw layout: OPTR then ~OPTR, whole 0x40 block) ->
+  loader resets itself -> stub -> app answers the CLI, and an app `reboot` returns to the app. 9.2 s per load.
+  12 of 12 cycles passed with no SWD after the factory step (the ST-LINK hung on every ~6th SWD session; a USB replug
+  clears it - a probe problem, not a loader failure).
+- Re-entry without SWD or PB8: the app word `loader` (board-NucleoG431/Board/g431_glue.c) clears nSWBOOT0 and nBOOT0
+  in FLASH_OPTR and fires OBL_LAUNCH. 20 of 20 cycles of app -> `loader` -> erase/write/verify -> option write -> app
+  running passed, SWD never touched.
+- Not yet proven: the same client run by the Nano over the analog bus (paced blind writes), recovery from a broken app
+  (needs SWD or PB8 with nSWBOOT0=1), and a limb board (PB8 pull-down/BOOT0 pad).
+
+**Over the analog bus, blind (2026-12-03): works at a slow loader baud.** Portable client `Robot/io/stm_loader/` (state
+machine: `stm_loader_next()` gives the next transmission and the wait after it; host test `test/stm_loader_test.c`
+models the ROM parser), Nano glue `board-NanoR4/Board/limb_loader.c` (`ldr-go`, `ldr-commit`, `ldr-status`, bench
+`ldr-sync`, `ldr-ramtest`, `ldr-baud`; image embedded by `Scripts/gen_node_image.py`), SCI9 reopened 8E1 with the
+receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
+- The ROM loader's autobaud (0x7F) **fails at 50 kbaud and above over the analog bus and works at 38400, 19200 and
+  9600** (bench: USART1_BRR stays 0 with ABRE set and RDR=0x1FB when it fails; BRR=0x1D4E etc. and TDR=0x79 when it
+  syncs). Cause: the forward path shortens every low pulse by about 4 us (node PA10 edge capture with the app's
+  `pa10-cap`: 100 kbaud 0x7F frame arrives as falls at 0/80 us, rises at 6/86 us instead of 10/90; 50 kbaud: low 16 us
+  instead of 20). The app's DMA receiver tolerates that at 100 kbaud (margin ~1 us), the loader's detector does not.
+  The loader keeps the baud it measured, so the whole session runs at 19200 (default `LIMB_LOADER_BAUD`): 42 KB takes
+  about 35 s including waits.
+- An earlier note of mine that "the whole image arrived intact" at 100 kbaud was wrong: the flash simply still held the
+  same image from the Python cycles, and the commit never landed (nBOOT0 stayed 0, node stayed in the loader). Always
+  check from a blank flash (SWD mass erase, read back blank) and judge by the node booting after the commit.
+- Margins: option-byte write command/address gaps 100 ms (STM_WAIT_OPT_MS), 20 ms after each 256-byte block, 4 s after
+  the mass erase, 2 s after the commit; 100 ms line-idle settle after reopening SCI9 before the first byte.
+- Loader write limits found on the way: RAM below 0x20004000 NACKs Write Memory (0x20004000-0x20005800 accepts).
+
+- **Repeat result (2026-12-03/04): 13 of 13 bus loads passed** (`bus2.py`): 10 via the app's `loader` word with no SWD at
+  all, 3 from SWD-erased flash verified blank. Each took about 36 s and ended with the node app running (10/10 pings,
+  uptime in range) and nBOOT0=1. SWD was used only for the factory step.
+- **Setting TXINV through the loader is not possible:** the G431 ROM loader NACKs both Read Memory and Write Memory at
+  a peripheral address (tried USART1 CR2, 0x40013804); it only takes RAM above 0x20004000, flash and the option-byte
+  area. TXINV also may only be written with UE=0. The remaining routes to receive replies: a two-stage load (blind
+  write of a small RAM stub, `Go` into it, the stub is our own loader with the right TX polarity, real ACKs and a
+  faster baud), or the XOR/D10 polarity select stacked for the next PCB run.
+
+- **Bus baud sweep (2026-12-04, extra load on the G431 RX/TX pins removed), app protocol, `limb-baud` run-time word on
+  both ends, node rebooted before each rate:** 50000, 75000 and 100000 pass 30/30 and 300/300; 90000 and 105000-150000
+  fail (0/30). The result is not monotonic (90000 fails, 100000 passes), which points at the Nano SCI9's baud
+  divisor error at some rates rather than a smooth analog limit; the top is still about 100 kbaud. Switching rates on
+  the fly without resetting the node leaves one end stuck and gives history-dependent results, so always reboot the
+  node between rates. Decision: 100 kbaud for the RAM mini-loader; 75 kbaud is the rate with the most margin that
+  also passed clean.
+
+- **Two-stage loader (2026-12-04): works, with replies.** Stage 1 is the blind ROM-loader session at 19200 (sync, Write
+  Memory of the 1308-byte RAM mini-loader to 0x20004000, `Go`); stage 2 is the mini-loader's own protocol at the bus
+  baud (100 kbaud, 8N1, TX inverted like the app) with CRC-16 framed, acknowledged, retried requests: PING, ERASE
+  (pages), WRITE (256 B, retry-safe), CRC32 of each image checked against the controller's copy, BOOT (sets
+  nSWBOOT0=0/nBOOT0=1 and resets). Source: `board-NucleoG431/ramload/` (stub), `Robot/io/stm_loader/` (`stm_loader`
+  stage 1 incl. Go, `ramload_host` stage 2, `ramload_proto.h`; host tests in `test/`), Nano `Board/limb_loader.c`
+  word `ldr2-go`. One load takes about 8 s (the blind path took 36 s), mostly the 43 KB at 100 kbaud, and a corrupted
+  or lost frame is retried instead of silently producing a bad image.
+- **Two-stage repeat result (2026-12-04): 13 of 13 passed** (`g431_loader/bus3.py`, `runbus3.sh`): 10 via the app's
+  `loader` word (no SWD) and 3 from SWD-erased, verified-blank flash. Each load took 8.0-8.2 s, every image CRC32-checked
+  by the node, 43172/43172 bytes, node app answering 10/10 pings afterwards. Only 2-3 retries per load, the same count
+  every time, so probably the first PINGs sent before the stub's UART is up rather than bus loss (not yet separated).
+- **Gotcha found while bringing the stub up: the ROM loader leaves HSITRIM at 80 (HSI16 about 5% fast).** A stub that
+  just switches to HSI16 and sets BRR for 115200 really runs at ~121 kbaud: the ST-LINK VCP then saw nothing at 115200
+  and a valid 'R' only when read at 117-125 kbaud. The stub writes HSITRIM back to the default 64 before configuring
+  the UART. Any RAM code run after a ROM `Go` should do the same (or run from the PLL it sets up itself).
+- **Debug technique that worked:** write progress markers and the UART/GPIO/RCC registers to RAM at 0x20005000 from the
+  stub and read them with `STM32_Programmer_CLI mode=UR -r32 0x20005000 N` (RAM survives the reset-attach; the
+  HOTPLUG attach fails after a ROM `Go`).
+
+**Over the analog bus (older note, kept for the reply path):** the ROM loader's TX (PA9) is not inverted, and the node's Q1 sink inverts
+the line. In loader mode PA9 idles high, which turns Q1 on (about 9 mA standing) and puts D12 low at idle with
+active-high data, which the Nano's SCI cannot receive (SCMR.SINV inverts only the data bits, not the start/stop
+levels). The forward path (Nano D11 to PA10, non-inverted, 8E1 at 100 kbaud) is compatible. Options: write without
+reading ACKs (paced, with a bus-level check afterwards), invert D12 in hardware for loader mode, or read the reply
+with a timer capture instead of the SCI.
+
+**Superseded (2026-12-04):** the two-stage RAM loader above gives acknowledged loading over the bus with the current hardware, so the XOR/D10 polarity select below and the Q4-gate-from-LM339-inverter change that was meant to free D10 for it are no longer wanted (user decision). Kept for the record.
+
+**Deferred to the next PCB run (not in the current spin):** a 74LVC1G86 XOR between the comparator output and D12,
+with D10 as the polarity select (low = app, high = loader). It costs no pin once Q4's gate comes from a spare LM339
+inverter on D11 instead of D10 (the same change is wanted anyway). The loader's 8E1 reply then arrives with correct
+start/stop levels. The current PCB run keeps the current architecture; in-bus programming on this spin uses paced
+blind writes (or SWD/PB8 for first programming).
+
 ### Stage 3 — full frame + CRC round trip
 
 Two steps, cheapest first:
@@ -129,7 +405,7 @@ Two steps, cheapest first:
    real NanoR4 (board 007) instead of a second Nucleo, as a disposable
    Arduino-framework firmware (`limb_board/bench_bringup/
    limb_controller_bench/`) sending a canned PING directly into the
-   node's USART1_RX at 3.3 V logic, skipping the 21 V physical layer
+   node's USART1_RX at 3.3 V logic, skipping the limb-voltage (nominally 20 V) physical layer
    entirely. **Passed**: NanoR4 `ok=86 fail=16 got=6` (all fails were
    before the node firmware was up, zero since), node `seen=93 good=81`.
    Validates frame parsing (§2), CRC-8/SMBUS (§2, check value `0xF4` for
@@ -164,22 +440,24 @@ correctly stop at 1.
 
 ## Voltage dependencies (bus voltage is not yet fixed)
 
-Per the sibling protocol-design session: the 20–21 V figure used elsewhere
-in this plan is a current bench value, not a settled constant — final bus
+Per the sibling protocol-design session: the bus idle-high level is called
+**limb voltage** (SMA_Limb_Bus_Protocol.md), nominally **20 V**. That is the
+factored default used throughout this plan (it replaces the old 20–21 V
+ambiguity), a current bench value, not a settled constant — final limb
 voltage trades off against time-slot count (higher voltage → shorter
 on-time per muscle → more slots fit a 20 ms frame → fewer nodes needed, or
 the reverse) and will be tuned at the bench. Everything below is wired or
-sized against *today's* ~20 V figure; this table is what to re-check before
+sized against *today's* nominal 20 V; this table is what to re-check before
 treating any of it as final, and what to actually measure while stages 2/3
 are on the bench anyway.
 
 | Item | Why it's voltage-dependent | What to do |
 |---|---|---|
 | Comparator threshold (trimpot divider, new stage above) | If the current-sink is a plain resistor, pulse amplitude is I ≈ V_bus / R_sink — it scales with bus voltage. A trip point tuned for "10–20 mA at 20 V" will misread presence at a different bench voltage. **Most urgent** — this is being actively wired. | Prefer a current-regulated sink (not a plain resistor) if parts allow, so pulse amplitude stays ~constant across the sweep. Otherwise treat the pot as "re-tune per voltage," not a one-time setting, and say so on the breadboard/BOM note. |
-| Downstream divider into UART RX (120 kΩ/22 kΩ, architecture §2) | Fixed ratio (÷6.45, i.e. ×0.155): at 20 V → ~3.10 V into the RX pin. Below ~13 V the divided output drops under a typical 3.3 V-logic V_IH (~2.0 V) and framing degrades; above ~21.3 V it exceeds 3.3 V and risks the pin's absolute-max rating (not 5 V-tolerant unless confirmed otherwise). | Safe window with this ratio is roughly **13–21 V bus**. If the voltage tuning lands outside that, the divider ratio needs to change, not just the pot. |
-| Hold-up capacitor sizing | Stored energy is ½CV², sized against ~20–21 V. Lower bus voltage can starve node logic during the quiet window even though the ratio looks fine on paper. | No specific C value in this plan yet — flag for whoever sizes it, and re-check by experiment if bench testing goes meaningfully below ~20 V. |
+| Downstream divider into UART RX (120 kΩ/22 kΩ, architecture §2) | Fixed ratio (÷6.45, i.e. ×0.155): at nominal 20 V → ~3.10 V into the RX pin (the bench's 122 kΩ/22 kΩ gives ~3.06 V), leaving only ~0.2 V (~6%) of headroom under 3.3 V. Below ~13 V the divided output drops under a typical 3.3 V-logic V_IH (~2.0 V; the G431's 0.7·VDD is 2.31 V, so ~15 V there) and framing degrades; above ~21.3 V it exceeds 3.3 V and risks the pin's absolute-max rating (not 5 V-tolerant unless confirmed otherwise). | Safe window with this ratio is roughly **13–21 V limb voltage**, with nominal 20 V near the top of it (an overvoltage trim of more than ~1 V on the supply is the thing to avoid). If the voltage tuning lands outside that, the divider ratio needs to change, not just the pot. |
+| Hold-up capacitor sizing | Stored energy is ½CV², sized against the nominal 20 V limb voltage (anything sized at 21 V holds ~9% more energy, ½CV², than at 20 V, so redo it at 20 V). Lower limb voltage can starve node logic during the quiet window even though the ratio looks fine on paper. | No specific C value in this plan yet — flag for whoever sizes it, and re-check by experiment if bench testing goes meaningfully below nominal 20 V. |
 | Pulse-ceiling clamp (4.0 ms, `FIRMWARE_NOTES.md`) | Thermal/energy-derived at a specific operating voltage. Not a bench-bringup fix. | Note only: this constant needs re-deriving once a real operating voltage is chosen, not before. |
-| Gate-clamp zener on the P-FET chain-isolation switch (~12 V, architecture) | Only at risk if voltage sweeps go *up* from 21 V, not down. | Check this first if the bench sweep goes above 21 V; not a concern for downward sweeps. |
+| Gate-clamp zener on the P-FET chain-isolation switch (~12 V, architecture) | Already conducting at nominal 20 V (the clamp is above its ~12 V knee, so it limits Vgs for any limb voltage above that). What grows with limb voltage is its bias current, (V − Vz)/R_series, and so its dissipation, so the risk is a sweep going *up* from 20 V; downward sweeps are safe until limb voltage nears the zener voltage, where Vgs (drive) starts to fall. | Check bias current and zener power first if the bench sweep goes above 20 V; not a concern for downward sweeps. |
 
 **Fine as-is:** the capacitor-coupled gate timeout RC network runs off the
 3.3 V logic rail, not the bus — no voltage-range dependency, no change
@@ -187,7 +465,7 @@ needed.
 
 **Practical ask folded into Stage 2/3:** while bringing up the current-pulse
 and frame round-trip stages, sweep the bench supply across a reasonable
-range (not just 20 V) and record what breaks first (comparator misread,
+range (not just nominal 20 V) and record what breaks first (comparator misread,
 RX divider out of range, logic brownout) — that's the actual data that
 answers "what's the acceptable bus-voltage range," not a number picked in
 advance. Record constants-tuned-at-which-voltage here as that data comes in,

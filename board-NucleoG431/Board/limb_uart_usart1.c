@@ -39,6 +39,7 @@
 #include "tea.h"
 #include "byteq.h"
 #include "printers.h"
+#include "cli.h"
 
 #include "limb_bus.h"
 #include "limb_bus_node.h"
@@ -49,6 +50,22 @@
 // limb_uart.c for what does and doesn't back that number.
 #ifndef LIMB_UART_BAUD
 #define LIMB_UART_BAUD 1000000U
+#endif
+
+// make LIMB_ANALOG=1: the node on the real current-sink / divider bus (bring-up Stage 2).
+// PA9 drives an NPN sink, so a HIGH pin means current ON. Idle must be no current and a 0
+// bit current on, so TX is inverted (CR2.TXINV: idle low, 0 bit high). The controller's
+// comparator turns current back into a normal active-low line, so only this end inverts.
+// Also drops PA10's pull-up (Core/board_init.c). Build both ends at 250000 for it
+// (make LIMB_ANALOG=1 LIMB_UART_BAUD=250000): the analog stage cannot pass 1 Mbaud edges.
+#ifndef LIMB_ANALOG
+#define LIMB_ANALOG 0
+#endif
+// TX inversion follows LIMB_ANALOG unless set separately: make LIMB_ANALOG=1 LIMB_TXINV=0 keeps
+// the divider-fed RX (no pull-up) but sends plain UART levels, for a direct PA9 -> controller
+// D12 wire while the analog receive stage is out of service.
+#ifndef LIMB_TXINV
+#define LIMB_TXINV LIMB_ANALOG
 #endif
 #define USART1_PCLK2_HZ 170000000UL
 
@@ -67,6 +84,7 @@ static uint8_t dma_rx_buf[LIMB_DMA_RX_SIZE] __attribute__((section(".dma_buf"), 
 static uint32_t dma_rx_head = 0; // next byte to consume; touched only by rx_action
 
 // Diagnostics for `limb-status`.
+static volatile uint32_t tx_total;      // bytes handed to the USART transmitter
 static volatile uint32_t rx_total;      // bytes handed to limb_bus_feed_rx
 static volatile uint32_t rx_ore;        // USART overrun errors
 
@@ -151,6 +169,9 @@ void limb_usart1_init(void) {
                          LL_USART_OVERSAMPLING_16, LIMB_UART_BAUD);
     LL_USART_DisableFIFO(USART1);
     LL_USART_ConfigAsyncMode(USART1);
+#if LIMB_TXINV
+    LL_USART_SetTXPinLevel(USART1, LL_USART_TXPIN_LEVEL_INVERTED); // only writable with UE = 0
+#endif
 
     // DMA: USART1->RDR to dma_rx_buf, byte-wide, circular.
     LL_DMA_DisableChannel(LIMB_DMA, LIMB_DMA_CH);
@@ -215,6 +236,7 @@ void limb_usart1_irq(void) {
     if (LL_USART_IsActiveFlag_TXE_TXFNF(USART1) && LL_USART_IsEnabledIT_TXE_TXFNF(USART1)) {
         if (qbq(limb_txq)) {
             LL_USART_TransmitData8(USART1, pullbq(limb_txq));
+            tx_total++;
         } else {
             LL_USART_DisableIT_TXE_TXFNF(USART1);
         }
@@ -224,6 +246,8 @@ void limb_usart1_irq(void) {
 // CLI word: ( -- ) USART1 / DMA ring counters, for bring-up of the real bus.
 void limb_usart1_status(void) {
     print("limb USART1: baud="); printDec(LIMB_UART_BAUD);
+    print(" txinv="); printDec(LIMB_TXINV);
+    print(" tx_total="); printDec(tx_total);
     print(" rx_total="); printDec(rx_total);
     print(" ore="); printDec(rx_ore);
     print(" ring_wpos="); printDec(dma_rx_write_pos());
@@ -254,6 +278,9 @@ static uint32_t filler_left;
 static void loopback_restore(void) {
     LL_USART_Disable(USART1);
     LL_USART_DisableHalfDuplex(USART1);
+#if LIMB_TXINV
+    LL_USART_SetRXPinLevel(USART1, LL_USART_RXPIN_LEVEL_STANDARD);
+#endif
     LL_USART_Enable(USART1);
 }
 
@@ -289,9 +316,37 @@ static void loopback_report1(void) {
 void limb_usart1_loopback(void) {
     LL_USART_Disable(USART1);
     LL_USART_EnableHalfDuplex(USART1);
+#if LIMB_TXINV
+    // TX is inverted, and in half duplex the receiver hears the same pin: invert it too.
+    LL_USART_SetRXPinLevel(USART1, LL_USART_RXPIN_LEVEL_INVERTED);
+#endif
     LL_USART_Enable(USART1);
     while (!LL_USART_IsActiveFlag_TEACK(USART1) || !LL_USART_IsActiveFlag_REACK(USART1)) { }
     rx_total = 0;
     limb_bus_send_ping();
     after(msec(50), loopback_report1);
+}
+
+// limb-tx ( byte count -- ): bench diagnostic. Sends `byte` `count` times straight into the
+// transmit register (blocking, up to 255 bytes), so the far end's receiver can be checked against
+// a known pattern: 0x55 has no long runs, 0x00 is a nine-bit low.
+void limb_usart1_tx_pattern(void) {
+    uint32_t count = (uint32_t)ret();
+    uint8_t b = (uint8_t)ret();
+    if (count > 255U) count = 255U;
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t guard = 2000000U;
+        while (!LL_USART_IsActiveFlag_TXE(USART1) && guard) { guard--; }
+        LL_USART_TransmitData8(USART1, b);
+        tx_total++;
+    }
+}
+
+// limb-baud ( n -- ): bench diagnostic. Change USART1's baud at run time (the controller must be
+// switched to the same rate), to find the bus's maximum rate without rebuilding either end.
+void limb_usart1_set_baud(void) {
+    uint32_t b = (uint32_t)ret();
+    LL_USART_Disable(USART1);
+    LL_USART_SetBaudRate(USART1, USART1_PCLK2_HZ, LL_USART_PRESCALER_DIV1, LL_USART_OVERSAMPLING_16, b);
+    LL_USART_Enable(USART1);
 }

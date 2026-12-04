@@ -6740,7 +6740,7 @@
 				)
 			)
 		)
-		(property "Value" "330 (LED5 current limit)"
+		(property "Value" "0 (LED5 direct GPIO drive, jumper)"
 			(at 48.514 223.52 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8076,7 +8076,7 @@
 				)
 			)
 		)
-		(property "Value" "330 (LED1 current limit)"
+		(property "Value" "0 (LED1 direct GPIO drive, jumper)"
 			(at 48.26 213.168 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8155,7 +8155,7 @@
 				)
 			)
 		)
-		(property "Value" "2k (sets ~500mA charge current, TBD)"
+		(property "Value" "5.1k (sets ~196mA / 0.5C charge current for 400mAh cell)"
 			(at 51.562 123.19 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8233,7 +8233,7 @@
 				)
 			)
 		)
-		(property "Value" "330 (LED2 current limit)"
+		(property "Value" "0 (LED2 direct GPIO drive, jumper)"
 			(at 48.514 215.9 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8386,7 +8386,7 @@
 				)
 			)
 		)
-		(property "Value" "330 (LED3 current limit)"
+		(property "Value" "0 (LED3 direct GPIO drive, jumper)"
 			(at 48.26 218.44 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8773,7 +8773,7 @@
 				)
 			)
 		)
-		(property "Value" "330 (LED4 current limit)"
+		(property "Value" "0 (LED4 direct GPIO drive, jumper)"
 			(at 48.514 220.98 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9310,7 +9310,7 @@
 				)
 			)
 		)
-		(property "Value" "330 (LED6 current limit)"
+		(property "Value" "0 (LED6 direct GPIO drive, jumper)"
 			(at 48.26 225.806 90)
 			(show_name no)
 			(do_not_autoplace no)

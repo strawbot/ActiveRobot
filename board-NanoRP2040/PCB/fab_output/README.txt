@@ -82,11 +82,22 @@ not defects, all deliberate):
     are shorter than that PCB is thick, so the USB connector body does
     not actually reach the switch.
 
-TBD component values (fab-irrelevant for bare-board gerbers, but matters
-for an assembly quote): R1 (2k, sets ~500mA LiPo charge current) is
-marked TBD/unverified in the schematic -- not yet measured against real
-hardware. R3/R4 (MT3608 feedback divider) are resolved: 110k/15k 1%,
-matching the datasheet's own 5V reference design.
+Component value notes (fab-irrelevant for bare-board gerbers, but
+matters for an assembly quote):
+  - R1 (MCP73831 charge-current set resistor): 5.1k, sized for the real
+    battery marking (14500, 400mAh, 3.7V) at ~196mA / 0.5C, via the
+    MCP73831 datasheet's own ICHG(mA) = 1000/Rprog(kOhm) formula. Not yet
+    bench-verified against real hardware (confirm with an ammeter on the
+    charge path once assembled) -- the formula value itself is settled,
+    only the hardware check is outstanding.
+  - R6-R11 (LED1-6 series resistors): changed from 330R current-limiters
+    to 0R jumpers. All 6 "LEDs" turned out to be self-flashing red/blue
+    modules measured at 6mA/channel (36mA total) at 3.3V direct from
+    GPIO -- safely inside the RP2040's per-pin and 50mA aggregate IOVDD
+    limits, so no series resistor is needed; the footprint/routing is
+    unchanged, only the populated value changes.
+  - R3/R4 (MT3608 feedback divider): 110k/15k 1%, matching the
+    datasheet's own 5V reference design.
 
 Shipping note: this board is small enough to ride along with another
 PCBWay order via their cart's "Order Combination" feature (shares one

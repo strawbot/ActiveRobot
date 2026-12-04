@@ -71,6 +71,8 @@ static uint32_t drop_inflight(uint16_t i) {
     return 0;
 }
 
+static limb_bus_t *g_bus; // the bus of the running transfer (one transfer at a time, whichever bus)
+
 static void fail(uint8_t why) {
     g_res.ok = false;
     g_res.fail = why;
@@ -79,8 +81,8 @@ static void fail(uint8_t why) {
 
 static void finish(void) {
     stop_te(on_timeout);
-    never(limb_bus_maint_frame_event);
-    never(limb_bus_tx_complete_event);
+    never(g_bus->maint_frame_event);
+    never(g_bus->tx_complete_event);
     state = S_IDLE;
     g_res.total_ms = (uint32_t)to_msec(get_ticks() - g_start_ticks);
     later(report); // hand the result over from the action queue, not from inside the rx scan
@@ -96,9 +98,10 @@ static void send_request(void (*send)(void)) {
 }
 
 static void send_begin_req(void) {
-    limb_bus_send_fw_begin(g_module_type, g_fw_version, g_size, g_crc);
+    limb_bus_send_fw_begin(g_bus, g_module_type, g_fw_version, g_size, g_crc);
 }
-static void send_end_req(void) { limb_bus_send_fw_end(g_token); }
+static void send_end_req(void) { limb_bus_send_fw_end(g_bus, g_token); }
+static void send_status_req(void) { limb_bus_send_fw_status(g_bus); }
 
 // Hand the driver as many chunks as the window and its TX queue allow.
 static void pump(void) {
@@ -114,7 +117,7 @@ static void pump(void) {
         g_next++;
         g_on_wire++;
         g_res.chunks_sent++;
-        limb_bus_send_fw_chunk(g_token, off, &g_image[off], (uint16_t)len);
+        limb_bus_send_fw_chunk(g_bus, g_token, off, &g_image[off], (uint16_t)len);
     }
 }
 
@@ -149,7 +152,7 @@ static void on_timeout(void) {
         g_other_on_wire = 0;
         if (state == S_BEGIN) { after(msec(BEGIN_TIMEOUT_MS), on_timeout); send_request(send_begin_req); }
         else if (state == S_END) { after(msec(END_TIMEOUT_MS), on_timeout); send_request(send_end_req); }
-        else { after(msec(STATUS_TIMEOUT_MS), on_timeout); send_request(limb_bus_send_fw_status); }
+        else { after(msec(STATUS_TIMEOUT_MS), on_timeout); send_request(send_status_req); }
         break;
     case S_SEND:
         g_res.timeouts++;
@@ -249,7 +252,7 @@ static void on_ack(const limb_fw_ack_t *a) {
         state = S_STATUS;
         g_req_retries = 0;
         after(msec(STATUS_TIMEOUT_MS), on_timeout);
-        send_request(limb_bus_send_fw_status);
+        send_request(send_status_req);
         break;
 
     default:
@@ -284,17 +287,18 @@ static void on_status(const limb_fw_status_t *st) {
 }
 
 static void on_frame(void) {
-    const limb_bus_maint_frame_t *f = limb_bus_last_maint_frame();
+    const limb_bus_maint_frame_t *f = limb_bus_last_maint_frame(g_bus);
     limb_fw_ack_t a;
     limb_fw_status_t st;
     if (limb_bus_parse_fw_ack(f, &a)) on_ack(&a);
     else if (limb_bus_parse_fw_status(f, &st)) on_status(&st);
 }
 
-bool limb_bus_update_send(uint32_t module_type, uint32_t fw_version,
+bool limb_bus_update_send(limb_bus_t *b, uint32_t module_type, uint32_t fw_version,
                           const uint8_t *image, uint32_t size, uint32_t whole_image_crc32,
                           void (*done)(const limb_update_send_result_t *result)) {
     if (state != S_IDLE) return false;
+    g_bus = b;
     g_module_type = module_type;
     g_fw_version = fw_version;
     g_image = image;
@@ -308,8 +312,8 @@ bool limb_bus_update_send(uint32_t module_type, uint32_t fw_version,
     g_start_ticks = get_ticks();
     state = S_BEGIN;
     g_req_retries = 0;
-    when(limb_bus_maint_frame_event, on_frame);
-    when(limb_bus_tx_complete_event, on_txc);
+    when(b->maint_frame_event, on_frame);
+    when(b->tx_complete_event, on_txc);
     after(msec(BEGIN_TIMEOUT_MS), on_timeout);
     send_request(send_begin_req);
     return true;

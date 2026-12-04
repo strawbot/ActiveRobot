@@ -23,23 +23,23 @@
 #include "limb_bus_update_sender.h"
 
 // ── the two renamed copies ───────────────────────────────────────────
-extern Event ctl_limb_bus_tx_complete_event;
-extern Event node_limb_bus_maint_frame_event;
-void ctl_limb_bus_bind_hw(const limb_bus_hw_t *);
-void ctl_limb_bus_init(void);
-void ctl_limb_bus_feed_rx(uint8_t);
-bool ctl_limb_bus_update_send(uint32_t, uint32_t, const uint8_t *, uint32_t, uint32_t,
+static limb_bus_t ctl_bus, node_bus; // the controller's and the node's bus
+void ctl_limb_bus_init(limb_bus_t *, const limb_bus_hw_t *, bool);
+void ctl_limb_bus_feed_rx(limb_bus_t *, uint8_t);
+bool ctl_limb_bus_update_send(limb_bus_t *, uint32_t, uint32_t, const uint8_t *, uint32_t, uint32_t,
                               void (*)(const limb_update_send_result_t *));
-void ctl_limb_bus_send_fw_status(void);
-void node_limb_bus_bind_hw(const limb_bus_hw_t *);
-void node_limb_bus_init(void);
-void node_limb_bus_feed_rx(uint8_t);
-void node_limb_bus_node_init(void);
-void node_limb_bus_send_maint_frame(uint8_t, const uint8_t *, uint16_t);
+void ctl_limb_bus_send_fw_status(limb_bus_t *);
+void node_limb_bus_init(limb_bus_t *, const limb_bus_hw_t *, bool);
+void node_limb_bus_feed_rx(limb_bus_t *, uint8_t);
+void node_limb_bus_node_init(limb_bus_t *);
+void node_limb_bus_send_maint_frame(limb_bus_t *, uint8_t, const uint8_t *, uint16_t);
 void node_limb_bus_update_receiver_bind_hw(const limb_bus_update_hw_t *);
 void node_limb_bus_update_receiver_init(uint32_t, uint32_t);
 void node_limb_bus_update_status(limb_bus_update_status_t *);
 void node_limb_bus_debug_status(void);
+limb_bus_t *node_limb_bus_current(void);
+uint8_t node_limb_bus_count(void);
+limb_bus_t *node_limb_bus_get(uint8_t);
 
 // ── virtual-time scheduler (the tea.h surface limb_bus uses) ─────────
 #define MAX_EV 60000
@@ -138,7 +138,7 @@ static void node_drain(void) {
     while (rpos < wpos && now_us >= node_free_at) {
         uint8_t b = ring[rpos % RING];
         rpos++;
-        node_limb_bus_feed_rx(b); // a flash write inside here pushes node_free_at out
+        node_limb_bus_feed_rx(&node_bus, b); // a flash write inside here pushes node_free_at out
     }
     draining = false;
     if (rpos < wpos && now_us < node_free_at && !wake_pending) { wake_pending = true; ev_add(node_free_at, node_wake, NULL, NULL); }
@@ -152,7 +152,7 @@ static void node_byte(void *a) {
     }
     node_drain();
 }
-static void ctl_byte(void *a) { ctl_limb_bus_feed_rx((uint8_t)(uintptr_t)a); }
+static void ctl_byte(void *a) { ctl_limb_bus_feed_rx(&ctl_bus, (uint8_t)(uintptr_t)a); }
 
 // controller TX driver: one frame on the wire, at most one queued (Nano's)
 static bool tx_busy;
@@ -169,7 +169,7 @@ static void tx_done(void *a) {
     } else {
         tx_busy = false;
     }
-    later(*ctl_limb_bus_tx_complete_event);
+    later(*ctl_bus.tx_complete_event);
 }
 static void tx_start(const uint8_t *buf, size_t len) {
     tx_busy = true;
@@ -276,7 +276,7 @@ static void inject_ack(void *a) { // node "acks" chunk a although it never saw i
     node_limb_bus_update_status(&st);
     uint32_t off = (uint32_t)(uintptr_t)a, tok = st.token;
     for (int i = 0; i < 4; i++) { p[1 + i] = (uint8_t)(tok >> (8 * i)); p[5 + i] = (uint8_t)(off >> (8 * i)); }
-    node_limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, p, 9);
+    node_limb_bus_send_maint_frame(&node_bus, LIMB_TYPE_MAINT_FW_ACK, p, 9);
 }
 
 static void run_case(const tcase_t *c) {
@@ -294,12 +294,9 @@ static void run_case(const tcase_t *c) {
     limb_bus_update_hw_t uhw = { .erase_range = h_erase, .write_range = h_write, .read_range = h_read,
         .read_meta = h_read_meta, .erase_meta = h_erase_meta, .write_meta_raw = h_write_meta,
         .window = c->node_window, .chunk_us = c->node_chunk_us };
-    ctl_limb_bus_bind_hw(&ctl_hw);
-    ctl_limb_bus_init();
-    never(ctl_limb_bus_tx_complete_event);
-    node_limb_bus_bind_hw(&node_hw);
-    node_limb_bus_init();
-    node_limb_bus_node_init();
+    ctl_limb_bus_init(&ctl_bus, &ctl_hw, false);
+    node_limb_bus_init(&node_bus, &node_hw, true);
+    node_limb_bus_node_init(&node_bus);
     node_limb_bus_update_receiver_bind_hw(&uhw);
     node_limb_bus_update_receiver_init(SLOT, 0x01U);
 
@@ -307,7 +304,7 @@ static void run_case(const tcase_t *c) {
     uint32_t crc = image_crc(c->size);
 
     if (c->inject_fake_ack_for_dropped_chunk) ev_add(20000, inject_ack, (void *)(uintptr_t)(9U * 1024U), NULL);
-    bool started = ctl_limb_bus_update_send(0x01U, 1U, image, c->size, crc, on_done);
+    bool started = ctl_limb_bus_update_send(&ctl_bus, 0x01U, 1U, image, c->size, crc, on_done);
     CHECK(started, "sender refused to start");
     while (!finished && now_us < 60ULL * 1000000ULL && run_one(60ULL * 1000000ULL)) {}
 
@@ -342,9 +339,8 @@ static void count_frame(void) { parsed++; }
 
 static void test_parser(void) {
     printf("  parser resync\n");
-    node_limb_bus_bind_hw(&node_hw);
-    node_limb_bus_init();
-    when(node_limb_bus_maint_frame_event, count_frame);
+    node_limb_bus_init(&node_bus, &node_hw, true);
+    when(node_bus.maint_frame_event, count_frame);
 
     // 5-byte STATUS request frame: TYPE LEN_LO LEN_HI CRC16 (CCITT-FALSE over the first 3)
     uint8_t st[5] = { LIMB_TYPE_MAINT_FW_STATUS, 0, 0, 0, 0 };
@@ -359,27 +355,67 @@ static void test_parser(void) {
     // 100 bytes, then three good frames, then enough zeros to "complete" the
     // phantom frame: the old assembler discarded the lot.
     parsed = 0;
-    node_limb_bus_feed_rx(LIMB_TYPE_MAINT_FW_CHUNK);
-    node_limb_bus_feed_rx(0x08); node_limb_bus_feed_rx(0x04); // LEN = 1032
-    for (int i = 0; i < 97; i++) node_limb_bus_feed_rx((uint8_t)(0x55 + i));
-    for (int k = 0; k < 3; k++) for (int i = 0; i < 5; i++) node_limb_bus_feed_rx(st[i]);
-    for (int i = 0; i < 1100; i++) node_limb_bus_feed_rx(0x00);
+    node_limb_bus_feed_rx(&node_bus, LIMB_TYPE_MAINT_FW_CHUNK);
+    node_limb_bus_feed_rx(&node_bus, 0x08); node_limb_bus_feed_rx(&node_bus, 0x04); // LEN = 1032
+    for (int i = 0; i < 97; i++) node_limb_bus_feed_rx(&node_bus, (uint8_t)(0x55 + i));
+    for (int k = 0; k < 3; k++) for (int i = 0; i < 5; i++) node_limb_bus_feed_rx(&node_bus, st[i]);
+    for (int i = 0; i < 1100; i++) node_limb_bus_feed_rx(&node_bus, 0x00);
     CHECK(parsed == 3, "after a truncated frame, %d of 3 following good frames were delivered", parsed);
 
     // garbage between good frames
     parsed = 0;
     for (int k = 0; k < 4; k++) {
-        for (int i = 0; i < 7; i++) node_limb_bus_feed_rx((uint8_t)(0x13 + i * 17)); // looks like frame starts
-        for (int i = 0; i < 5; i++) node_limb_bus_feed_rx(st[i]);
+        for (int i = 0; i < 7; i++) node_limb_bus_feed_rx(&node_bus, (uint8_t)(0x13 + i * 17)); // looks like frame starts
+        for (int i = 0; i < 5; i++) node_limb_bus_feed_rx(&node_bus, st[i]);
     }
-    for (int i = 0; i < 1100; i++) node_limb_bus_feed_rx(0x00);
+    for (int i = 0; i < 1100; i++) node_limb_bus_feed_rx(&node_bus, 0x00);
     CHECK(parsed == 4, "garbage between frames: %d of 4 good frames delivered", parsed);
+}
+
+// ── several buses side by side (the six-limb controller): each keeps its own assembler, last
+// frame and events, and limb_bus_current() names the bus whose handler is running ──
+static limb_bus_t bus_a, bus_b;
+static int seen_a, seen_b;
+static limb_bus_t *cur_a, *cur_b;
+static void on_a(void) { seen_a++; cur_a = node_limb_bus_current(); }
+static void on_b(void) { seen_b++; cur_b = node_limb_bus_current(); }
+
+static void feed_ping_reply(limb_bus_t *b, uint8_t fc) { // controller role: a PING reply is TYPE FC h f v CRC8
+    uint8_t f[6] = { LIMB_TYPE_PING, fc, 1, 2, 3, 0 };
+    uint8_t crc = 0;
+    for (int i = 0; i < 5; i++) { crc ^= f[i]; for (int k = 0; k < 8; k++) crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x07) : (uint8_t)(crc << 1); }
+    f[5] = crc;
+    for (int i = 0; i < 6; i++) node_limb_bus_feed_rx(b, f[i]);
+}
+
+static void test_two_buses(void) {
+    printf("  two buses side by side\n");
+    node_limb_bus_init(&bus_a, &ctl_hw, false);
+    node_limb_bus_init(&bus_b, &ctl_hw, false);
+    CHECK(node_limb_bus_get(node_limb_bus_count() - 1) == &bus_b, "bus_b not last in the table");
+    when(bus_a.frame_event, on_a);
+    when(bus_b.frame_event, on_b);
+    seen_a = seen_b = 0;
+    feed_ping_reply(&bus_a, 7);
+    CHECK(seen_a == 1 && seen_b == 0, "frame on bus A fired A %d, B %d", seen_a, seen_b);
+    feed_ping_reply(&bus_b, 9);
+    CHECK(seen_a == 1 && seen_b == 1, "frame on bus B fired A %d, B %d", seen_a, seen_b);
+    CHECK(cur_a == &bus_a && cur_b == &bus_b, "limb_bus_current() named the wrong bus");
+    CHECK(node_limb_bus_get(0) != NULL, "no bus registered");
+    CHECK(bus_a.last_frame.frame_cnt == 7 && bus_b.last_frame.frame_cnt == 9, "last frames mixed up: %d %d",
+          bus_a.last_frame.frame_cnt, bus_b.last_frame.frame_cnt);
+    // half a frame on A must not disturb B's assembler
+    node_limb_bus_feed_rx(&bus_a, LIMB_TYPE_PING); node_limb_bus_feed_rx(&bus_a, 11);
+    feed_ping_reply(&bus_b, 10);
+    CHECK(seen_b == 2 && seen_a == 1, "B was disturbed by a partial frame on A");
+    never(bus_a.frame_event); never(bus_b.frame_event);
 }
 
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     printf("limb_bus protocol simulation (1 Mbaud wire, node ring %u B, flash 11 ms/KiB program, 22 ms/page erase)\n", RING);
     test_parser();
+    test_two_buses();
 
     printf("transfers:\n");
     // fields: name size window chunk_us fake_ack | ok min_resends max_resends min_timeouts max_timeouts min_repairs min_fast max_lapped fail

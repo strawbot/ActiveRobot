@@ -1,13 +1,8 @@
 // generated: gives one copy of the limb_bus sources its own symbol names ()
-#define limb_bus_bind_hw ctl_limb_bus_bind_hw
 #define limb_bus_init ctl_limb_bus_init
-#define limb_bus_set_node_role ctl_limb_bus_set_node_role
 #define limb_bus_feed_rx ctl_limb_bus_feed_rx
-#define limb_bus_frame_event ctl_limb_bus_frame_event
 #define limb_bus_last_frame ctl_limb_bus_last_frame
-#define limb_bus_maint_frame_event ctl_limb_bus_maint_frame_event
 #define limb_bus_last_maint_frame ctl_limb_bus_last_maint_frame
-#define limb_bus_tx_complete_event ctl_limb_bus_tx_complete_event
 #define limb_bus_send_maint_frame ctl_limb_bus_send_maint_frame
 #define limb_bus_send_fw_begin ctl_limb_bus_send_fw_begin
 #define limb_bus_send_fw_chunk ctl_limb_bus_send_fw_chunk
@@ -29,3 +24,7 @@
 #define limb_bus_update_status ctl_limb_bus_update_status
 #define limb_bus_update_send ctl_limb_bus_update_send
 #define limb_bus_update_send_busy ctl_limb_bus_update_send_busy
+#define limb_bus_current ctl_limb_bus_current
+#define limb_bus_count ctl_limb_bus_count
+#define limb_bus_get ctl_limb_bus_get
+#define limb_bus_cli_select ctl_limb_bus_cli_select

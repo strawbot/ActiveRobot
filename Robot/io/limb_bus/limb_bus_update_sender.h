@@ -31,6 +31,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "limb_bus.h"
 
 // result.fail
 #define LIMB_SEND_OK             0U
@@ -53,12 +54,12 @@ typedef struct {
     uint16_t chunk_us;     // ... and its sustainable chunk interval
 } limb_update_send_result_t;
 
-// limb_bus_update_send — start a transfer of image[0..size) whose
+// limb_bus_update_send — start a transfer over bus b of image[0..size) whose
 // whole-image CRC32 (header crc field read as zero, see the receiver) is
 // whole_image_crc32. `image` must stay valid until done() runs. done() is
 // called once, from the action queue, with ok/fail set. Returns false (and
-// never calls done) if a transfer is already running.
-bool limb_bus_update_send(uint32_t module_type, uint32_t fw_version,
+// never calls done) if a transfer is already running (on any bus: one at a time).
+bool limb_bus_update_send(limb_bus_t *b, uint32_t module_type, uint32_t fw_version,
                           const uint8_t *image, uint32_t size, uint32_t whole_image_crc32,
                           void (*done)(const limb_update_send_result_t *result));
 

@@ -120,6 +120,8 @@ static void limb_usart1_rx_kick(void) {
     }
 }
 
+static limb_bus_t g_bus; // the node's one bus (USART1)
+
 static void limb_usart1_rx_action(void) {
     safe( rx_state = RX_RUNNING; )
 
@@ -131,7 +133,7 @@ static void limb_usart1_rx_action(void) {
         // it has wrapped past us -- then loop to pick up the wrapped part.
         uint32_t end = (wpos > dma_rx_head) ? wpos : LIMB_DMA_RX_SIZE;
         while (dma_rx_head < end) {
-            limb_bus_feed_rx(dma_rx_buf[dma_rx_head++]);
+            limb_bus_feed_rx(&g_bus, dma_rx_buf[dma_rx_head++]);
             rx_total++;
         }
         if (dma_rx_head >= LIMB_DMA_RX_SIZE) dma_rx_head = 0;
@@ -205,9 +207,8 @@ void limb_usart1_init(void) {
     LL_USART_Enable(USART1);
     while (!LL_USART_IsActiveFlag_TEACK(USART1) || !LL_USART_IsActiveFlag_REACK(USART1)) { }
 
-    limb_bus_bind_hw(&hw);
-    limb_bus_init();
-    limb_bus_node_init();
+    limb_bus_init(&g_bus, &hw, true);
+    limb_bus_node_init(&g_bus);
 }
 
 // Call from DMA1_Channel1_IRQHandler: the COUNT signal.
@@ -323,7 +324,7 @@ void limb_usart1_loopback(void) {
     LL_USART_Enable(USART1);
     while (!LL_USART_IsActiveFlag_TEACK(USART1) || !LL_USART_IsActiveFlag_REACK(USART1)) { }
     rx_total = 0;
-    limb_bus_send_ping();
+    limb_bus_send_ping(&g_bus);
     after(msec(50), loopback_report1);
 }
 

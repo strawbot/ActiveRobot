@@ -27,6 +27,8 @@ static void put_le32(uint8_t *p, uint32_t v) {
 // offset it answers (0 for BEGIN/END), 9 bytes; a successful BEGIN adds the
 // node's limits (14 bytes). Always a reply, so a sender can tell "refused"
 // (an ACK with a status) from "lost" (silence).
+static limb_bus_t *g_bus; // the node's one bus (limb_bus_node_init)
+
 static void send_fw_ack(uint8_t status, uint32_t token, uint32_t offset, bool with_limits) {
     uint8_t payload[14];
     payload[0] = status;
@@ -41,7 +43,7 @@ static void send_fw_ack(uint8_t status, uint32_t token, uint32_t offset, bool wi
         put_le16(&payload[12], st.chunk_max);
         len = 14U;
     }
-    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_ACK, payload, len);
+    limb_bus_send_maint_frame(g_bus, LIMB_TYPE_MAINT_FW_ACK, payload, len);
 }
 
 static void send_fw_status_reply(void) {
@@ -56,11 +58,11 @@ static void send_fw_status_reply(void) {
     put_le16(&payload[10], st.nchunks);
     uint16_t nbytes = (uint16_t)((st.nchunks + 7U) / 8U);
     for (uint16_t i = 0; i < nbytes; i++) payload[12U + i] = st.bitmap[i];
-    limb_bus_send_maint_frame(LIMB_TYPE_MAINT_FW_STATUS_REPLY, payload, (uint16_t)(12U + nbytes));
+    limb_bus_send_maint_frame(g_bus, LIMB_TYPE_MAINT_FW_STATUS_REPLY, payload, (uint16_t)(12U + nbytes));
 }
 
 static void maint_dispatch(void) {
-    const limb_bus_maint_frame_t *f = limb_bus_last_maint_frame();
+    const limb_bus_maint_frame_t *f = limb_bus_last_maint_frame(g_bus);
 
     switch (f->type) {
     case LIMB_TYPE_MAINT_FW_BEGIN: {
@@ -116,7 +118,7 @@ static void maint_dispatch(void) {
 }
 
 static void node_dispatch(void) {
-    const limb_bus_frame_t *req = limb_bus_last_frame();
+    const limb_bus_frame_t *req = limb_bus_last_frame(g_bus);
     uint8_t payload[LIMB_BUS_PAYLOAD_MAX];
     uint8_t plen;
 
@@ -147,11 +149,12 @@ static void node_dispatch(void) {
         return; // unrecognized request type -- no reply
     }
 
-    limb_bus_send_frame(req->type, req->frame_cnt, payload, plen);
+    limb_bus_send_frame(g_bus, req->type, req->frame_cnt, payload, plen);
 }
 
-void limb_bus_node_init(void) {
-    limb_bus_set_node_role(true);
-    when(limb_bus_frame_event, node_dispatch);
-    when(limb_bus_maint_frame_event, maint_dispatch);
+void limb_bus_node_init(limb_bus_t *b) {
+    g_bus = b;
+    b->is_node = true;
+    when(b->frame_event, node_dispatch);
+    when(b->maint_frame_event, maint_dispatch);
 }

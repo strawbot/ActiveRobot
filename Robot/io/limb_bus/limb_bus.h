@@ -1,9 +1,13 @@
 // Robot/io/limb_bus/limb_bus.h — limb-bus controller-side frame protocol.
 //
-// Board-agnostic: the board supplies one hook (raw byte send) through
-// limb_bus_bind_hw() and feeds received bytes one at a time through
+// Board-agnostic: the board supplies one hook (raw byte send) to
+// limb_bus_init() and feeds received bytes one at a time through
 // limb_bus_feed_rx() as its own UART ISR/queue delivers them — no vendor
-// headers, no pin maps, see Robot/CLAUDE.md. Frame layout, CRC-8/SMBUS and
+// headers, no pin maps, see Robot/CLAUDE.md.
+//
+// One limb_bus_t is one bus (one UART line, one far end): everything below takes the
+// bus as its first argument. A node has one bus, a controller as many as it has limb
+// buses (Strawbot: up to six); the board allocates the structs statically. Frame layout, CRC-8/SMBUS and
 // command set are per SMA_Limb_Bus_Protocol.md SS2/SS4; ported from
 // limb_board/bench_bringup/sma_node_substitute/src/limb_frame.c, which
 // verified the CRC against the protocol's own check value.
@@ -149,18 +153,46 @@ typedef struct {
     void (*send)(const uint8_t *buf, size_t len);
 } limb_bus_hw_t;
 
-// limb_bus_bind_hw — call once, before limb_bus_init().
-void limb_bus_bind_hw(const limb_bus_hw_t *hw);
+// One bus: its hardware hook, receive assembler, last frames, events, transmit buffers and
+// counters. Treat the members as private except the three events (when()/never() on them)
+// and the *_event fields' use below; use the functions for everything else.
+//
+// Sizes: rx_buf, last_maint_frame and the two tx_maint_buf are each about 1 KB (the maintenance
+// frames carry firmware chunks), so a bus costs about 4.3 KB of RAM.
+#define LIMB_BUS_RX_BUF_SIZE (3U + LIMB_MAINT_PAYLOAD_MAX + 2U)
+typedef struct limb_bus {
+    const limb_bus_hw_t *hw;
+    bool is_node; // parsing requests (node) or replies (controller, the default)
+    // fires once a good short / maintenance frame has landed; last_frame / last_maint_frame are valid in the handler
+    Event frame_event;
+    Event maint_frame_event;
+    // fires once per frame handed to hw->send when its last byte has left the wire (the board does
+    // later(*bus->tx_complete_event)); optional: a board that never fires it only gets stop-and-wait
+    Event tx_complete_event;
+    limb_bus_frame_t last_frame;
+    limb_bus_maint_frame_t last_maint_frame;
+    uint8_t rx_buf[LIMB_BUS_RX_BUF_SIZE];
+    uint16_t rx_have;
+    bool rx_in_sync;
+    uint8_t tx_buf[LIMB_BUS_FRAME_MAX];
+    uint8_t tx_maint_buf[2][LIMB_MAINT_FRAME_MAX];
+    uint8_t tx_maint_idx;
+    uint8_t next_frame_cnt;
+    uint32_t frames_ok, frames_bad, maint_ok, maint_bad;
+    uint8_t last_bad_buf[LIMB_BUS_FRAME_MAX];
+    uint8_t last_bad_len, last_bad_got, last_bad_want;
+} limb_bus_t;
 
-// limb_bus_init — reset the receive assembler.
-void limb_bus_init(void);
+// limb_bus_init — set up one bus: empty receive assembler, all events at no_action, hw as the
+// send hook (or NULL: receive only). The bus is also entered in the CLI table (limb_bus_cli_*).
+// node role: pass true on a limb node, false (a controller) otherwise -- a request and its
+// reply carry different payload lengths for the same TYPE byte (protocol SS4), so the receive
+// assembler needs to know which side of the link it is parsing.
+void limb_bus_init(limb_bus_t *b, const limb_bus_hw_t *hw, bool is_node);
 
-// limb_bus_set_node_role — a request and its reply carry different
-// payload lengths for the same TYPE byte (protocol SS4), so the receive
-// assembler needs to know which side of the link it's parsing. Call once
-// before feeding any bytes: limb_bus_node_init() does this for the node
-// role; the controller role (the default, false) never needs to call it.
-void limb_bus_set_node_role(bool is_node);
+// The bus whose event handler is running (set just before frame_event / maint_frame_event
+// fire, from limb_bus_feed_rx). For handlers shared between buses.
+limb_bus_t *limb_bus_current(void);
 
 // limb_bus_feed_rx — call once per byte as the board's UART delivers it
 // (e.g. from a `later()`-scheduled RX-drain action, not from the ISR
@@ -168,30 +200,27 @@ void limb_bus_set_node_role(bool is_node);
 // limb_bus_frame_event or limb_bus_maint_frame_event once a good one
 // lands, depending on which of the two frame shapes the TYPE byte
 // selected (see LIMB_TYPE_IS_MAINT above).
-void limb_bus_feed_rx(uint8_t byte);
+void limb_bus_feed_rx(limb_bus_t *b, uint8_t byte);
 
-// Fires (no arguments) when limb_bus_last_frame() holds a freshly
+// b->frame_event fires (no arguments) when limb_bus_last_frame(b) holds a freshly
 // validated frame. Only one handler at a time, per tea.h's when()/never().
-extern Event limb_bus_frame_event;
 
 // limb_bus_last_frame — the most recently validated frame. Valid only
-// when called from (or after) a limb_bus_frame_event handler.
-const limb_bus_frame_t *limb_bus_last_frame(void);
+// when called from (or after) a b->frame_event handler.
+const limb_bus_frame_t *limb_bus_last_frame(const limb_bus_t *b);
 
-// Fires (no arguments) when limb_bus_last_maint_frame() holds a freshly
-// validated maintenance-mode frame. Separate from limb_bus_frame_event
+// b->maint_frame_event fires (no arguments) when limb_bus_last_maint_frame(b) holds a freshly
+// validated maintenance-mode frame. Separate from frame_event
 // since the two frame shapes are unrelated traffic; only one handler at
 // a time each, per tea.h's when()/never().
-extern Event limb_bus_maint_frame_event;
 
 // limb_bus_last_maint_frame — the most recently validated maintenance
-// frame. Valid only when called from (or after) a
-// limb_bus_maint_frame_event handler.
-const limb_bus_maint_frame_t *limb_bus_last_maint_frame(void);
+// frame. Valid only when called from (or after) a b->maint_frame_event handler.
+const limb_bus_maint_frame_t *limb_bus_last_maint_frame(const limb_bus_t *b);
 
 // limb_bus_send_maint_frame — build (LEN+CRC16 included) and send one
 // maintenance-mode frame. len must be <= LIMB_MAINT_PAYLOAD_MAX.
-void limb_bus_send_maint_frame(uint8_t type, const uint8_t *payload, uint16_t len);
+void limb_bus_send_maint_frame(limb_bus_t *b, uint8_t type, const uint8_t *payload, uint16_t len);
 
 // Controller-side senders for the three MAINT_FW_* requests -- thin
 // payload-encoding wrappers over limb_bus_send_maint_frame(), same
@@ -199,11 +228,11 @@ void limb_bus_send_maint_frame(uint8_t type, const uint8_t *payload, uint16_t le
 // session_token on Chunk/End must be the value the node's MAINT_FW_ACK
 // reply to Begin carried (see limb_bus.h's frame-family comment above);
 // board-NanoR4/Board/limb_fw_test.c is the first real caller.
-void limb_bus_send_fw_begin(uint32_t module_type, uint32_t fw_version,
+void limb_bus_send_fw_begin(limb_bus_t *b, uint32_t module_type, uint32_t fw_version,
                              uint32_t total_size, uint32_t whole_image_crc32);
-void limb_bus_send_fw_chunk(uint32_t session_token, uint32_t offset, const uint8_t *data, uint16_t len);
-void limb_bus_send_fw_end(uint32_t session_token);
-void limb_bus_send_fw_status(void);
+void limb_bus_send_fw_chunk(limb_bus_t *b, uint32_t session_token, uint32_t offset, const uint8_t *data, uint16_t len);
+void limb_bus_send_fw_end(limb_bus_t *b, uint32_t session_token);
+void limb_bus_send_fw_status(limb_bus_t *b);
 
 // Decoded MAINT_FW_ACK. window/chunk_us/chunk_max are valid only when
 // has_limits (a successful BEGIN's ack).
@@ -233,34 +262,40 @@ typedef struct {
 bool limb_bus_parse_fw_ack(const limb_bus_maint_frame_t *f, limb_fw_ack_t *out);
 bool limb_bus_parse_fw_status(const limb_bus_maint_frame_t *f, limb_fw_status_t *out);
 
-// Fires once per frame handed to send() when its last byte has left the
+// b->tx_complete_event fires once per frame handed to send() when its last byte has left the
 // wire -- "a TX buffer just became free". Optional: the board fires it
 // (via later(), never from the ISR) if it wants a pipelined sender (see
 // limb_bus_update_sender.h); a board that never fires it only gets
 // stop-and-wait. Defaults to no action.
-extern Event limb_bus_tx_complete_event;
 
 // limb_bus_send_frame — build (CRC included) and send one frame of the
 // given type. Used directly by a node role to send a reply; the
 // controller role's limb_bus_send_ping() is a thin wrapper over this for
 // the one request type it sends.
-void limb_bus_send_frame(uint8_t type, uint8_t frame_cnt, const uint8_t *payload, uint8_t plen);
+void limb_bus_send_frame(limb_bus_t *b, uint8_t type, uint8_t frame_cnt, const uint8_t *payload, uint8_t plen);
 
 // limb_bus_send_ping — build and send a PING frame (frame_cnt
 // auto-increments). Returns the frame_cnt used, to match against the
 // reply.
-uint8_t limb_bus_send_ping(void);
+uint8_t limb_bus_send_ping(limb_bus_t *b);
 
-// CLI word: ( -- ) sends a PING and prints the outcome once the reply
-// lands, or "timeout" after 100 ms.
+// CLI words act on the selected bus: the first one initialised, until limb_bus_cli_select
+// ( n -- ) picks the n-th (0 = first initialised).
+// limb_bus_cli_ping: ( -- ) sends a PING and prints the outcome once the reply lands, or
+// "timeout" after 100 ms. One ping in flight at a time.
 void limb_bus_cli_ping(void);
+void limb_bus_cli_select(void);
 
 // limb_bus_debug_status — CLI word: print frames_ok/frames_bad CRC
 // counters, the last validated frame's type/frame_cnt, and (once
 // frames_bad > 0) the last rejected frame's raw bytes and the CRC byte it
 // got vs wanted -- for short frames, plus the equivalent maint_ok/
 // maint_bad CRC16 counters for maintenance-mode frames. Independent of
-// the ping/timeout machinery -- works for either role.
+// the ping/timeout machinery -- works for either role. Prints the selected bus.
 void limb_bus_debug_status(void);
+
+// Number of buses initialised, and the n-th of them (NULL past the end).
+uint8_t limb_bus_count(void);
+limb_bus_t *limb_bus_get(uint8_t n);
 
 #endif // ROBOT_IO_LIMB_BUS_H

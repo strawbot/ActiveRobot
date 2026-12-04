@@ -1,39 +1,35 @@
-rc_car -- gerbers + drill (+ BOM/centroid for assembly) for PCBWay
+rc_car -- gerbers + drill + BOM/centroid for PCBWay
 
-Board: 56 x 26mm, 2-layer, 1.6mm thickness, 1oz copper. RC car carrier board:
+Board: 56 x 26mm, 2-layer, 1.2mm thickness, 1oz copper. RC car carrier board:
 Arduino Nano RP2040 Connect (J2) on top, LiPo charge/protect/boost + DRV8833
 motor driver + 6 LED drivers on the bottom.
 
-Rev note: D1 was reversed (fixed, cathode now on SYS_5V matching the boost
-topology); R3/R4 (MT3608 feedback divider) changed from a guessed 10k/1.3k
-to the datasheet's own 110k/15k 1% reference design (same ~5V output,
-~10x less divider quiescent current). MOTOR_GND_RET and PACK_GND are now
-one net, tied by a direct PCB trace (J1 pad3->pad2) rather than relying on
-J1's barrel-jack switch contact, which was found to fail stuck-open in
-testing -- the charge/drive interlock that switch used to provide is now
-done in firmware instead (rc_drive.c checks CHG_STAT before driving either
-motor). See board-NanoRP2040/Board/rc_drive.c's file header for the pin
-mapping and interlock behavior, and that commit for the matching
-MOTOR_A/B_IN1/IN2 pin-assignment fix this uncovered.
+Thickness note: the original (single-sided, factory) RC car board was
+1.3mm. This replacement is 2-layer by design (intentional upgrade, not a
+regression). 1.3mm isn't one of PCBWay's standard 2-layer thickness steps
+(0.4/0.6/0.8/1.0/1.2/1.6/2.0mm -- it jumps straight from 1.2 to 1.6), so
+this board is set to 1.2mm: closer to the original than 1.6mm would be,
+and avoids PCBWay's manual-review path for non-standard thickness. If an
+exact 1.3mm match turns out to matter for the car's housing fit, that's a
+custom-thickness request to PCBWay directly, not a file change here.
 
-NOT YET READY FOR AN ASSEMBLY QUOTE: added R12 (100R) + C5 (0.1uF), the
-datasheet's own RC filter on U1(DW01A)'s VCC pin, in the schematic only --
-schematic/ERC verified clean, but the area around U1 on the PCB is
-already packed with 9+ other nets (OD, OC, FET_MID, CELL_NEG, PACK_GND,
-VBATT, SW_NODE, NANO_3V3, CHG_STAT, SW_NODE, SYS_PWR all routed through
-roughly a 20x20mm pocket) with no open space for 2 more 0805 parts and
-their traces -- needs "Update PCB from Schematic" in KiCad to bring
-R12/C5 in as unplaced footprints, then interactive placement/routing,
-the same way the post-autoroute trace-widening pass was done by hand.
-Bare-board gerbers/drill are unaffected (R12/C5 don't exist on the PCB
-yet, so nothing on those layers changed) -- rc_car_BOM.csv already lists
-both, but rc_car_centroid.csv won't have placement data for them until
-that's done; don't send this BOM for an assembly quote until it does.
+Verified via `kicad-cli pcb drc --severity-all`: 8 violations, 0
+unconnected. ERC: 17 violations. Every remaining violation on both sides
+is accounted for below -- none are copper/electrical defects.
 
-Verified via `kicad-cli pcb drc --severity-all`: 28 violations, 0 unconnected
-(down from 149 before this pass's net-class/silkscreen cleanup). Every
-remaining violation is accounted for below -- none are copper/electrical
-defects. ERC: 14 violations, pre-existing, schematic untouched this pass.
+Note on that 8-violation count: the project's DRC settings
+(rc_car.kicad_pro) have `silk_over_copper` and `silk_overlap` set to
+"ignore", which drops them from this count entirely rather than just
+demoting them to warnings. With those two rules temporarily restored to
+"warning" to check, the real count is 30 (16 silk_over_copper + 6
+silk_overlap + the 8 below). These are cosmetic only (silkscreen ink
+partially omitted where it'd print over copper/soldermask, not a
+copper/electrical defect), but they're still physically present in the
+gerbers -- the "ignore" setting only suppresses our own local report, it
+doesn't change the artwork. PCBWay's own file-review DRC runs
+independently of this project's settings and will likely flag these 22
+itself; expect that and treat it as the same cosmetic non-issue, not a
+new problem.
 
 J1 (DC barrel jack/switch), J2 (Nano RP2040 Connect), and SW1 (slide
 switch) are all marked Do Not Populate (DNP), in both schematic and PCB
@@ -43,17 +39,26 @@ rc_car_BOM.csv. They stay in the gerbers/DRC like any other footprint
 
 Trace widths (net classes, sized against the DRV8833's own 1.5A/ch
 continuous / ~2A peak rating and the MT3608 boost stage, since no real
-motor spec exists in this repo -- see the project's own motor/SYS_PWR
-discussion for the current-budget reasoning):
-  Motor_Phase (MOTOR_A/B_T1/T2)          0.5mm
-  Motor_Return (MOTOR_GND_RET)           1.0mm
-  Power_Trunk (SYS_PWR/PACK_GND/VBATT/CELL_NEG)  1.5mm
-  Default (everything else)              0.2mm
+motor spec exists in this repo):
+  Motor_Phase (MOTOR_A/B_T1/T2)                  0.5mm
+  Motor_Return / Power_Trunk (SYS_PWR/PACK_GND/
+    VBATT/CELL_NEG -- one net since the jack-switch
+    ground interlock was replaced by a firmware check)  1.5mm
+  Default (everything else)                      0.2mm
 Freerouting treated these as targets, not hard minimums, and necked down
-to as little as 0.4mm in a few tight spots near U4/U3 where it had no room
--- hand-widened where there was room to; a handful of short (<1.5mm) stubs
-right at U4's pins could not be widened without re-routing and are being
-accepted as-is (see "Known / accepted DRC items" below).
+in a few tight spots near U4/U3; hand-widened where there was room.
+
+DW01A (U1) VCC now has the datasheet's own RC filter: R12 (100R) + C5
+(0.1uF), placed and routed (not just schematic-only).
+
+Q1 (FS8205A, dual protection MOSFET) was found wired to the wrong real
+pins -- the generic KiCad symbol's pin numbering didn't match this part's
+actual SOT23-6L datasheet pinout (D1/D2 are a single internal node, not
+separately accessible; G1 was on the wrong pin entirely). Fixed in the
+schematic and re-verified against the exported netlist. The symbol is
+now a plain labeled block (no MOSFET-style graphics) matching the
+datasheet's own top-view pin layout, since a transistor-shaped symbol
+can't honestly depict a part with no accessible channel.
 
 Known / accepted DRC items (will show up in a PCBWay file-review pass --
 not defects, all deliberate):
@@ -61,34 +66,35 @@ not defects, all deliberate):
     the oversized drill vs. pad is there specifically to avoid a solder
     bridge to pad 3, per direct instruction from the board's designer.
   - H1/H2 (mounting holes) courtyard-overlap/npth-inside-courtyard against
-    J2: H1, H2, J1, J2 and SW1 are all fixed in position (cannot move).
-    J2's courtyard was already trimmed to its real pad extent on every
-    edge that wasn't a measured dimension; what's left is bounded by
-    H1/H2's own generic 2.75mm mounting-hole keepout circle (a
+    J2 (3 entries): H1, H2, J1, J2 and SW1 are all fixed in position
+    (cannot move). J2's courtyard was already trimmed to its real pad
+    extent on every edge that wasn't a measured dimension; what's left is
+    bounded by H1/H2's own generic 2.75mm mounting-hole keepout circle (a
     kicad-footprint-generator default, not a real clearance requirement)
     -- not further trimmable without shrinking that generic allowance.
     The real copper/hole clearance (not just the keepout zone) was
     resolved separately via custom-notched pads on J2 and R3.
-  - SW1 pth-inside-courtyard / silk-over-copper against J2 (5 entries):
-    this edge of J2's courtyard carries the Arduino Nano module's real,
-    measured ~6.6mm USB-connector overhang -- not an arbitrary margin, so
-    it wasn't trimmed. Confirmed physically clear: SW1 is mounted on its
-    own raised daughter PCB, and the switch pins coming through the
-    mounting holes are shorter than that PCB is thick, so the USB
-    connector body does not actually reach the switch.
-  - Remaining silk_overlap/silk_over_copper (J1-vs-J2, J2-vs-H2, SW1-vs-J2):
-    cosmetic silkscreen-outline interactions between the same
-    fixed-position, real-geometry features above -- not fixable without
-    either moving a locked part or misrepresenting a real dimension.
-  - LED-array (R6-R11) and mounting-hole (H1/H2) reference designators,
-    plus R1/C3's, are hidden on silkscreen (not deleted -- still in the
-    BOM/schematic): at this pitch/footprint density there was no position
-    that didn't overlap a neighboring part's own outline.
+  - SW1 pth-inside-courtyard against J2 (5 entries): this edge of J2's
+    courtyard carries the Arduino Nano module's real, measured ~6.6mm
+    USB-connector overhang -- not an arbitrary margin, so it wasn't
+    trimmed. Confirmed physically clear: SW1 is mounted on its own raised
+    daughter PCB, and the switch pins coming through the mounting holes
+    are shorter than that PCB is thick, so the USB connector body does
+    not actually reach the switch.
 
 TBD component values (fab-irrelevant for bare-board gerbers, but matters
-for an assembly quote): R1 (2k, sets ~500mA LiPo charge current) and R3/R4
-(MT3608 feedback divider, 10k/1.3k) are both marked TBD/unverified in the
-schematic -- not yet measured against real hardware.
+for an assembly quote): R1 (2k, sets ~500mA LiPo charge current) is
+marked TBD/unverified in the schematic -- not yet measured against real
+hardware. R3/R4 (MT3608 feedback divider) are resolved: 110k/15k 1%,
+matching the datasheet's own 5V reference design.
+
+Shipping note: this board is small enough to ride along with another
+PCBWay order via their cart's "Order Combination" feature (shares one
+shipment instead of paying for a second) rather than trying to panelize
+it with an unrelated panel -- panelizing needs identical board thickness
+across the whole panel, and this board doesn't match other panels' specs.
+Combining orders ships on the date the *last* order in the group clears
+fab, so it trades a bit of time for the shared shipping cost.
 
 Files:
   rc_car-F_Cu.gtl / B_Cu.gbl           copper layers

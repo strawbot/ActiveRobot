@@ -1,5 +1,5 @@
 Drill report for rc_car.kicad_pcb
-Created on 2026-12-01T02:47:53
+Created on 2026-12-04T01:09:43
 
 Copper Layer Stackup:
     =============================================================
@@ -10,14 +10,14 @@ Copper Layer Stackup:
 Drill file 'rc_car-PTH.drl' contains
     plated through holes:
     =============================================================
-    T1  0.300mm  0.0118"  (19 holes))
-    T2  0.400mm  0.0157"  (10 holes))
+    T1  0.300mm  0.0118"  (20 holes))
+    T2  0.400mm  0.0157"  (11 holes))
     T3  0.800mm  0.0315"  (3 holes))
     T4  1.000mm  0.0394"  (15 holes)  (with 2 slots)
     T5  1.500mm  0.0591"  (2 holes))
     T6  2.200mm  0.0866"  (1 hole)  (with 1 slot)
 
-    Total plated holes count 50
+    Total plated holes count 52
 
 
 Drill file 'rc_car-NPTH.drl' contains

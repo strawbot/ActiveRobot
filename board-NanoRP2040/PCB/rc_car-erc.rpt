@@ -1,63 +1,63 @@
-ERC report (2026-12-02T00:20:39, Encoding UTF8)
+ERC report (2026-12-04T01:09:59, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
 [pin_to_pin]: Pins of type Power output and Power output are connected
     ; error
-    @(74.93 mm, 71.12 mm): Symbol PF1 Pin 1 [Power output, Line]
-    @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
+    @(39.37 mm, 38.10 mm): Symbol PF1 Pin 1 [Power output, Line]
+    @(189.23 mm, 38.10 mm): Symbol PF6 Pin 1 [Power output, Line]
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(90.17 mm, 242.57 mm): Label 'NANO_TX1_SPARE'
+    @(50.80 mm, 156.21 mm): Label 'NANO_TX1_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(90.17 mm, 245.11 mm): Label 'NANO_RST_SPARE'
+    @(50.80 mm, 158.75 mm): Label 'NANO_RST_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(90.17 mm, 265.43 mm): Label 'NANO_A0_SPARE'
+    @(50.80 mm, 179.07 mm): Label 'NANO_A0_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(90.17 mm, 267.97 mm): Label 'NANO_A2_SPARE'
+    @(50.80 mm, 181.61 mm): Label 'NANO_A2_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(90.17 mm, 270.51 mm): Label 'NANO_A4_SDA_SPARE'
+    @(50.80 mm, 184.15 mm): Label 'NANO_A4_SDA_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(90.17 mm, 273.05 mm): Label 'NANO_A6_SPARE'
+    @(50.80 mm, 186.69 mm): Label 'NANO_A6_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(113.03 mm, 242.57 mm): Label 'NANO_RX0_SPARE'
+    @(73.66 mm, 156.21 mm): Label 'NANO_RX0_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(113.03 mm, 265.43 mm): Label 'NANO_A1_SPARE'
+    @(73.66 mm, 179.07 mm): Label 'NANO_A1_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(113.03 mm, 267.97 mm): Label 'NANO_A3_SPARE'
+    @(73.66 mm, 181.61 mm): Label 'NANO_A3_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(113.03 mm, 270.51 mm): Label 'NANO_A5_SCL_SPARE'
+    @(73.66 mm, 184.15 mm): Label 'NANO_A5_SCL_SPARE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(113.03 mm, 273.05 mm): Label 'NANO_A7_SPARE'
-[label_multiple_wires]: Label connects more than one wire at 1485900, 1993900
+    @(73.66 mm, 186.69 mm): Label 'NANO_A7_SPARE'
+[label_multiple_wires]: Label connects more than one wire at 1092200, 1130300
     ; warning
-    @(148.59 mm, 199.39 mm): Label 'VBATT'
-    @(133.35 mm, 199.39 mm): Horizontal Wire, length 20.32 mm
+    @(109.22 mm, 113.03 mm): Label 'VBATT'
+    @(93.98 mm, 113.03 mm): Horizontal Wire, length 20.32 mm
 [lib_symbol_issues]: The current configuration does not include the symbol library 'local'
     ; warning
-    @(179.07 mm, 234.95 mm): Symbol Q1 [FS8205A_Dual_NMOS]
+    @(142.24 mm, 133.35 mm): Symbol Q1 [FS8205A_Dual_NMOS]
 [pin_to_pin]: Pins of type Bidirectional and Power output are connected
     ; warning
-    @(205.74 mm, 278.13 mm): Symbol U4 Pin 11 [VCP, Bidirectional, Line]
-    @(314.96 mm, 71.12 mm): Symbol PF9 Pin 1 [Power output, Line]
+    @(166.37 mm, 191.77 mm): Symbol U4 Pin 11 [VCP, Bidirectional, Line]
+    @(279.40 mm, 38.10 mm): Symbol PF9 Pin 1 [Power output, Line]
 [pin_to_pin]: Pins of type Bidirectional and Power output are connected
     ; warning
-    @(205.74 mm, 280.67 mm): Symbol U4 Pin 3 [AISEN, Bidirectional, Line]
-    @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
+    @(166.37 mm, 194.31 mm): Symbol U4 Pin 3 [AISEN, Bidirectional, Line]
+    @(189.23 mm, 38.10 mm): Symbol PF6 Pin 1 [Power output, Line]
 [pin_to_pin]: Pins of type Bidirectional and Power output are connected
     ; warning
-    @(205.74 mm, 283.21 mm): Symbol U4 Pin 6 [BISEN, Bidirectional, Line]
-    @(224.79 mm, 71.12 mm): Symbol PF6 Pin 1 [Power output, Line]
+    @(166.37 mm, 196.85 mm): Symbol U4 Pin 6 [BISEN, Bidirectional, Line]
+    @(189.23 mm, 38.10 mm): Symbol PF6 Pin 1 [Power output, Line]
 
  ** ERC messages: 17  Errors 1  Warnings 16
 

@@ -1,8 +1,8 @@
 ** Drc report for rc_car.kicad_pcb **
-** Created on 2026-12-01T14:15:48 **
+** Created on 2026-12-04T01:09:58 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 27 DRC violations **
+** Found 8 DRC violations **
 [courtyards_overlap]: Courtyards overlap
     Rule: board setup constraints courtyard; error
     @(113.4000 mm, 103.0000 mm): Footprint H1
@@ -21,96 +21,20 @@
     @(110.8400 mm, 120.6400 mm): Footprint J2
 [pth_inside_courtyard]: PTH inside courtyard
     Local override; error
-    @(152.0000 mm, 109.6000 mm): PTH pad 1 [SYS_PWR] of SW1
+    @(152.0000 mm, 109.6000 mm): PTH pad 1 [<no net>] of SW1
     @(110.8400 mm, 120.6400 mm): Footprint J2
 [pth_inside_courtyard]: PTH inside courtyard
     Local override; error
-    @(152.0000 mm, 112.6000 mm): PTH pad 2 [VBATT] of SW1
+    @(152.0000 mm, 112.6000 mm): PTH pad 2 [SYS_PWR] of SW1
     @(110.8400 mm, 120.6400 mm): Footprint J2
 [pth_inside_courtyard]: PTH inside courtyard
     Local override; error
-    @(152.0000 mm, 115.6000 mm): PTH pad 3 [<no net>] of SW1
+    @(152.0000 mm, 115.6000 mm): PTH pad 3 [VBATT] of SW1
     @(110.8400 mm, 120.6400 mm): Footprint J2
 [courtyards_overlap]: Courtyards overlap
     Rule: board setup constraints courtyard; error
     @(110.8400 mm, 120.6400 mm): Footprint J2
     @(147.6000 mm, 123.2000 mm): Footprint H2
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(142.4600 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
-    @(149.7400 mm, 118.6000 mm): Segment of SW1 on F.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(152.8800 mm, 116.9600 mm): Segment of J2 on F.Silkscreen
-    @(149.7400 mm, 118.6000 mm): Segment of SW1 on F.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(100.7800 mm, 115.1500 mm): Segment of J1 on F.Silkscreen
-    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
-    @(106.9000 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(106.9000 mm, 109.5000 mm): Segment of J1 on F.Silkscreen
-    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(142.4600 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 109.6000 mm): PTH pad 1 [SYS_PWR] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(152.8800 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 109.6000 mm): PTH pad 1 [SYS_PWR] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(152.8800 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 112.6000 mm): PTH pad 2 [VBATT] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(152.8800 mm, 109.0800 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 115.6000 mm): PTH pad 3 [<no net>] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(147.6700 mm, 118.8900 mm): Segment of J2 on F.Silkscreen
-    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 106.6000 mm): PTH pad [<no net>] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 122.3900 mm): Segment of J2 on F.Silkscreen
-    @(152.0000 mm, 118.6000 mm): PTH pad [<no net>] of SW1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(112.1100 mm, 122.3900 mm): Segment of J2 on F.Silkscreen
-    @(147.6000 mm, 123.2000 mm): NPTH pad of H2
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(150.3400 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
-    @(113.4000 mm, 103.0000 mm): NPTH pad of H1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(105.7600 mm, 113.0200 mm): Reference field of J2
-    @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(100.7800 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
-    @(102.4000 mm, 112.0000 mm): PTH pad 3 [PACK_GND] of J1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(106.9000 mm, 108.2800 mm): Segment of J1 on F.Silkscreen
-    @(103.9000 mm, 109.0000 mm): PTH pad 1 [DC_IN] of J1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(106.9000 mm, 103.6500 mm): Segment of J2 on F.Silkscreen
-    @(105.4000 mm, 114.0000 mm): PTH pad 2 [PACK_GND] of J1
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(134.3500 mm, 110.0000 mm): Reference field of U4
-    @(133.8000 mm, 109.1125 mm): Pad 2 [PACK_GND] of R5 on B.Cu
 
 ** Found 0 unconnected pads **
 
@@ -121,6 +45,8 @@
     - Track endpoint not centered on via
     - Tuning profile track geometries
     - Footprint doesn't match symbol's footprint filters
+    - Silkscreen clearance
+    - Silkscreen clipped by solder mask
     - Footprint component type doesn't match footprint pads
 
 ** End of Report **

@@ -55,6 +55,7 @@ typedef struct {
     const uint8_t *pend;       // a second frame, queued behind the one in flight
     size_t pend_len;
     void (*rx_hook)(uint8_t);
+    Event tx_event;            // fires once per frame that has left the wire (the node loader's, apart from the bus's own credit event)
     volatile uint16_t rx_in, rx_out;
     uint8_t rx[RX_RING];
     uint32_t rx_total, rx_drop, tx_frames, tx_drop;
@@ -128,6 +129,11 @@ static void sm_setup(lb_t *p) {
     sm_config_set_in_shift(&c, true, false, 8);
     sm_config_set_clkdiv(&c, (float)clock_get_hz(clk_sys) / (float)(PIO_CLK_PER_BIT * p->baud));
     pio_sm_init(pio, sm, off, &c);
+    // 8E1 is the ROM loader's format and its replies are not read. The node's loader idles PA9 high,
+    // which turns the node's sink on and holds UART_IO LOW at idle: to the receiver that is a start bit
+    // forever, a framing error, then a wait-for-high that never ends, and the transmit poll never runs.
+    // So in 8E1 the PIO's view of the pin is forced high and the receiver never starts.
+    gpio_set_inover(p->io, p->even ? GPIO_OVERRIDE_HIGH : GPIO_OVERRIDE_NORMAL);
     pio_sm_set_consecutive_pindirs(pio, sm, p->io, 1, false);
     pio_sm_set_consecutive_pindirs(pio, sm, p->dir, 1, true);
     pio_sm_exec(pio, sm, pio_encode_set(pio_pins, 1)); // UART_IO's output latch high, for when it is driven
@@ -220,6 +226,7 @@ static void limb_pio_service(PIO pio) {
                 p->busy = false;
             }
             later(*p->bus.tx_complete_event); // the Robot sender's TX credit (limb_bus.h)
+            later(*p->tx_event);
         }
     }
 }
@@ -291,6 +298,7 @@ void limb_pio_uart_init(void) {
         gpio_disable_pulls(p->io); // the front end's comparator output + R107 hold the idle level
 #endif
         p->hw.send = g_sends[i];
+        never(p->tx_event); // later() of an unset event is fatal (tea.h)
         limb_bus_init(&p->bus, &p->hw, false);
         pio_set_irq0_source_enabled(p->pio, (pio_interrupt_source_t)(pis_sm0_rx_fifo_not_empty + p->sm), true);
         pio_set_irq0_source_enabled(p->pio, (pio_interrupt_source_t)(pis_interrupt0 + p->sm), true);
@@ -308,6 +316,18 @@ void limb_pio_uart_init(void) {
 
 limb_bus_t *limb_pio_uart_bus(unsigned n) {
     return (n < LIMB_PIO_BUSES && g[n].up) ? &g[n].bus : NULL;
+}
+
+void limb_pio_uart_send(unsigned n, const uint8_t *buf, size_t len) {
+    if (n < LIMB_PIO_BUSES && g[n].up) { bus_send(&g[n], buf, len); }
+}
+
+bool limb_pio_uart_busy(unsigned n) {
+    return n < LIMB_PIO_BUSES && g[n].up && (g[n].busy || g[n].pend != NULL);
+}
+
+vector *limb_pio_uart_tx_event(unsigned n) {
+    return n < LIMB_PIO_BUSES ? g[n].tx_event : NULL;
 }
 
 void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity) {
@@ -467,6 +487,9 @@ void limb_pio_uart_init(void) {}
 limb_bus_t *limb_pio_uart_bus(unsigned n) { (void)n; return NULL; }
 void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity) { (void)n; (void)baud; (void)even_parity; }
 void limb_pio_uart_set_rx_hook(unsigned n, void (*hook)(uint8_t)) { (void)n; (void)hook; }
+void limb_pio_uart_send(unsigned n, const uint8_t *buf, size_t len) { (void)n; (void)buf; (void)len; }
+bool limb_pio_uart_busy(unsigned n) { (void)n; return false; }
+vector *limb_pio_uart_tx_event(unsigned n) { (void)n; return NULL; }
 void limb_pio_uart_cli_status(void) {}
 void limb_pio_uart_cli_test(void) {}
 

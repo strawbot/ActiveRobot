@@ -40,6 +40,18 @@ void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity);
 // NULL restores limb_bus. For the RAM-loader session.
 void limb_pio_uart_set_rx_hook(unsigned n, void (*hook)(uint8_t));
 
+// Queue a frame on bus n directly (what limb_bus's send hook does), for the node loader, which sends
+// bytes that are not limb_bus frames. The buffer must stay valid until the frame has left the wire.
+void limb_pio_uart_send(unsigned n, const uint8_t *buf, size_t len);
+
+// True while bus n has a frame on the wire or queued behind it.
+bool limb_pio_uart_busy(unsigned n);
+
+// Event bus n fires (later()) once per frame that has left the wire. Separate from limb_bus's own
+// tx_complete_event, which the Robot sender when()s: tea.h events are single-slot, so a second user
+// (the node loader) needs its own. NULL if there is no such bus.
+vector *limb_pio_uart_tx_event(unsigned n);
+
 // CLI word limb-pio-status: per-bus baud, format, byte/frame counters and the PIO's error flags.
 void limb_pio_uart_cli_status(void);
 

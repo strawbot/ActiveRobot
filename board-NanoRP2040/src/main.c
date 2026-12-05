@@ -32,6 +32,7 @@
 #include "fs_hw_flash.h"
 #include "pdm_mic.h"
 #include "limb_pio_uart.h"
+#include "limb_loader.h"
 
 void core1_entry(void) {
     cpu_gauge_init(); // core1's own private SysTick -- see cpu_gauge.c
@@ -118,6 +119,7 @@ int main(void) {
     // Limb-bus PIO UARTs (one state machine per bus): a no-op unless the env defines LIMB_PIO_BUSES
     // (env:strawbot). The mic above holds one pio0 state machine; the buses take pio1 first.
     limb_pio_uart_init();
+    limb_loader_init(); // binds the node loader (ldr-go, ldr2-go, ...) to the bus UART; inert without limb buses
 
     // Note: run() never actually returns once usb_action has run once --
     // see cpu_gauge.h for why core0's gauge is instrumented inside

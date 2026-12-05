@@ -1,3 +1,6 @@
 Dox/
 limb_board/.history
 board-NanoRP2040/PCB/.history
+
+# node images made by Robot/io/stm_loader/gen_node_image.py (generated, not committed)
+board-NanoRP2040/Board/node_image.h

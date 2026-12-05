@@ -403,6 +403,15 @@ receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
   stub and read them with `STM32_Programmer_CLI mode=UR -r32 0x20005000 N` (RAM survives the reset-attach; the
   HOTPLUG attach fails after a ROM `Go`).
 
+- **RP2040 as loader host (2026-12-05): `ldr2-go` works from the Strawbot controller's PIO UART.** 3 of 3 loads
+  (node put in its ROM loader with the `loader` word, no SWD), each 9.1 s, 43268/43268 bytes, 2 retries, node
+  answering `limb-ping` afterwards. Words: `ldr-bus`, `ldr2-go`, `ldr-go`, `ldr-commit`, `ldr-status` (board-NanoRP2040
+  `Board/limb_loader.c`, glue to `Robot/io/stm_loader/node_loader`; images from `Robot/io/stm_loader/gen_node_image.py`).
+  **Gotcha:** in loader mode the node's PA9 idles high, its sink holds UART_IO *low* at idle, and the PIO receiver read
+  that as a start bit forever (framing error, then a wait-for-high that never ends), so the transmit poll never ran
+  and the first loader byte never left. Fix: in 8E1 (replies not read) the PIO's input is forced high with
+  `gpio_set_inover(io, GPIO_OVERRIDE_HIGH)`, so the receiver never starts.
+
 **Over the analog bus (older note, kept for the reply path):** the ROM loader's TX (PA9) is not inverted, and the node's Q1 sink inverts
 the line. In loader mode PA9 idles high, which turns Q1 on (about 9 mA standing) and puts D12 low at idle with
 active-high data, which the Nano's SCI cannot receive (SCMR.SINV inverts only the data bits, not the start/stop

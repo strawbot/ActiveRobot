@@ -449,6 +449,59 @@ receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
   bigger maintenance chunks) rather than the same frames faster; the per-frame overhead and the acknowledgement
   round trip, not the baud, are what the 2x loader result says to look at first.
 
+- **Schematic parts + PIO pre-emphasis (2026-12-05): R102 = 100k, R104 = 4.7k back on the breadboard, so the PCB could go as drawn.**
+  Scope (62.5 kbaud, bus 20 V): UART_IO fall to bus-10V crossing 4.0-4.1 us, rise 0.1-0.2 us, so about 3.9 us of skew; the
+  UART_IO high level stays at 3.3 V (no sag: the 4.7k bleed gives ~0.43 V at the INA, below the comparator threshold, so
+  the 2.7 V sag seen with the 2.2k bleed was the comparator). Map of 30 pings at hold-back d = 0..3 PIO cycles
+  (`sweep9`: `limb-pio-skew` set to exactly d cycles; node rebooted per baud):
+
+  | baud | d=0 | d=1 | d=2 | d=3 |
+  |---|---|---|---|---|
+  | 62.5k | 30 | 30 | 30 | 30 |
+  | 100k | 12 | 30 | 30 | 30 |
+  | 125k | 0 | 30 | 30 | 30 |
+  | 150k | 0 | 0 | 30 | 30 |
+  | 175k | 0 | 0 | 0 | 30 |
+  | 200k, 250k | 0 | 0 | 0 | 0 |
+
+  Confirmed with `LIMB_TX_SKEW_NS` = 3900 (d = 3 from about 110 kbaud up): 100k 200/200, 150k 200/200, **175k 300/300**.
+  So the PIO alone takes the as-drawn parts from 62.5k to **175 kbaud clean** (2.8x); 200k fails because 3 cycles
+  (0.375 bit) leaves 0.40 bit of residual skew, the same limit as before. With R102 = 4.7k and R104 = 2.2k it is
+  550 kbaud (3.1x more) for two value changes plus an R104 footprint rated for ~180 mW.
+
+- **Faster comms: what is available for the next spin or turn (noted 2026-12-05).** Measured on the breadboard, all with
+  the current two-wire power-and-data bus:
+  1. As drawn (R102 100k, R104 4.7k) + PIO hold-back: 175 kbaud clean (user decides the PCB order from this).
+  2. R102 4.7k + R104 2.2k (value-only; R104 footprint for ~180 mW) + PIO hold-back: 550 kbaud clean.
+  3. On the PCB the micro should park the comparator threshold while it transmits (the 2.2k bleed puts ~0.9 V at the INA,
+     above the ~0.6 V threshold); the breadboard cannot, which is the UART_IO sag.
+  4. Software knobs already in the controller: baud (`limb-pio-baud`), hold-back from skew (`limb-pio-skew`), UART_IO pad
+     drive (`limb-pio-drive`, no effect seen), stage-2 loader baud (`ldr-bus-baud`).
+  5. Ideas not built: a wider hold-back range (4-5 cycles, or 16 PIO cycles per bit) would move the as-drawn ceiling toward
+     250k and the tuned one toward 700k; the node's receive threshold (PCB comparator) and the controller's receive
+     sample point are further adjustable parameters.
+- **Faster comms, broader options (discussion, not evaluated on the bench).** The limit here comes from switching the
+  power rail to carry data (low bits dip the supply), so the speed is set by a ~20 V swing through a series P-FET and the
+  bus capacitance. Industry carries data over the same two wires without cutting power by superimposing a small signal
+  on the DC through coupling inductors and capacitors (PoDL):
+  - IEEE 802.3cg 10BASE-T1L: 10 Mb/s single pair, point-to-point with PoDL, long reach; PHY ADIN1100 (RMII/MII), MAC-PHY
+    ADIN1110 (SPI); ADI SPoE reference designs pair it with the LTC4296-1 PSE.
+  - 10BASE-T1S: 10 Mb/s multidrop mixing segment (e.g. Microchip LAN8670); PoDL on multidrop is being standardized in
+    IEEE P802.3da (draft D2.0, October 2024: check the approved text before relying on it).
+  - Automotive sensor buses: DSI3 and PSI5 are the same architecture as ours (voltage modulation down, current modulation
+    up, power on the same two wires) and run at a few hundred kbit/s (PSI5 up to 189 kbit/s), which is about where this
+    bus lands.
+  - Costs to weigh: a coupling inductor in the power path rated for the limb current (sized for amps, not signal), a MAC
+    and stack on a small node (Ethernet) versus a UART-class link, and the PHY's cost per node. The G431 node has an
+    FDCAN peripheral, so CAN FD (several Mbit/s, differential) with an LC bias-T is another route worth costing.
+- **Adaptive link parameters (design direction).** The link has several settable parameters whose best values depend on
+  part tolerances and the individual limb (baud, TX hold-back, pad drive, RX sample point, comparator threshold). Approach:
+  a safe default for every case; per-link optimisation by measuring (the sweep matrix above is the data shape: a feasible
+  region with a ridge, where the needed hold-back grows with baud); keep the margin (centre of the passing band, not the
+  edge); re-adapt when the error rate rises (a limb lost or changed: the controller walks differently). A rate/parameter
+  change must be a two-phase commit with a safe-default fallback on timeout, since changing one end alone leaves the
+  link stuck (seen in the baud sweeps).
+
 **Over the analog bus (older note, kept for the reply path):** the ROM loader's TX (PA9) is not inverted, and the node's Q1 sink inverts
 the line. In loader mode PA9 idles high, which turns Q1 on (about 9 mA standing) and puts D12 low at idle with
 active-high data, which the Nano's SCI cannot receive (SCMR.SINV inverts only the data bits, not the start/stop

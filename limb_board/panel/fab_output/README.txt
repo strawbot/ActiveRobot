@@ -140,6 +140,20 @@ BOM note -- Part Number column (updated after PCBWay's "unable to quote
   the 6 mounting holes on limb_controller, and FLG1/FLG2 (PWR_FLAG, no
   PCB footprint) previously.
 
+Rev note 5 (bus-speed fix from the breadboard bring-up session, 2026-12-05):
+  two value-only resistor changes on the body board, bench-validated on a
+  breadboard copy of the front end before this order -- R102-family (gate
+  pull-up to VIND, R_0402) 100k -> 4.7k, R104-family (TX bleed, R_0805)
+  4.7k -> 2.2k, all 6 limb channels. Took the limb-bus forward path from
+  ~62.5 kbaud to 250 kbaud clean on the bench. Same footprints, no layout
+  change -- see limb_controller/reference/body_controller_modular_brain_
+  2026-11-09.md for the full writeup and the still-open firmware TODO
+  (parking the comparator threshold during transmit). Rebuilt the panel,
+  re-applied the DRU prefix fix (unchanged from the committed version --
+  this rebuild didn't touch the prefixed conditions), regenerated gerbers/
+  drill/centroid/BOM. `kicad-cli pcb drc --refill-zones`: 0 violations, 0
+  unconnected, both on limb_controller standalone and the full panel.
+
 BOM format note (per PCBWay's request): originally one row per reference
   designator (162 rows). Re-exported with designators of the same part
   (same Board + Value + Package + Part Number) combined into a single

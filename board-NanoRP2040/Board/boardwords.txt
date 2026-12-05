@@ -16,6 +16,14 @@ Words // system
 	update			uf2_cli			// enter this board's system updater (RP2040 ROM UF2/mass-storage bootloader)
 End
 
+Words // limb bus (Robot/io/limb_bus over Board/limb_pio_uart.c); buses exist only in env:strawbot, inert elsewhere
+	limb-bus		limb_bus_cli_select		// ( n -- ) select which limb bus limb-ping and limb-debug act on (0 = first)
+	limb-ping		limb_bus_cli_ping		// send a PING frame to the node on the selected bus, print health/fault/fw once the reply lands, or "timeout"
+	limb-debug		limb_bus_debug_status	// frames_ok/frames_bad CRC counters and the last frame seen on the selected bus
+	limb-pio-test	limb_pio_uart_cli_test	// bench: UART_IO of bus 0 jumpered to bus 1; sends frames both ways at 100k/250k/1M, prints PASS/FAIL per case
+	limb-pio-status	limb_pio_uart_cli_status	// per bus: GPIO pair, PIO/state machine, baud, byte and frame counters, FIFO-overrun and framing-error flags
+End
+
 Words // nina
 	nina-fw			nina_fw_cli		// reset the NINA-W102 module and print its firmware version
 	nina-scan		nina_scan_cli	// scan for Wi-Fi networks and list the SSIDs found

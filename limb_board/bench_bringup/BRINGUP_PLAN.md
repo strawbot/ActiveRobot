@@ -228,6 +228,27 @@ threshold ~0.6 V to sit clear of the 0.46 V bleed step (reply side margin ~0.33 
 (one miss alongside one SCI receive overrun in the first 300; none in the next 600). The overrun source is not traced. R5 at 2.2 kohm dissipates
 ~0.18 W when on: use a 1/4 W or larger part. The 60 Hz ripple was a nearby wall wart.
 
+**One-wire front end, as on the PCB (2026-12-05, bus at 20 V, INA180A3 + LMV331, R107 pull-up):** UART_IO
+(D11 TX and D12 RX tied) drives Q101; D10 is TRANSMIT_IN (Q104 + R104 4.7 kΩ bleed, Q103 latch). Nano side:
+`env:nano_r4_limb1w` (`-DLIMB_ONE_WIRE`): D11 is Hi-Z between frames (R107 holds idle high and limb power
+latched) and D10 stays high for the whole transmission, not per byte; `limb-txsample` sends 8 x 0x55 for the scope.
+- *Reply path* (node `limb-tx`, 255 bytes): all 255 received, 0 framing/break errors.
+- *Forward path* was dead until R102 (Q102 gate pull-up to VIND) was fitted. R102 sets the falling-edge delay of
+  the bus (rising edge has none): UART_IO fall to bus 10 V crossing was 4.5 us with R102 missing, 4.05 us at 100 kΩ,
+  **2.4 us at 10 kΩ**. A 10 us low bit reaches the bus 5.5 / 6 / 7.8 us wide, and the node's PA10 start bit
+  (`pa10-cap`) 5 us wide at 100 kΩ, below what its USART locks onto at 100 kbaud.
+- *Result at R102 = 10 kΩ:* pings answered 100/100 at 62.5 kbaud, 99/100 and 10/10 at 100 kbaud, 99/100 at
+  125 kbaud, 0/100 at 160 kbaud and above (so 250 kbaud is not reachable with this stage on the breadboard).
+  With R102 = 100 kΩ only 62.5 kbaud and below worked.
+- **PCB note:** the schematic has R102 = 100 kΩ; a value-only change to 10 kΩ is what the bench needs for
+  100 kbaud (Q102 stays fully on at 20 V: about −9 V Vgs with the zener, still −6 V at 4.7 kΩ; lower than 10 kΩ untested).
+- The Nano R4 is a 5 V board: its D12 idles at 5 V because the breadboard's R107 pull-up goes to 5 V, not the
+  schematic's +3V3. Move R107 to 3V3 before connecting a 3.3 V controller (RP2040 pins are not 5 V tolerant).
+- *RP2040 controller on the same front end (2026-12-05, R107 on 3V3, R102 = 10 kΩ, 100 kbaud):* the PIO half-duplex
+  UART (`board-NanoRP2040/Board/limb_pio_uart.c`, `env:strawbot_bench`, UART_IO = GPIO15, TRANSMIT_IN = GPIO16)
+  pinged the G431 node 200/200: 1200 reply bytes received, exactly 6 per reply, 0 framing errors, 0 FIFO overruns,
+  0 ring drops, node `frames_bad=0`. The PIO receiver has no post-transmit settle delay and did not need one here.
+
 Build the current-sink stage (above) on the breadboard. Drive PA9 with a
 raw GPIO pulse train standing in for inverted OOK (idle high / pulse low)
 before trusting the full USART framing. Put a scope across a visible

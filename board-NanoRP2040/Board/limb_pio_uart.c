@@ -1,0 +1,473 @@
+// Board/limb_pio_uart.c — RP2040 PIO half-duplex UART for Robot/io/limb_bus. See limb_pio_uart.h.
+//
+// One state machine per bus runs ONE program that is both the receiver and the transmitter, so the
+// turnaround between "my frame has left" and "listening for the reply" costs no CPU latency:
+//
+//   idle:  TRANSMIT_IN low, UART_IO an input. Poll 3 instructions in a loop: TX FIFO non-empty ->
+//          transmit; UART_IO low (a start bit) -> receive one byte.
+//   rx:    8 PIO cycles per bit (clock = 8 x baud). A start bit is seen 0-2 cycles after its edge, so
+//          the first data bit is sampled 11-13 cycles after it (target 12 = 1.5 bits). The stop bit
+//          is checked; a good byte is pushed (right-shifted, so it lands in bits 31:24); a bad one
+//          sets sticky PIO flag 4+sm and waits for the line to go idle.
+//   tx:    TRANSMIT_IN high and UART_IO driven (it already holds high, so the line does not move),
+//          then per byte: start bit, the OSR's bits LSB first (8, or 9 with parity), stop bit. While
+//          the TX FIFO has more it carries on without leaving TX; when it is empty it releases
+//          UART_IO, drops TRANSMIT_IN and raises PIO flag `sm` -- the "frame has left the wire" event.
+//
+// Pin use of the one state machine: TRANSMIT_IN is its side-set; UART_IO is its out, set, in and jmp
+// pin. Transmit data comes from DMA (8-bit writes to the FIFO replicate the byte across the word, so
+// the OSR's low 8 bits are the byte), receive is drained by the PIO interrupt into a ring that one
+// later() action hands to limb_bus_feed_rx().
+//
+// Half-duplex means the receiver is off while transmitting, so a bus never hears its own frames.
+// Idle (and the stop bit) leave UART_IO high, which keeps limb power latched on per the front end;
+// this driver never drives the line low except as data.
+
+#include "limb_pio_uart.h"
+
+#if LIMB_PIO_BUSES > 0
+
+#include <stddef.h>
+
+#include "tea.h"
+#include "printers.h"
+#include "hardware/pio.h"
+#include "hardware/dma.h"
+#include "hardware/irq.h"
+#include "hardware/clocks.h"
+#include "limb_pio_pins.h"
+
+#define RX_RING 256U // per bus; power of two. Replies are tiny, a drain empties it every action.
+#define EXP_MAX 272U // loader frames (STM_LOADER_BUF 260) expanded to 16-bit words in 8E1 mode
+
+#define PIO_CLK_PER_BIT 8U
+
+typedef struct {
+    limb_bus_t bus;
+    limb_bus_hw_t hw;
+    PIO pio;
+    uint sm;
+    uint io, dir;
+    int dma;
+    uint32_t baud;
+    bool even;                 // 8E1 (9-bit OSR words) instead of 8N1
+    volatile bool busy;        // a frame is on the wire (DMA running or draining the FIFO)
+    const uint8_t *pend;       // a second frame, queued behind the one in flight
+    size_t pend_len;
+    void (*rx_hook)(uint8_t);
+    volatile uint16_t rx_in, rx_out;
+    uint8_t rx[RX_RING];
+    uint32_t rx_total, rx_drop, tx_frames, tx_drop;
+    bool up;
+} lb_t;
+
+static lb_t g[LIMB_PIO_BUSES];
+static uint16_t g_exp[EXP_MAX]; // 8E1 expansion, shared: only the ROM-loader session uses it, one bus at a time
+static int g_off[2] = { -1, -1 }; // program offset per PIO block, once loaded
+static volatile bool g_drain_queued;
+
+#define PROG_LEN 22U
+#define RX_WRAP_TOP 10U
+#define TX_START 11U
+
+static void drain(void);
+
+// ── the program ──────────────────────────────────────────────────────────────────────────────────
+static int load_program(PIO pio) {
+    int idx = pio == pio0 ? 0 : 1;
+    if (g_off[idx] >= 0) { return g_off[idx]; }
+#define SS(v) pio_encode_sideset(1, (v))
+#define DL(n) pio_encode_delay(n)
+    uint16_t ins[PROG_LEN] = {
+        /* 0  idle    */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(0)),         // y = all ones if TX FIFO empty
+        /* 1          */ (uint16_t)(pio_encode_jmp_not_y(TX_START) | SS(0)),            // FIFO has data: transmit
+        /* 2          */ (uint16_t)(pio_encode_jmp_pin(0) | SS(0)),                     // line high: keep polling
+        /* 3  rx      */ (uint16_t)(pio_encode_set(pio_x, 7) | DL(9) | SS(0)),          // start bit seen; to mid bit 0
+        /* 4  rx_bit  */ (uint16_t)(pio_encode_in(pio_pins, 1) | SS(0)),
+        /* 5          */ (uint16_t)(pio_encode_jmp_x_dec(4) | DL(6) | SS(0)),           // 8 bits, 8 cycles each
+        /* 6          */ (uint16_t)(pio_encode_jmp_pin(10) | SS(0)),                    // stop bit high?
+        /* 7          */ (uint16_t)(pio_encode_irq_set(true, 4) | SS(0)),               // framing error: sticky flag 4+sm
+        /* 8          */ (uint16_t)(pio_encode_wait_pin(true, 0) | SS(0)),              // ... wait for idle
+        /* 9          */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
+        /* 10 rx_good */ (uint16_t)(pio_encode_push(false, true) | SS(0)),              // wraps to 0
+        /* 11 tx      */ (uint16_t)(pio_encode_set(pio_pindirs, 1) | SS(1)),            // drive UART_IO, TRANSMIT_IN high
+        /* 12 tx_byte */ (uint16_t)(pio_encode_pull(false, true) | SS(1)),
+        /* 13         */ (uint16_t)(pio_encode_set(pio_pins, 0) | DL(7) | SS(1)),       // start bit
+        /* 14 tx_bit  */ (uint16_t)(pio_encode_out(pio_pins, 1) | DL(6) | SS(1)),
+        /* 15         */ (uint16_t)(pio_encode_jmp_not_osre(14) | SS(1)),               // 8 (or 9) bits
+        /* 16         */ (uint16_t)(pio_encode_set(pio_pins, 1) | DL(6) | SS(1)),       // stop bit
+        /* 17         */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(1)),
+        /* 18         */ (uint16_t)(pio_encode_jmp_not_y(12) | SS(1)),                  // more queued: next byte
+        /* 19         */ (uint16_t)(pio_encode_set(pio_pindirs, 0) | SS(0)),            // release, TRANSMIT_IN low
+        /* 20         */ (uint16_t)(pio_encode_irq_set(true, 0) | SS(0)),               // flag `sm`: frame has left
+        /* 21         */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
+    };
+#undef SS
+#undef DL
+    struct pio_program prog = { .instructions = ins, .length = PROG_LEN, .origin = -1 };
+    int off = pio_add_program(pio, &prog);
+    if (off >= 0) { g_off[idx] = off; }
+    return off;
+}
+
+static void sm_setup(lb_t *p) {
+    PIO pio = p->pio;
+    uint sm = p->sm;
+    uint off = (uint)g_off[pio == pio0 ? 0 : 1];
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_config c = pio_get_default_sm_config();
+    sm_config_set_wrap(&c, off, off + RX_WRAP_TOP);
+    sm_config_set_sideset(&c, 1, false, false);
+    sm_config_set_sideset_pins(&c, p->dir);
+    sm_config_set_out_pins(&c, p->io, 1);
+    sm_config_set_set_pins(&c, p->io, 1);
+    sm_config_set_in_pins(&c, p->io);
+    sm_config_set_jmp_pin(&c, p->io);
+    sm_config_set_mov_status(&c, STATUS_TX_LESSTHAN, 1);
+    sm_config_set_out_shift(&c, true, false, p->even ? 9U : 8U);
+    sm_config_set_in_shift(&c, true, false, 8);
+    sm_config_set_clkdiv(&c, (float)clock_get_hz(clk_sys) / (float)(PIO_CLK_PER_BIT * p->baud));
+    pio_sm_init(pio, sm, off, &c);
+    pio_sm_set_consecutive_pindirs(pio, sm, p->io, 1, false);
+    pio_sm_set_consecutive_pindirs(pio, sm, p->dir, 1, true);
+    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, 1)); // UART_IO's output latch high, for when it is driven
+    pio_sm_set_pins_with_mask(pio, sm, 0, 1u << p->dir); // TRANSMIT_IN low
+    pio->irq = (1u << sm) | (1u << (4U + sm)); // clear this SM's flags
+    pio->fdebug = 1u << sm; // clear its RXSTALL
+    pio_sm_set_enabled(pio, sm, true);
+}
+
+// ── transmit ────────────────────────────────────────────────────────────────────────────────────
+static void tx_start(lb_t *p, const uint8_t *buf, size_t len) {
+    dma_channel_config c = dma_channel_get_default_config((uint)p->dma);
+    channel_config_set_write_increment(&c, false);
+    channel_config_set_read_increment(&c, true);
+    channel_config_set_dreq(&c, pio_get_dreq(p->pio, p->sm, true));
+    const void *src = buf;
+    if (p->even) {
+        if (len > EXP_MAX) { len = EXP_MAX; p->tx_drop++; }
+        for (size_t i = 0; i < len; i++) {
+            uint8_t d = buf[i];
+            uint8_t par = d;
+            par ^= (uint8_t)(par >> 4);
+            par ^= (uint8_t)(par >> 2);
+            par ^= (uint8_t)(par >> 1);
+            g_exp[i] = (uint16_t)(d | ((par & 1U) << 8)); // even parity: the bit that makes the ones even
+        }
+        channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
+        src = g_exp;
+    } else {
+        channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+    }
+    p->tx_frames++;
+    dma_channel_configure((uint)p->dma, &c, &p->pio->txf[p->sm], src, (uint)len, true);
+}
+
+static void bus_send(lb_t *p, const uint8_t *buf, size_t len) {
+    bool start = false;
+    safe(
+        if (!p->busy) {
+            p->busy = true;
+            start = true;
+        } else if (p->pend == NULL) {
+            p->pend = buf;
+            p->pend_len = len;
+        } else {
+            p->tx_drop++;
+        }
+    )
+    if (start) { tx_start(p, buf, len); }
+}
+
+// One trampoline per possible bus: limb_bus_hw_t.send carries no bus argument.
+#define TRAMPOLINE(n) static void send_##n(const uint8_t *b, size_t l) { if (n < LIMB_PIO_BUSES) { bus_send(&g[(n) < LIMB_PIO_BUSES ? (n) : 0], b, l); } }
+TRAMPOLINE(0) TRAMPOLINE(1) TRAMPOLINE(2) TRAMPOLINE(3) TRAMPOLINE(4) TRAMPOLINE(5)
+static void (*const g_sends[6])(const uint8_t *, size_t) = { send_0, send_1, send_2, send_3, send_4, send_5 };
+
+// ── interrupts: receive drain and frame-has-left ─────────────────────────────────────────────────
+static void limb_pio_service(PIO pio) {
+    for (unsigned i = 0; i < LIMB_PIO_BUSES; i++) {
+        lb_t *p = &g[i];
+        if (!p->up || p->pio != pio) { continue; }
+        uint sm = p->sm;
+        bool got = false;
+        while (!pio_sm_is_rx_fifo_empty(pio, sm)) {
+            uint8_t b = (uint8_t)(pio->rxf[sm] >> 24);
+            p->rx_total++;
+            if (!p->even) { // 8E1 is the ROM loader's format: its replies are not read
+                uint16_t n = (uint16_t)(p->rx_in + 1U);
+                if ((uint16_t)(n - p->rx_out) > RX_RING) {
+                    p->rx_drop++;
+                } else {
+                    p->rx[p->rx_in & (RX_RING - 1U)] = b;
+                    p->rx_in = p->rx_in + 1U;
+                    got = true;
+                }
+            }
+        }
+        if (got && !g_drain_queued) {
+            g_drain_queued = true;
+            later(drain);
+        }
+        if (pio_interrupt_get(pio, sm)) { // the frame has left the wire
+            pio_interrupt_clear(pio, sm);
+            if (p->pend != NULL) {
+                const uint8_t *b = p->pend;
+                size_t n = p->pend_len;
+                p->pend = NULL;
+                tx_start(p, b, n); // stays busy
+            } else {
+                p->busy = false;
+            }
+            later(*p->bus.tx_complete_event); // the Robot sender's TX credit (limb_bus.h)
+        }
+    }
+}
+static void pio0_isr(void) { limb_pio_service(pio0); }
+static void pio1_isr(void) { limb_pio_service(pio1); }
+
+static void drain(void) {
+    g_drain_queued = false; // before the scan, so a byte landing mid-scan queues another pass
+    for (unsigned i = 0; i < LIMB_PIO_BUSES; i++) {
+        lb_t *p = &g[i];
+        while (p->rx_out != p->rx_in) {
+            uint8_t b = p->rx[p->rx_out & (RX_RING - 1U)];
+            p->rx_out = p->rx_out + 1U;
+            if (p->rx_hook != NULL) { p->rx_hook(b); } else { limb_bus_feed_rx(&p->bus, b); }
+        }
+    }
+}
+
+// ── setup ───────────────────────────────────────────────────────────────────────────────────────
+static bool claim(lb_t *p) {
+    PIO order[2] = { pio1, pio0 }; // pio0 keeps room for the PDM mic's state machines
+    for (int k = 0; k < 2; k++) {
+        int sm = pio_claim_unused_sm(order[k], false);
+        if (sm >= 0 && load_program(order[k]) >= 0) {
+            p->pio = order[k];
+            p->sm = (uint)sm;
+            return true;
+        }
+        if (sm >= 0) { pio_sm_unclaim(order[k], (uint)sm); }
+    }
+    return false;
+}
+
+void limb_pio_uart_init(void) {
+    static const uint8_t pins[][2] = {
+#define X(a, b) { (a), (b) },
+        LIMB_PIO_PIN_TABLE
+#undef X
+    };
+    _Static_assert(sizeof pins / sizeof pins[0] >= LIMB_PIO_BUSES, "limb_pio_pins.h has fewer pin pairs than LIMB_PIO_BUSES");
+    _Static_assert(LIMB_PIO_BUSES <= 6, "limb_pio_uart.c has six send trampolines");
+    for (unsigned i = 0; i < LIMB_PIO_BUSES; i++) {
+        lb_t *p = &g[i];
+        if (p->up) { continue; }
+        p->io = pins[i][0];
+        p->dir = pins[i][1];
+        p->baud = LIMB_UART_BAUD;
+        p->even = false;
+        if (!claim(p)) {
+            print("limb-pio: no free state machine for bus ");
+            printDec0(i);
+            printCr();
+            continue;
+        }
+        p->dma = dma_claim_unused_channel(false);
+        if (p->dma < 0) {
+            pio_sm_unclaim(p->pio, p->sm);
+            print("limb-pio: no free DMA channel for bus ");
+            printDec0(i);
+            printCr();
+            continue;
+        }
+        sm_setup(p);
+        pio_gpio_init(p->pio, p->io);
+        pio_gpio_init(p->pio, p->dir);
+#ifdef LIMB_PIO_PULLUP
+        gpio_pull_up(p->io); // bench only: no front end on the pin
+#else
+        gpio_disable_pulls(p->io); // the front end's comparator output + R107 hold the idle level
+#endif
+        p->hw.send = g_sends[i];
+        limb_bus_init(&p->bus, &p->hw, false);
+        pio_set_irq0_source_enabled(p->pio, (pio_interrupt_source_t)(pis_sm0_rx_fifo_not_empty + p->sm), true);
+        pio_set_irq0_source_enabled(p->pio, (pio_interrupt_source_t)(pis_interrupt0 + p->sm), true);
+        p->up = true;
+    }
+    if (g_off[0] >= 0) {
+        irq_set_exclusive_handler(PIO0_IRQ_0, pio0_isr);
+        irq_set_enabled(PIO0_IRQ_0, true);
+    }
+    if (g_off[1] >= 0) {
+        irq_set_exclusive_handler(PIO1_IRQ_0, pio1_isr);
+        irq_set_enabled(PIO1_IRQ_0, true);
+    }
+}
+
+limb_bus_t *limb_pio_uart_bus(unsigned n) {
+    return (n < LIMB_PIO_BUSES && g[n].up) ? &g[n].bus : NULL;
+}
+
+void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity) {
+    if (n >= LIMB_PIO_BUSES || !g[n].up || baud == 0U) { return; }
+    lb_t *p = &g[n];
+    safe(
+        dma_channel_abort((uint)p->dma);
+        p->pend = NULL;
+        p->busy = false;
+        p->rx_out = p->rx_in;
+        p->baud = baud;
+        p->even = even_parity;
+        sm_setup(p);
+    )
+}
+
+void limb_pio_uart_set_rx_hook(unsigned n, void (*hook)(uint8_t)) {
+    if (n < LIMB_PIO_BUSES) { g[n].rx_hook = hook; }
+}
+
+void limb_pio_uart_cli_status(void) {
+    for (unsigned i = 0; i < LIMB_PIO_BUSES; i++) {
+        lb_t *p = &g[i];
+        print("limb-pio ");
+        printDec0(i);
+        if (!p->up) { print(": not started"); printCr(); continue; }
+        print(": GPIO io=");
+        printDec0(p->io);
+        print(" dir=");
+        printDec0(p->dir);
+        print(" pio");
+        printDec0(p->pio == pio0 ? 0U : 1U);
+        print(" sm");
+        printDec0(p->sm);
+        print(" ");
+        printDec0(p->baud);
+        print(p->even ? " 8E1" : " 8N1");
+        print(p->busy ? " TX" : " idle");
+        print(" rx=");
+        printDec0(p->rx_total);
+        print(" ringdrop=");
+        printDec0(p->rx_drop);
+        print(" tx=");
+        printDec0(p->tx_frames);
+        print(" txdrop=");
+        printDec0(p->tx_drop);
+        print(" fifo-overrun=");
+        printDec0((p->pio->fdebug >> p->sm) & 1U);
+        print(" framing-err=");
+        printDec0((p->pio->irq >> (4U + p->sm)) & 1U);
+        printCr();
+        p->pio->fdebug = 1u << p->sm; // sticky flags: report since the last status
+        p->pio->irq = 1u << (4U + p->sm);
+    }
+}
+
+// ── bench test: bus 0 and bus 1 UART_IO jumpered together ───────────────────────────────────────
+// limb-pio-test: for each baud, bus 0 -> bus 1 then bus 1 -> bus 0, send two back-to-back 64-byte
+// frames (the second rides the pend path) and check the other bus received all 128 bytes, in order.
+#if LIMB_PIO_BUSES >= 2
+#define T_LEN 64U
+static const uint32_t t_bauds[] = { 100000U, 250000U, 1000000U };
+#define T_CASES (2U * (sizeof t_bauds / sizeof t_bauds[0]))
+static uint8_t t_a[T_LEN], t_b[T_LEN];
+static uint16_t t_cnt, t_bad, t_first;
+static unsigned t_case;
+static bool t_run;
+
+static uint8_t t_expect(uint16_t i) { return i < T_LEN ? t_a[i] : t_b[i - T_LEN]; }
+
+static void t_hook(uint8_t b) {
+    if (t_cnt >= 2U * T_LEN || b != t_expect(t_cnt)) {
+        if (t_bad == 0U) { t_first = t_cnt; }
+        t_bad++;
+    }
+    t_cnt++;
+}
+
+static void t_end_case(void);
+
+static void t_send(void) {
+    g[t_case & 1U].hw.send(t_a, T_LEN);
+    g[t_case & 1U].hw.send(t_b, T_LEN); // queued behind the first
+    after(msec(40), t_end_case);
+}
+
+static void t_start_case(void) {
+    unsigned tx = t_case & 1U, rx = 1U - tx;
+    uint32_t baud = t_bauds[t_case >> 1];
+    limb_pio_uart_set_format(0, baud, false);
+    limb_pio_uart_set_format(1, baud, false);
+    limb_pio_uart_set_rx_hook(tx, NULL);
+    limb_pio_uart_set_rx_hook(rx, t_hook);
+    t_cnt = 0;
+    t_bad = 0;
+    for (unsigned i = 0; i < 2; i++) { // clear the sticky error flags
+        g[i].pio->irq = 1u << (4U + g[i].sm);
+        g[i].pio->fdebug = 1u << g[i].sm;
+    }
+    after(msec(5), t_send); // let both state machines settle in idle
+}
+
+static void t_end_case(void) {
+    unsigned tx = t_case & 1U, rx = 1U - tx;
+    lb_t *r = &g[rx];
+    print("limb-pio-test ");
+    printDec0(tx);
+    print("->");
+    printDec0(rx);
+    print(" ");
+    printDec0(g[tx].baud);
+    print(": got ");
+    printDec0(t_cnt);
+    print("/");
+    printDec0(2U * T_LEN);
+    print(" bad=");
+    printDec0(t_bad);
+    if (t_bad != 0U) { print(" first@"); printDec0(t_first); }
+    print(" framing-err=");
+    printDec0((r->pio->irq >> (4U + r->sm)) & 1U);
+    print(" fifo-overrun=");
+    printDec0((r->pio->fdebug >> r->sm) & 1U);
+    print(g[tx].busy ? " tx-STUCK" : " tx-done");
+    print((t_cnt == 2U * T_LEN && t_bad == 0U) ? "  PASS" : "  FAIL");
+    printCr();
+    if (++t_case < T_CASES) {
+        t_start_case();
+        return;
+    }
+    for (unsigned i = 0; i < 2; i++) {
+        limb_pio_uart_set_rx_hook(i, NULL);
+        limb_pio_uart_set_format(i, LIMB_UART_BAUD, false);
+    }
+    t_run = false;
+    print("limb-pio-test: done\n");
+}
+
+void limb_pio_uart_cli_test(void) {
+    if (!g[0].up || !g[1].up) { print("limb-pio-test: needs buses 0 and 1\n"); return; }
+    if (t_run) { print("limb-pio-test: running\n"); return; }
+    for (unsigned i = 0; i < T_LEN; i++) {
+        t_a[i] = (uint8_t)(i < 4U ? (uint8_t[]){ 0x00, 0xFF, 0x55, 0xAA }[i] : (i * 37U + 11U));
+        t_b[i] = (uint8_t)(~t_a[(i + 7U) % T_LEN] ^ i);
+    }
+    t_run = true;
+    t_case = 0;
+    print("limb-pio-test: jumper UART_IO of bus 0 to bus 1; 8N1\n");
+    t_start_case();
+}
+#else
+void limb_pio_uart_cli_test(void) { print("limb-pio-test: needs LIMB_PIO_BUSES >= 2\n"); }
+#endif
+
+#else // LIMB_PIO_BUSES == 0: this build has no limb buses; the words still resolve
+
+void limb_pio_uart_init(void) {}
+limb_bus_t *limb_pio_uart_bus(unsigned n) { (void)n; return NULL; }
+void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity) { (void)n; (void)baud; (void)even_parity; }
+void limb_pio_uart_set_rx_hook(unsigned n, void (*hook)(uint8_t)) { (void)n; (void)hook; }
+void limb_pio_uart_cli_status(void) {}
+void limb_pio_uart_cli_test(void) {}
+
+#endif

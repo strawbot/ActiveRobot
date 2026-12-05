@@ -469,6 +469,62 @@ receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
   (0.375 bit) leaves 0.40 bit of residual skew, the same limit as before. With R102 = 4.7k and R104 = 2.2k it is
   550 kbaud (3.1x more) for two value changes plus an R104 footprint rated for ~180 mW.
 
+- **Duty feedback vs the sweep map (2026-12-05, R102 100k / R104 4.7k):** node `pa10-cap` on a 0x55 burst from the RP2040
+  (`limb-pio-tx55`), 3 captures per setting, median low/high widths in us (the word prints whole us, so +-1 us), compared
+  with the pass counts above. Received low width / nominal bit (pass count of 30 in brackets):
+
+  | baud | d=0 | d=1 | d=2 | d=3 |
+  |---|---|---|---|---|
+  | 62.5k | 0.75 (30) | 0.88 (30) | 1.00 (30) | 1.12 (30) |
+  | 100k | 0.60 (12) | 0.80 (30) | 0.90 (30) | 1.00 (30) |
+  | 125k | 0.50 (0) | 0.62 (30) | 0.75 (30) | 0.88 (30) |
+  | 150k | 0.45 (0) | 0.60 (0) | 0.60 (30) | 0.75 (30) |
+  | 175k | 0.35 (0) | 0.53 (0) | 0.53 (0) | 0.70 (30) |
+  | 200k | 0.20 (0) | 0.40 (0) | 0.60 (0) | 0.60 (0) |
+  | 250k | no edges (0) | 0.00 (0) | 0.25 (0) | 0.25 (0) |
+
+  Every passing setting has a received low pulse of 0.60 or more of a bit, every failing one 0.60 or less, so the link
+  works when the node still sees a low pulse of roughly 0.62 bit or more (a residual skew of about 0.38 bit). The
+  measured skew is about 4 us at every baud, matching the scope. The mapping is sharp enough to use as feedback; the
+  ties at 0.60 (150k d=1 fails, d=2 passes; 200k d=2/3 fail) are the whole-us resolution of `pa10-cap`, which would need a
+  finer timestamp (0.1 us) for a real tuner. Over-compensation was only tested to 1.12 (62.5k d=3, passes).
+
+  **Controller-side measurement, `limb-sense` (2026-12-05, SENSE_OUT on A0/GPIO26).** The RP2040 samples the INA output
+  at 500 kS/s by DMA while bus 0 sends eight 0x55 bytes, and reports the mean low pulse as a percent of a bit (about 39
+  low and 39 high pulses a capture, three captures agree within 1-2 points). Same settings as the node table:
+
+  | baud | d=0 | d=1 | d=2 | d=3 |
+  |---|---|---|---|---|
+  | 100k | 58 | 71 | 84 | 95 |
+  | 125k | 47 | 61 | - | - |
+  | 175k | 35 | 35 | 46 | 59 |
+
+  Node side said 60/80/90/100 at 100k and 50/62 at 125k (d=0/1), so the two views agree to within the node's whole-us
+  rounding and the sense path's 2 us sample, with the controller reading a few points low at 100k (threshold placement).
+  The 0.62-bit pass line shows up on the controller side too (125k d=1 reads 61%). Limit: one sample is 2 us, so it is
+  useful only to about 150 kbaud (175k already shows d=1 = d=0; 250k finds 2 pulses; at 500k the INA output barely swings
+  with the sample rate). Beyond that it needs a faster ADC burst (the ADC is the limit, 500 kS/s) or sub-sampled
+  repetition of the burst. The word is `limb-sense` in `Board/limb_sense.c`; the average over the burst is not locked to
+  the ADC clock, which is what gives the fractional-sample resolution.
+
+- **16 PIO cycles per bit (2026-12-05, R102 100k / R104 4.7k as drawn).** The program in `Board/limb_pio_uart.c` now runs
+  16 cycles per bit with a rising-edge hold-back of 0..11 cycles (was 8 cycles, 0..3). Simulator exact for adv 0..11,
+  8N1 and 8E1. Node pings out of 30, hold-back d cycles (ns) at each baud:
+
+  | baud | result |
+  |---|---|
+  | 175k | d=6 (2.15 us) 30, d=8 30, d=11 30 |
+  | 250k | d=8 (2.0 us) 0, d=11 (2.76 us) 30 |
+  | 300k | d=10 (2.1 us) 0, d=11 (2.3 us) 0 |
+  | 350k | d=11 (2.0 us) 0 |
+  | 400k | d=11 (1.7 us) 0 |
+
+  The as-drawn parts now reach 250 kbaud (were 175k): the hold-back needed is about 2.7 us of the roughly 4 us skew,
+  leaving under 0.38 bit. 300k would need the same 2.7 us but 11 cycles is only 2.3 us there, so the ceiling is now the
+  11-cycle limit of a 16-cycle slot. Beyond it needs a longer hold-back range (32 cycles a bit, or a different edge
+  scheme) or the R102/R104 values. The program grew to 29 instructions: on a 6-bus build pio0 holds the limb program
+  plus the PDM mic (2); the mic-scope-mirror word (2 more) would no longer fit there.
+
 - **Faster comms: what is available for the next spin or turn (noted 2026-12-05).** Measured on the breadboard, all with
   the current two-wire power-and-data bus:
   1. As drawn (R102 100k, R104 4.7k) + PIO hold-back: 175 kbaud clean (user decides the PCB order from this).

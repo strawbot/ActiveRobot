@@ -48,6 +48,9 @@ void limb_pio_uart_send(unsigned n, const uint8_t *buf, size_t len);
 // True while bus n has a frame on the wire or queued behind it.
 bool limb_pio_uart_busy(unsigned n);
 
+// Bus n's current baud (0 if there is no such bus).
+uint32_t limb_pio_uart_baud(unsigned n);
+
 // Event bus n fires (later()) once per frame that has left the wire. Separate from limb_bus's own
 // tx_complete_event, which the Robot sender when()s: tea.h events are single-slot, so a second user
 // (the node loader) needs its own. NULL if there is no such bus.

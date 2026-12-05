@@ -5,8 +5,8 @@
 //
 //   idle:  TRANSMIT_IN low, UART_IO an input. Poll 3 instructions in a loop: TX FIFO non-empty ->
 //          transmit; UART_IO low (a start bit) -> receive one byte.
-//   rx:    8 PIO cycles per bit (clock = 8 x baud). A start bit is seen 0-2 cycles after its edge, so
-//          the first data bit is sampled 11-13 cycles after it (target 12 = 1.5 bits). The stop bit
+//   rx:    16 PIO cycles per bit (clock = 16 x baud). A start bit is seen 0-2 cycles after its edge, so
+//          the first data bit is sampled 23-25 cycles after it (target 24 = 1.5 bits). The stop bit
 //          is checked; a good byte is pushed (right-shifted, so it lands in bits 31:24); a bad one
 //          sets sticky PIO flag 4+sm and waits for the line to go idle.
 //   tx:    TRANSMIT_IN high and UART_IO driven (it already holds high, so the line does not move),
@@ -15,9 +15,9 @@
 //          has more it carries on without leaving TX; when it is empty it releases UART_IO, drops
 //          TRANSMIT_IN and raises PIO flag `sm` -- the "frame has left the wire" event.
 //          Pre-emphasis: the analog front end delays a falling bus edge by about 1.4 us more than a
-//          rising one, which shortens every low pulse. Each bit slot is 8 cycles, and a rising edge
+//          rising one, which shortens every low pulse. Each bit slot is 16 cycles, and a rising edge
 //          (previous bit 0, this bit 1) is held back `adv` cycles inside its slot, so relative to the
-//          rises the falls are `adv` cycles early. `adv` (0..3) is rewritten in the loaded program
+//          rises the falls are `adv` cycles early. `adv` (0..11) is rewritten in the loaded program
 //          from LIMB_TX_SKEW_NS and the baud (tx_adv_apply); 0 = plain UART timing.
 //
 // Pin use of the one state machine: TRANSMIT_IN is its side-set; UART_IO is its out, set, in and jmp
@@ -50,7 +50,8 @@
 #define LIMB_TX_SKEW_NS 0U // how much later than a rise the front end shows a fall, ns; 0 = no pre-emphasis (see tx_adv_apply)
 #endif
 
-#define PIO_CLK_PER_BIT 8U
+#define PIO_CLK_PER_BIT 16U
+#define TX_ADV_MAX 11U // the most a 16-cycle slot can hold a rising edge back (see the program)
 
 typedef struct {
     limb_bus_t bus;
@@ -79,10 +80,10 @@ static unsigned g_adv; // rising-edge hold-back in PIO cycles, as last applied
 static int g_off[2] = { -1, -1 }; // program offset per PIO block, once loaded
 static volatile bool g_drain_queued;
 
-#define PROG_LEN 28U
-#define RX_WRAP_TOP 10U
-#define TX_START 11U
-#define TX_HOLD 16U // the three instructions tx_adv_apply rewrites: TX_HOLD (jmp), TX_HOLD+3 (nop), TX_HOLD+4 (mov pins,y)
+#define PROG_LEN 29U
+#define RX_WRAP_TOP 11U
+#define TX_START 12U
+#define TX_HOLD 17U // the three instructions tx_adv_apply rewrites: TX_HOLD (jmp), TX_HOLD+3 (nop), TX_HOLD+4 (mov pins,y)
 
 static void drain(void);
 
@@ -96,31 +97,32 @@ static int load_program(PIO pio) {
         /* 0  idle    */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(0)),         // y = all ones if TX FIFO empty
         /* 1          */ (uint16_t)(pio_encode_jmp_not_y(TX_START) | SS(0)),            // FIFO has data: transmit
         /* 2          */ (uint16_t)(pio_encode_jmp_pin(0) | SS(0)),                     // line high: keep polling
-        /* 3  rx      */ (uint16_t)(pio_encode_set(pio_x, 7) | DL(9) | SS(0)),          // start bit seen; to mid bit 0
-        /* 4  rx_bit  */ (uint16_t)(pio_encode_in(pio_pins, 1) | SS(0)),
-        /* 5          */ (uint16_t)(pio_encode_jmp_x_dec(4) | DL(6) | SS(0)),           // 8 bits, 8 cycles each
-        /* 6          */ (uint16_t)(pio_encode_jmp_pin(10) | SS(0)),                    // stop bit high?
-        /* 7          */ (uint16_t)(pio_encode_irq_set(true, 4) | SS(0)),               // framing error: sticky flag 4+sm
-        /* 8          */ (uint16_t)(pio_encode_wait_pin(true, 0) | SS(0)),              // ... wait for idle
-        /* 9          */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
-        /* 10 rx_good */ (uint16_t)(pio_encode_push(false, true) | SS(0)),              // wraps to 0
-        /* 11 tx      */ (uint16_t)(pio_encode_set(pio_pindirs, 1) | SS(1)),            // drive UART_IO, TRANSMIT_IN high
-        /* 12 tx_byte */ (uint16_t)(pio_encode_pull(false, true) | SS(1)),
-        /* 13         */ (uint16_t)(pio_encode_set(pio_x, 0) | DL(1) | SS(1)),          // x = previous bit (the start bit, 0); 2 cycles
-        /* 14         */ (uint16_t)(pio_encode_set(pio_pins, 0) | DL(5) | SS(1)),       // start bit: low from cycle 2 of its slot, as every edge below
-        /* 15 tx_bit  */ (uint16_t)(pio_encode_out(pio_y, 1) | SS(1)),                  // y = this bit
-        /* 16 hold    */ (uint16_t)(pio_encode_jmp(TX_HOLD + 1U) | SS(1)),              // adv=0: straight on. adv>0: jmp !x, 19 (previous bit 0: hold)
-        /* 17 now     */ (uint16_t)(pio_encode_mov(pio_pins, pio_y) | DL(2) | SS(1)),  // previous bit 1: the bit appears at cycle 2
-        /* 18         */ (uint16_t)(pio_encode_jmp(TX_HOLD + 5U) | SS(1)),
-        /* 19 late    */ (uint16_t)(pio_encode_nop() | DL(0) | SS(1)),                  // previous bit 0: hold the line low (adv-1 more cycles)
-        /* 20         */ (uint16_t)(pio_encode_mov(pio_pins, pio_y) | DL(2) | SS(1)),   // the bit appears at cycle 2+adv
-        /* 21 tail    */ (uint16_t)(pio_encode_mov(pio_x, pio_y) | SS(1)),              // previous bit = this bit
-        /* 22         */ (uint16_t)(pio_encode_jmp_not_osre(15) | SS(1)),               // 9 (or 10) bits per byte, 8 cycles each
-        /* 23         */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(1)),
-        /* 24         */ (uint16_t)(pio_encode_jmp_not_y(12) | SS(1)),                  // more queued: next byte
-        /* 25         */ (uint16_t)(pio_encode_set(pio_pindirs, 0) | SS(0)),            // release, TRANSMIT_IN low
-        /* 26         */ (uint16_t)(pio_encode_irq_set(true, 0) | SS(0)),               // flag `sm`: frame has left
-        /* 27         */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
+        /* 3  rx      */ (uint16_t)(pio_encode_set(pio_x, 7) | DL(15) | SS(0)),         // start bit seen; to mid bit 0 (with the nop)
+        /* 4          */ (uint16_t)(pio_encode_nop() | DL(5) | SS(0)),
+        /* 5  rx_bit  */ (uint16_t)(pio_encode_in(pio_pins, 1) | SS(0)),
+        /* 6          */ (uint16_t)(pio_encode_jmp_x_dec(5) | DL(14) | SS(0)),          // 8 bits, 16 cycles each
+        /* 7          */ (uint16_t)(pio_encode_jmp_pin(11) | SS(0)),                    // stop bit high?
+        /* 8          */ (uint16_t)(pio_encode_irq_set(true, 4) | SS(0)),               // framing error: sticky flag 4+sm
+        /* 9          */ (uint16_t)(pio_encode_wait_pin(true, 0) | SS(0)),              // ... wait for idle
+        /* 10         */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
+        /* 11 rx_good */ (uint16_t)(pio_encode_push(false, true) | SS(0)),              // wraps to 0
+        /* 12 tx      */ (uint16_t)(pio_encode_set(pio_pindirs, 1) | SS(1)),            // drive UART_IO, TRANSMIT_IN high
+        /* 13 tx_byte */ (uint16_t)(pio_encode_pull(false, true) | SS(1)),
+        /* 14         */ (uint16_t)(pio_encode_set(pio_x, 0) | DL(1) | SS(1)),          // x = previous bit (the start bit, 0); 2 cycles
+        /* 15         */ (uint16_t)(pio_encode_set(pio_pins, 0) | DL(13) | SS(1)),      // start bit: low from cycle 2 of its slot, as every edge below
+        /* 16 tx_bit  */ (uint16_t)(pio_encode_out(pio_y, 1) | SS(1)),                  // y = this bit
+        /* 17 hold    */ (uint16_t)(pio_encode_jmp(TX_HOLD + 1U) | SS(1)),              // adv=0: straight on. adv>0: jmp !x, 20 (previous bit 0: hold)
+        /* 18 now     */ (uint16_t)(pio_encode_mov(pio_pins, pio_y) | DL(10) | SS(1)),  // previous bit 1: the bit appears at cycle 2
+        /* 19         */ (uint16_t)(pio_encode_jmp(TX_HOLD + 5U) | SS(1)),
+        /* 20 late    */ (uint16_t)(pio_encode_nop() | DL(0) | SS(1)),                  // previous bit 0: hold the line low (adv-1 more cycles)
+        /* 21         */ (uint16_t)(pio_encode_mov(pio_pins, pio_y) | DL(10) | SS(1)),  // the bit appears at cycle 2+adv
+        /* 22 tail    */ (uint16_t)(pio_encode_mov(pio_x, pio_y) | SS(1)),              // previous bit = this bit
+        /* 23         */ (uint16_t)(pio_encode_jmp_not_osre(16) | SS(1)),               // 9 (or 10) bits per byte, 16 cycles each
+        /* 24         */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(1)),
+        /* 25         */ (uint16_t)(pio_encode_jmp_not_y(13) | SS(1)),                  // more queued: next byte
+        /* 26         */ (uint16_t)(pio_encode_set(pio_pindirs, 0) | SS(0)),            // release, TRANSMIT_IN low
+        /* 27         */ (uint16_t)(pio_encode_irq_set(true, 0) | SS(0)),               // flag `sm`: frame has left
+        /* 28         */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
     };
 #undef SS
 #undef DL
@@ -130,13 +132,13 @@ static int load_program(PIO pio) {
     return off;
 }
 
-// The rising-edge hold-back, in PIO cycles (8 per bit), for a front end whose falling edge is `skew` later
-// than its rising one: round(skew x 8 x baud), at most 3 (what a bit slot has room for; see the program).
+// The rising-edge hold-back, in PIO cycles (16 per bit), for a front end whose falling edge is `skew` later
+// than its rising one: round(skew x 16 x baud), at most TX_ADV_MAX (what a bit slot has room for; see the program).
 // Rewrites three instructions in every loaded copy of the program. The copy is shared by all buses of a PIO
 // block, so the last set_format's baud wins; the bus baud is one rate, and the loader session runs alone.
 static void tx_adv_apply(uint32_t baud) {
     uint64_t cyc = ((uint64_t)g_skew_ns * PIO_CLK_PER_BIT * baud + 500000000ULL) / 1000000000ULL;
-    unsigned d = cyc > 3U ? 3U : (unsigned)cyc;
+    unsigned d = cyc > TX_ADV_MAX ? TX_ADV_MAX : (unsigned)cyc;
     g_adv = d;
 #define SS(v) pio_encode_sideset(1, (v))
 #define DL(n) pio_encode_delay(n)
@@ -144,11 +146,11 @@ static void tx_adv_apply(uint32_t baud) {
         if (g_off[k] < 0) { continue; }
         PIO pio = k == 0 ? pio0 : pio1;
         uint o = (uint)g_off[k];
-        unsigned kn = d > 0U ? d - 1U : 0U; // late path: nop for 1+kn cycles, then the bit after 1+(2-kn) more
+        unsigned kn = d > 0U ? d - 1U : 0U; // late path: nop for 1+kn cycles, then the bit after 1+(10-kn) more
         pio->instr_mem[o + TX_HOLD] = d == 0U ? (pio_encode_jmp(o + TX_HOLD + 1U) | SS(1))
                                               : (pio_encode_jmp_not_x(o + TX_HOLD + 3U) | SS(1));
         pio->instr_mem[o + TX_HOLD + 3U] = pio_encode_nop() | DL(kn) | SS(1);
-        pio->instr_mem[o + TX_HOLD + 4U] = pio_encode_mov(pio_pins, pio_y) | DL(2U - kn) | SS(1);
+        pio->instr_mem[o + TX_HOLD + 4U] = pio_encode_mov(pio_pins, pio_y) | DL(10U - kn) | SS(1);
     }
 #undef SS
 #undef DL
@@ -368,6 +370,10 @@ bool limb_pio_uart_busy(unsigned n) {
     return n < LIMB_PIO_BUSES && g[n].up && (g[n].busy || g[n].pend != NULL);
 }
 
+uint32_t limb_pio_uart_baud(unsigned n) {
+    return (n < LIMB_PIO_BUSES && g[n].up) ? g[n].baud : 0U;
+}
+
 vector *limb_pio_uart_tx_event(unsigned n) {
     return n < LIMB_PIO_BUSES ? g[n].tx_event : NULL;
 }
@@ -437,7 +443,7 @@ void limb_pio_uart_cli_baud(void) {
 }
 
 // CLI word limb-pio-skew ( ns -- ): bench. The front end's fall-vs-rise delay to pre-compensate, in ns (0 = off);
-// takes effect at the current baud immediately. At 8 PIO cycles per bit the hold-back is 0..3 cycles.
+// takes effect at the current baud immediately. At 16 PIO cycles per bit the hold-back is 0..11 cycles.
 void limb_pio_uart_cli_skew(void) {
     g_skew_ns = (uint32_t)ret();
     uint32_t baud = 0U;
@@ -572,6 +578,7 @@ void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity) { (vo
 void limb_pio_uart_set_rx_hook(unsigned n, void (*hook)(uint8_t)) { (void)n; (void)hook; }
 void limb_pio_uart_send(unsigned n, const uint8_t *buf, size_t len) { (void)n; (void)buf; (void)len; }
 bool limb_pio_uart_busy(unsigned n) { (void)n; return false; }
+uint32_t limb_pio_uart_baud(unsigned n) { (void)n; return 0U; }
 vector *limb_pio_uart_tx_event(unsigned n) { (void)n; return NULL; }
 void limb_pio_uart_cli_status(void) {}
 void limb_pio_uart_cli_test(void) {}

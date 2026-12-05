@@ -525,6 +525,25 @@ receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
   scheme) or the R102/R104 values. The program grew to 29 instructions: on a 6-bus build pio0 holds the limb program
   plus the PDM mic (2); the mic-scope-mirror word (2 more) would no longer fit there.
 
+- **32 PIO cycles per bit (2026-12-05, same as-drawn parts).** The 16-cycle slot's 11-cycle limit was the ceiling, so
+  the slot is now 32 cycles with a hold-back of 0..26 (0.8 bit; more would eat the high pulse). The start bit goes
+  through the normal slot (OSR word = start + data [+ parity] + stop), the receiver samples start + 8 data bits from
+  mid-start-bit, and the slot's instruction words come from `Board/limb_pio_slot.h` (shared with the simulator, which
+  is exact for adv 0..26, 8N1 and 8E1). Program back to 28 instructions. Node pings out of 30:
+
+  | baud | result |
+  |---|---|
+  | 250k | d=20 (2.5 us) 30, d=24 30, d=26 30 |
+  | 275k | d=22 (2.5 us) 14, d=26 (3.0 us) 30 |
+  | 300k | d=24 (2.5 us) 0, d=26 (2.7 us) 30 |
+  | 325k | d=26 (2.5 us) 0 |
+  | 350k | d=26 (2.3 us) 0 |
+
+  Ceiling with the as-drawn parts is now about 300 kbaud, up from 250k (16 cycles) and 175k (8 cycles). It is the 0.8-bit
+  hold-back limit against the ~4 us skew: the link needs the held-back time to be about 2.7 us or more, which is 0.8 bit
+  at 300k and more than a bit above 325k, so no finer or longer slot gets past ~310k. Beyond that needs the R102/R104
+  parts (550k) or a front end that does not skew.
+
 - **Faster comms: what is available for the next spin or turn (noted 2026-12-05).** Measured on the breadboard, all with
   the current two-wire power-and-data bus:
   1. As drawn (R102 100k, R104 4.7k) + PIO hold-back: 175 kbaud clean (user decides the PCB order from this).

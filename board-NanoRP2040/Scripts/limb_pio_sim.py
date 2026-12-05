@@ -4,7 +4,7 @@
 Pulls the instruction table out of limb_pio_uart.c, encodes it with the vendored pio_instructions.h
 (host-compiled against a stub prelude, so the real encoders are used), and runs it in a small PIO
 simulator: receive (random bytes, jittered start edges, +/-1.5% baud error, 2-cycle input
-synchroniser), transmit (8N1 and 8E1, 1/2/4 queued bytes, rising-edge hold-back 0..11 cycles; 16 PIO cycles per bit: every edge
+synchroniser), transmit (8N1 and 8E1, 1/2/4 queued bytes, rising-edge hold-back 0..26 cycles; 32 PIO cycles per bit: every edge
 compared cycle for cycle with the expected waveform, TRANSMIT_IN timing, end-of-frame flag) and the
 turnaround (a reply starting 10 PIO cycles after the release).
 Run: python3 Scripts/limb_pio_sim.py   (needs only a host cc)
@@ -12,38 +12,38 @@ Run: python3 Scripts/limb_pio_sim.py   (needs only a host cc)
 import os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.dirname(HERE)
+ADV_MAX = 26
+SLOT = 15     # first program index of the transmit slot words (LPS_HOLD)
 def build_words():
+    """The program (limb_pio_uart.c's ins[], its slot filled for d=0) and the slot words for every hold-back d, both from
+    the real C: the table is compiled with the vendored pio_instructions.h and limb_pio_slot.h."""
     src = open(os.path.join(BOARD, 'Board', 'limb_pio_uart.c')).read()
     body = re.search(r'uint16_t ins\[PROG_LEN\] = \{(.*?)\n    \};', src, re.S).group(1)
     tmp = tempfile.mkdtemp()
     open(os.path.join(tmp, 'pico.h'), 'w').close()
     open(os.path.join(tmp, 'prelude.h'), 'w').write('#include <stdint.h>\n#include <stdbool.h>\n#include <stdio.h>\n'
         'typedef unsigned uint;\n#define valid_params_if(a,b)\n#define PARAM_ASSERTIONS_ENABLED(x) 0\n')
-    open(os.path.join(tmp, 'd.c'), 'w').write('#include "hardware/pio_instructions.h"\n#define SS(v) pio_encode_sideset(1,(v))\n'
-        '#define DL(n) pio_encode_delay(n)\n#define TX_START 12U\n#define TX_HOLD 17U\nint main(void){ uint16_t ins[] = {' + body +
-        '\n };\n for(unsigned i=0;i<sizeof ins/2;i++) printf("%04x\\n",ins[i]);\n'
-        ' printf("%04x\\n%04x\\n%04x\\n", (unsigned)(pio_encode_jmp_not_x(20)|SS(1)), (unsigned)(pio_encode_nop()|DL(1)|SS(1)), (unsigned)(pio_encode_mov(pio_pins, pio_y)|DL(9)|SS(1)));\n return 0;}\n')
+    open(os.path.join(tmp, 'd.c'), 'w').write('#include "limb_pio_slot.h"\n#define SS(v) pio_encode_sideset(1,(v))\n'
+        '#define DL(n) pio_encode_delay(n)\n#define TX_START 11U\n#define PROG_LEN 28U\nint main(void){ uint16_t ins[] = {' + body +
+        '\n };\n lps_words(0U, 0U, &ins[LPS_HOLD]);\n for(unsigned i=0;i<sizeof ins/2;i++) printf("%04x\\n",ins[i]);\n'
+        ' for(unsigned d=0; d<=LPS_ADV_MAX; d++){ uint16_t w[LPS_WORDS]; lps_words(d,0U,w); for(unsigned i=0;i<LPS_WORDS;i++) printf("%04x\\n",w[i]); }\n return 0;}\n')
     exe = os.path.join(tmp, 'd')
-    subprocess.check_call(['cc', '-w', '-include', os.path.join(tmp, 'prelude.h'), '-I' + tmp,
+    subprocess.check_call(['cc', '-w', '-include', os.path.join(tmp, 'prelude.h'), '-I' + tmp, '-I' + os.path.join(BOARD, 'Board'),
         '-I' + os.path.join(BOARD, 'pico-sdk/rp2_common/hardware_pio/include'), os.path.join(tmp, 'd.c'), '-o', exe])
     allw = [int(x, 16) for x in subprocess.check_output([exe]).split()]
-    return allw[:-3], allw[-3:]
+    n = len(allw) - (ADV_MAX + 1) * 8
+    slots = [allw[n + 8 * d: n + 8 * d + 8] for d in range(ADV_MAX + 1)]
+    return allw[:n], slots
 import random
-WORDS, PATCH_REF = build_words()
-assert len(WORDS) == 29, len(WORDS)
+WORDS, SLOTS = build_words()
+assert len(WORDS) == 28, len(WORDS)
 
 def patched(d):
-    """The program with the rising-edge hold-back set to d cycles: the same three words tx_adv_apply writes."""
+    """The program with the rising-edge hold-back set to d cycles: the slot words limb_pio_slot.h makes."""
     w = list(WORDS)
-    kn = d - 1 if d > 0 else 0
-    w[17] = (0x1000 | 0x20 | 20) if d > 0 else (0x1000 | 18)       # jmp !x,20 / jmp 18, side-set 1
-    w[20] = 0xA042 | ((0x10 | kn) << 8)                              # nop [kn]
-    w[21] = 0xA002 | ((0x10 | (10 - kn)) << 8)                       # mov pins,y [10-kn]
+    w[SLOT:SLOT + 8] = SLOTS[d]
     return w
-# the by-hand encodings above must equal the SDK's (d=2: kn=1, mov pins,y [9])
-_p = patched(2)
-assert (0x1000 | 0x20 | 20, _p[20], _p[21]) == tuple(PATCH_REF), (hex(_p[20]), hex(_p[21]), PATCH_REF)
-WRAP_TOP = 11
+WRAP_TOP = 10
 class SM:
     def __init__(s, thresh=8, sync=2, adv=0):
         s.words=patched(adv)
@@ -110,7 +110,7 @@ class SM:
         if not jumped and s.pc==WRAP_TOP: nxt=0
         s.pc=nxt; s.delay=dly
 
-def wave(bytes_, bit=16, start_off=0, idle=40, ppm=0, parity=False):
+def wave(bytes_, bit=32, start_off=0, idle=40, ppm=0, parity=False):
     out=[1]*start_off
     t=0.0
     for b in bytes_:
@@ -127,7 +127,7 @@ def test_rx(trials=300, choices=(0,0,10000,-10000,15000,-15000)):
         data=[random.randrange(256) for _ in range(6)]
         ppm=random.choice(choices)
         # fractional bit error handled by per-bit rounding drift: build with float accumulation
-        bit=16*(1+ppm*1e-6); out=[1]*random.randrange(10,120); acc=0.0
+        bit=32*(1+ppm*1e-6); out=[1]*random.randrange(20,240); acc=0.0
         def emit(v):
             nonlocal acc
             acc+=bit
@@ -135,8 +135,8 @@ def test_rx(trials=300, choices=(0,0,10000,-10000,15000,-15000)):
         for b in data:
             for v in [0]+[(b>>i)&1 for i in range(8)]+[1]:
                 emit(v)
-            out.extend([1]*random.randrange(0,24))
-        out.extend([1]*120)
+            out.extend([1]*random.randrange(0,48))
+        out.extend([1]*240)
         sm=SM()
         got=[]
         for lvl in out:
@@ -148,17 +148,17 @@ def test_rx(trials=300, choices=(0,0,10000,-10000,15000,-15000)):
 
 def expected_wave(data, nine, adv, t0, length):
     """Cycle-for-cycle wire level: slot k of a byte changes the pin at slot start + 2, held back `adv` cycles
-    on a rise (previous bit 0, this bit 1); a byte starts 16*(bits+1)+3 cycles after the previous one's start slot."""
+    on a rise (previous bit 0, this bit 1); a byte starts 32*(bits+1)+3 cycles after the previous one's start slot."""
     nb = 10 if nine else 9                      # bits after the start bit: data [+ parity] + stop
     exp = [1]*length
     for j, b in enumerate(data):
         bits = [0] + [(b >> i) & 1 for i in range(8)]
         if nine: bits.append(bin(b).count('1') & 1)
         bits.append(1)
-        base = t0 + j*(16*(nb+1)+3)              # cycle of this byte's start fall
+        base = t0 + j*(32*(nb+1)+3)              # cycle of this byte's start fall
         chg = [base]
         for k in range(1, nb+1):
-            chg.append(base - 2 + 16*k + 2 + (adv if bits[k-1] == 0 and bits[k] == 1 else 0))
+            chg.append(base - 2 + 32*k + 2 + (adv if bits[k-1] == 0 and bits[k] == 1 else 0))
         for k in range(nb+1):
             end = chg[k+1] if k < nb else chg[k]    # the stop bit just stays high
             for c in range(chg[k], end): exp[c] = bits[k]
@@ -168,13 +168,13 @@ def test_tx(nine=False, adv=0):
     fails=0
     for n in (1,2,4):
         data=[random.randrange(256) for _ in range(n)]
-        sm=SM(thresh=10 if nine else 9, adv=adv)
+        sm=SM(thresh=11 if nine else 10, adv=adv)
         trace=[]; txin=[]; flagged_at=None
         # preload FIFO (DMA does this in practice): data [+ parity] + stop, as tx_start builds it
         for b in data:
             par=bin(b).count('1')&1
-            sm.txf.append(b|((par<<8)|(1<<9) if nine else 1<<8))
-        for c in range(120+n*210):
+            sm.txf.append((b<<1)|((par<<9)|(1<<10) if nine else 1<<9))
+        for c in range(240+n*420):
             sm.set_ext(1); sm.step()
             d=sm.drive(); trace.append(1 if d is None else d); txin.append(sm.side)
             if sm.flags&1 and flagged_at is None: flagged_at=c
@@ -190,22 +190,22 @@ def test_tx(nine=False, adv=0):
 
 def test_turnaround():
     """TX one byte then immediately a reply byte from the far end, starting 1 bit after our stop ends."""
-    sm=SM(); sm.txf=[0x5a]
+    sm=SM(thresh=10); sm.txf=[(0x5a<<1)|(1<<9)]
     trace=[]; lvl=1; reply=[0xa5]; rt=None
     # run until flag, then inject reply starting 10 cycles after the flag (very fast node)
     out=[]; started=None; i=0
-    for c in range(1200):
-        if started is None and sm.flags&1: started=c+20
+    for c in range(2400):
+        if started is None and sm.flags&1: started=c+40
         if started is not None and c>=started:
             k=c-started; bits=[0]+[(0xa5>>j)&1 for j in range(8)]+[1]
-            ext = bits[k//16] if k//16<len(bits) else 1
+            ext = bits[k//32] if k//32<len(bits) else 1
         else: ext=1
         # the wire: if SM drives, wire is that, else external
         d=sm.drive(); wire=ext if d is None else d
         sm.set_ext(wire); sm.step()
     ok=[(w>>24)&0xff for w in sm.rxf]==[0xa5]
-    print('turnaround: reply 20 cycles after release ->', 'ok' if ok else 'FAIL', [hex((w>>24)&0xff) for w in sm.rxf]); return 0 if ok else 1
+    print('turnaround: reply 40 cycles after release ->', 'ok' if ok else 'FAIL', [hex((w>>24)&0xff) for w in sm.rxf]); return 0 if ok else 1
 
 if __name__=='__main__':
-    f=test_rx()+sum(test_tx(nine,adv) for nine in (False,True) for adv in (0,1,2,3,5,8,11))+test_turnaround()
+    f=test_rx()+sum(test_tx(nine,adv) for nine in (False,True) for adv in (0,1,2,3,5,8,11,16,21,26))+test_turnaround()
     print('FAILS',f); sys.exit(1 if f else 0)

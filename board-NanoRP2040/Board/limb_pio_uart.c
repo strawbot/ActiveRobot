@@ -10,14 +10,19 @@
 //          is checked; a good byte is pushed (right-shifted, so it lands in bits 31:24); a bad one
 //          sets sticky PIO flag 4+sm and waits for the line to go idle.
 //   tx:    TRANSMIT_IN high and UART_IO driven (it already holds high, so the line does not move),
-//          then per byte: start bit, the OSR's bits LSB first (8, or 9 with parity), stop bit. While
-//          the TX FIFO has more it carries on without leaving TX; when it is empty it releases
-//          UART_IO, drops TRANSMIT_IN and raises PIO flag `sm` -- the "frame has left the wire" event.
+//          then per byte: start bit, then the OSR's bits LSB first. The OSR word is built by the CPU:
+//          8 data bits + stop (8N1, 9 bits) or 8 data + parity + stop (8E1, 10 bits). While the TX FIFO
+//          has more it carries on without leaving TX; when it is empty it releases UART_IO, drops
+//          TRANSMIT_IN and raises PIO flag `sm` -- the "frame has left the wire" event.
+//          Pre-emphasis: the analog front end delays a falling bus edge by about 1.4 us more than a
+//          rising one, which shortens every low pulse. Each bit slot is 8 cycles, and a rising edge
+//          (previous bit 0, this bit 1) is held back `adv` cycles inside its slot, so relative to the
+//          rises the falls are `adv` cycles early. `adv` (0..3) is rewritten in the loaded program
+//          from LIMB_TX_SKEW_NS and the baud (tx_adv_apply); 0 = plain UART timing.
 //
 // Pin use of the one state machine: TRANSMIT_IN is its side-set; UART_IO is its out, set, in and jmp
-// pin. Transmit data comes from DMA (8-bit writes to the FIFO replicate the byte across the word, so
-// the OSR's low 8 bits are the byte), receive is drained by the PIO interrupt into a ring that one
-// later() action hands to limb_bus_feed_rx().
+// pin. Transmit data comes from DMA as 16-bit words (see tx_start), receive is drained by the PIO
+// interrupt into a ring that one later() action hands to limb_bus_feed_rx().
 //
 // Half-duplex means the receiver is off while transmitting, so a bus never hears its own frames.
 // Idle (and the stop bit) leave UART_IO high, which keeps limb power latched on per the front end;
@@ -31,6 +36,7 @@
 
 #include "tea.h"
 #include "printers.h"
+#include "cli.h"
 #include "hardware/pio.h"
 #include "hardware/dma.h"
 #include "hardware/irq.h"
@@ -38,7 +44,11 @@
 #include "limb_pio_pins.h"
 
 #define RX_RING 256U // per bus; power of two. Replies are tiny, a drain empties it every action.
-#define EXP_MAX 272U // loader frames (STM_LOADER_BUF 260) expanded to 16-bit words in 8E1 mode
+#define EXP_MAX LIMB_MAINT_FRAME_MAX // the largest frame (limb maintenance chunk); the OSR words it expands to are per bus
+
+#ifndef LIMB_TX_SKEW_NS
+#define LIMB_TX_SKEW_NS 0U // how much later than a rise the front end shows a fall, ns; 0 = no pre-emphasis (see tx_adv_apply)
+#endif
 
 #define PIO_CLK_PER_BIT 8U
 
@@ -58,18 +68,21 @@ typedef struct {
     Event tx_event;            // fires once per frame that has left the wire (the node loader's, apart from the bus's own credit event)
     volatile uint16_t rx_in, rx_out;
     uint8_t rx[RX_RING];
+    uint16_t exp[EXP_MAX];     // the frame being sent, as OSR words (data + parity + stop)
     uint32_t rx_total, rx_drop, tx_frames, tx_drop;
     bool up;
 } lb_t;
 
 static lb_t g[LIMB_PIO_BUSES];
-static uint16_t g_exp[EXP_MAX]; // 8E1 expansion, shared: only the ROM-loader session uses it, one bus at a time
+static uint32_t g_skew_ns = LIMB_TX_SKEW_NS;
+static unsigned g_adv; // rising-edge hold-back in PIO cycles, as last applied
 static int g_off[2] = { -1, -1 }; // program offset per PIO block, once loaded
 static volatile bool g_drain_queued;
 
-#define PROG_LEN 22U
+#define PROG_LEN 28U
 #define RX_WRAP_TOP 10U
 #define TX_START 11U
+#define TX_HOLD 16U // the three instructions tx_adv_apply rewrites: TX_HOLD (jmp), TX_HOLD+3 (nop), TX_HOLD+4 (mov pins,y)
 
 static void drain(void);
 
@@ -93,15 +106,21 @@ static int load_program(PIO pio) {
         /* 10 rx_good */ (uint16_t)(pio_encode_push(false, true) | SS(0)),              // wraps to 0
         /* 11 tx      */ (uint16_t)(pio_encode_set(pio_pindirs, 1) | SS(1)),            // drive UART_IO, TRANSMIT_IN high
         /* 12 tx_byte */ (uint16_t)(pio_encode_pull(false, true) | SS(1)),
-        /* 13         */ (uint16_t)(pio_encode_set(pio_pins, 0) | DL(7) | SS(1)),       // start bit
-        /* 14 tx_bit  */ (uint16_t)(pio_encode_out(pio_pins, 1) | DL(6) | SS(1)),
-        /* 15         */ (uint16_t)(pio_encode_jmp_not_osre(14) | SS(1)),               // 8 (or 9) bits
-        /* 16         */ (uint16_t)(pio_encode_set(pio_pins, 1) | DL(6) | SS(1)),       // stop bit
-        /* 17         */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(1)),
-        /* 18         */ (uint16_t)(pio_encode_jmp_not_y(12) | SS(1)),                  // more queued: next byte
-        /* 19         */ (uint16_t)(pio_encode_set(pio_pindirs, 0) | SS(0)),            // release, TRANSMIT_IN low
-        /* 20         */ (uint16_t)(pio_encode_irq_set(true, 0) | SS(0)),               // flag `sm`: frame has left
-        /* 21         */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
+        /* 13         */ (uint16_t)(pio_encode_set(pio_x, 0) | DL(1) | SS(1)),          // x = previous bit (the start bit, 0); 2 cycles
+        /* 14         */ (uint16_t)(pio_encode_set(pio_pins, 0) | DL(5) | SS(1)),       // start bit: low from cycle 2 of its slot, as every edge below
+        /* 15 tx_bit  */ (uint16_t)(pio_encode_out(pio_y, 1) | SS(1)),                  // y = this bit
+        /* 16 hold    */ (uint16_t)(pio_encode_jmp(TX_HOLD + 1U) | SS(1)),              // adv=0: straight on. adv>0: jmp !x, 19 (previous bit 0: hold)
+        /* 17 now     */ (uint16_t)(pio_encode_mov(pio_pins, pio_y) | DL(2) | SS(1)),  // previous bit 1: the bit appears at cycle 2
+        /* 18         */ (uint16_t)(pio_encode_jmp(TX_HOLD + 5U) | SS(1)),
+        /* 19 late    */ (uint16_t)(pio_encode_nop() | DL(0) | SS(1)),                  // previous bit 0: hold the line low (adv-1 more cycles)
+        /* 20         */ (uint16_t)(pio_encode_mov(pio_pins, pio_y) | DL(2) | SS(1)),   // the bit appears at cycle 2+adv
+        /* 21 tail    */ (uint16_t)(pio_encode_mov(pio_x, pio_y) | SS(1)),              // previous bit = this bit
+        /* 22         */ (uint16_t)(pio_encode_jmp_not_osre(15) | SS(1)),               // 9 (or 10) bits per byte, 8 cycles each
+        /* 23         */ (uint16_t)(pio_encode_mov(pio_y, pio_status) | SS(1)),
+        /* 24         */ (uint16_t)(pio_encode_jmp_not_y(12) | SS(1)),                  // more queued: next byte
+        /* 25         */ (uint16_t)(pio_encode_set(pio_pindirs, 0) | SS(0)),            // release, TRANSMIT_IN low
+        /* 26         */ (uint16_t)(pio_encode_irq_set(true, 0) | SS(0)),               // flag `sm`: frame has left
+        /* 27         */ (uint16_t)(pio_encode_jmp(0) | SS(0)),
     };
 #undef SS
 #undef DL
@@ -111,11 +130,36 @@ static int load_program(PIO pio) {
     return off;
 }
 
+// The rising-edge hold-back, in PIO cycles (8 per bit), for a front end whose falling edge is `skew` later
+// than its rising one: round(skew x 8 x baud), at most 3 (what a bit slot has room for; see the program).
+// Rewrites three instructions in every loaded copy of the program. The copy is shared by all buses of a PIO
+// block, so the last set_format's baud wins; the bus baud is one rate, and the loader session runs alone.
+static void tx_adv_apply(uint32_t baud) {
+    uint64_t cyc = ((uint64_t)g_skew_ns * PIO_CLK_PER_BIT * baud + 500000000ULL) / 1000000000ULL;
+    unsigned d = cyc > 3U ? 3U : (unsigned)cyc;
+    g_adv = d;
+#define SS(v) pio_encode_sideset(1, (v))
+#define DL(n) pio_encode_delay(n)
+    for (int k = 0; k < 2; k++) {
+        if (g_off[k] < 0) { continue; }
+        PIO pio = k == 0 ? pio0 : pio1;
+        uint o = (uint)g_off[k];
+        unsigned kn = d > 0U ? d - 1U : 0U; // late path: nop for 1+kn cycles, then the bit after 1+(2-kn) more
+        pio->instr_mem[o + TX_HOLD] = d == 0U ? (pio_encode_jmp(o + TX_HOLD + 1U) | SS(1))
+                                              : (pio_encode_jmp_not_x(o + TX_HOLD + 3U) | SS(1));
+        pio->instr_mem[o + TX_HOLD + 3U] = pio_encode_nop() | DL(kn) | SS(1);
+        pio->instr_mem[o + TX_HOLD + 4U] = pio_encode_mov(pio_pins, pio_y) | DL(2U - kn) | SS(1);
+    }
+#undef SS
+#undef DL
+}
+
 static void sm_setup(lb_t *p) {
     PIO pio = p->pio;
     uint sm = p->sm;
     uint off = (uint)g_off[pio == pio0 ? 0 : 1];
     pio_sm_set_enabled(pio, sm, false);
+    tx_adv_apply(p->baud);
     pio_sm_config c = pio_get_default_sm_config();
     sm_config_set_wrap(&c, off, off + RX_WRAP_TOP);
     sm_config_set_sideset(&c, 1, false, false);
@@ -125,7 +169,7 @@ static void sm_setup(lb_t *p) {
     sm_config_set_in_pins(&c, p->io);
     sm_config_set_jmp_pin(&c, p->io);
     sm_config_set_mov_status(&c, STATUS_TX_LESSTHAN, 1);
-    sm_config_set_out_shift(&c, true, false, p->even ? 9U : 8U);
+    sm_config_set_out_shift(&c, true, false, p->even ? 10U : 9U); // data [+ parity] + stop
     sm_config_set_in_shift(&c, true, false, 8);
     sm_config_set_clkdiv(&c, (float)clock_get_hz(clk_sys) / (float)(PIO_CLK_PER_BIT * p->baud));
     pio_sm_init(pio, sm, off, &c);
@@ -149,24 +193,22 @@ static void tx_start(lb_t *p, const uint8_t *buf, size_t len) {
     channel_config_set_write_increment(&c, false);
     channel_config_set_read_increment(&c, true);
     channel_config_set_dreq(&c, pio_get_dreq(p->pio, p->sm, true));
-    const void *src = buf;
-    if (p->even) {
-        if (len > EXP_MAX) { len = EXP_MAX; p->tx_drop++; }
-        for (size_t i = 0; i < len; i++) {
-            uint8_t d = buf[i];
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
+    if (len > EXP_MAX) { len = EXP_MAX; p->tx_drop++; }
+    for (size_t i = 0; i < len; i++) { // one OSR word per byte: the PIO sends start, then these bits, LSB first
+        uint8_t d = buf[i];
+        if (p->even) {
             uint8_t par = d;
             par ^= (uint8_t)(par >> 4);
             par ^= (uint8_t)(par >> 2);
             par ^= (uint8_t)(par >> 1);
-            g_exp[i] = (uint16_t)(d | ((par & 1U) << 8)); // even parity: the bit that makes the ones even
+            p->exp[i] = (uint16_t)(d | ((par & 1U) << 8) | (1U << 9)); // even parity: the bit that makes the ones even; stop
+        } else {
+            p->exp[i] = (uint16_t)(d | (1U << 8)); // stop
         }
-        channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
-        src = g_exp;
-    } else {
-        channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
     }
     p->tx_frames++;
-    dma_channel_configure((uint)p->dma, &c, &p->pio->txf[p->sm], src, (uint)len, true);
+    dma_channel_configure((uint)p->dma, &c, &p->pio->txf[p->sm], p->exp, (uint)len, true);
 }
 
 static void bus_send(lb_t *p, const uint8_t *buf, size_t len) {
@@ -366,6 +408,8 @@ void limb_pio_uart_cli_status(void) {
         printDec0(p->baud);
         print(p->even ? " 8E1" : " 8N1");
         print(p->busy ? " TX" : " idle");
+        print(" adv=");
+        printDec0(g_adv);
         print(" rx=");
         printDec0(p->rx_total);
         print(" ringdrop=");
@@ -382,6 +426,45 @@ void limb_pio_uart_cli_status(void) {
         p->pio->fdebug = 1u << p->sm; // sticky flags: report since the last status
         p->pio->irq = 1u << (4U + p->sm);
     }
+}
+
+// CLI word limb-pio-baud ( n -- ): bench. Every bus to n baud, 8N1 (restarts their state machines).
+// The node must be set to the same rate (its own limb-baud word) and rebooted between rates.
+void limb_pio_uart_cli_baud(void) {
+    uint32_t b = (uint32_t)ret();
+    if (b < 1000U || b > 2000000U) { print("limb-pio-baud: 1000..2000000\n"); return; }
+    for (unsigned i = 0; i < LIMB_PIO_BUSES; i++) { limb_pio_uart_set_format(i, b, false); }
+}
+
+// CLI word limb-pio-skew ( ns -- ): bench. The front end's fall-vs-rise delay to pre-compensate, in ns (0 = off);
+// takes effect at the current baud immediately. At 8 PIO cycles per bit the hold-back is 0..3 cycles.
+void limb_pio_uart_cli_skew(void) {
+    g_skew_ns = (uint32_t)ret();
+    uint32_t baud = 0U;
+    for (unsigned i = 0; i < LIMB_PIO_BUSES && baud == 0U; i++) { if (g[i].up) { baud = g[i].baud; } }
+    if (baud != 0U) { tx_adv_apply(baud); }
+    print("limb-pio-skew: ");
+    printDec0(g_skew_ns);
+    print(" ns = ");
+    printDec0(g_adv);
+    print(" cycles held back at ");
+    printDec0(baud);
+    print(" baud\n");
+}
+
+// CLI word limb-pio-drive ( n -- ): bench. UART_IO pad drive strength on every bus: 0=2 mA, 1=4 mA (reset default), 2=8 mA, 3=12 mA.
+void limb_pio_uart_cli_drive(void) {
+    uint32_t n = (uint32_t)ret();
+    if (n > 3U) { print("limb-pio-drive: 0..3 (2/4/8/12 mA)\n"); return; }
+    for (unsigned i = 0; i < LIMB_PIO_BUSES; i++) {
+        if (g[i].up) { gpio_set_drive_strength(g[i].io, (enum gpio_drive_strength)n); }
+    }
+}
+
+// CLI word limb-pio-tx55: bench, for a scope. Eight 0x55 bytes (a clean 1-0-1-0 pattern, 20 edges) on bus 0.
+void limb_pio_uart_cli_tx55(void) {
+    static const uint8_t pat[8] = { 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55 };
+    limb_pio_uart_send(0, pat, sizeof pat);
 }
 
 // ── bench test: bus 0 and bus 1 UART_IO jumpered together ───────────────────────────────────────
@@ -492,5 +575,9 @@ bool limb_pio_uart_busy(unsigned n) { (void)n; return false; }
 vector *limb_pio_uart_tx_event(unsigned n) { (void)n; return NULL; }
 void limb_pio_uart_cli_status(void) {}
 void limb_pio_uart_cli_test(void) {}
+void limb_pio_uart_cli_baud(void) {}
+void limb_pio_uart_cli_tx55(void) {}
+void limb_pio_uart_cli_drive(void) {}
+void limb_pio_uart_cli_skew(void) {}
 
 #endif

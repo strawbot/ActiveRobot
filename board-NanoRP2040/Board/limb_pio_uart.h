@@ -41,7 +41,8 @@ void limb_pio_uart_set_format(unsigned n, uint32_t baud, bool even_parity);
 void limb_pio_uart_set_rx_hook(unsigned n, void (*hook)(uint8_t));
 
 // Queue a frame on bus n directly (what limb_bus's send hook does), for the node loader, which sends
-// bytes that are not limb_bus frames. The buffer must stay valid until the frame has left the wire.
+// bytes that are not limb_bus frames. The buffer is copied when the frame starts: it must stay valid until
+// then (at most until the frame ahead of it has left the wire).
 void limb_pio_uart_send(unsigned n, const uint8_t *buf, size_t len);
 
 // True while bus n has a frame on the wire or queued behind it.
@@ -58,5 +59,18 @@ void limb_pio_uart_cli_status(void);
 // CLI word limb-pio-test: bench loopback with UART_IO of bus 0 jumpered to bus 1 (8N1 at 100k, 250k,
 // 1M, both directions, back-to-back frames). Prints one PASS/FAIL line per case.
 void limb_pio_uart_cli_test(void);
+
+// CLI word limb-pio-baud ( n -- ): bench, set every bus to n baud (8N1). Pair it with the node's limb-baud.
+void limb_pio_uart_cli_baud(void);
+
+// CLI word limb-pio-tx55: bench, send eight 0x55 bytes on bus 0 (a regular edge pattern for a scope).
+void limb_pio_uart_cli_tx55(void);
+
+// CLI word limb-pio-drive ( n -- ): bench, UART_IO pad drive strength 0..3 = 2/4/8/12 mA.
+void limb_pio_uart_cli_drive(void);
+
+// CLI word limb-pio-skew ( ns -- ): bench, pre-compensate a front end whose falling edge is ns later than its rising
+// one by holding rising edges back in the transmitter (0 = off). Compile-time default: LIMB_TX_SKEW_NS.
+void limb_pio_uart_cli_skew(void);
 
 #endif // BOARD_LIMB_PIO_UART_H

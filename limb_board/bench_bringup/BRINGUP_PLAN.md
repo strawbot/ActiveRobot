@@ -412,6 +412,28 @@ receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
   and the first loader byte never left. Fix: in 8E1 (replies not read) the PIO's input is forced high with
   `gpio_set_inover(io, GPIO_OVERRIDE_HIGH)`, so the receiver never starts.
 
+- **Faster bus (2026-12-05): R102 = 4.7 kΩ, R104 (bleed) = 2.2 kΩ, then transmit pre-emphasis in the RP2040 PIO.** RP2040
+  controller, node rebooted between rates, `limb-pio-baud` + node `limb-baud`:
+  - With the two resistor changes alone the forward path was clean to **250 kbaud** (30/30, 200/200 pings), marginal
+    at 300k (21-28/30) and dead from 350k. UART_IO pad drive 4 mA vs 12 mA made no difference (`limb-pio-drive`).
+  - Scope (300 kbaud, 3.3 us bit): the bus starts to fall about 0.9 us after UART_IO falls and crosses 10 V at about
+    1.5 us, then settles near 1 V; a rise follows UART_IO in about 0.1 us. A low pulse reaches the node about 1.4 us
+    short. The node times its samples from the (late) start-bit fall while the rises are not late, so its sample point
+    sits about 0.4 bit late: it fails once that residual skew passes roughly 0.41 bit.
+  - **Pre-emphasis:** the PIO transmitter holds each rising edge back `adv` cycles inside its 8-cycle bit slot (so falls
+    are `adv` cycles early relative to rises; no timing drift). `adv` = round(skew x 8 x baud), 0..3, from
+    `LIMB_TX_SKEW_NS` (env `strawbot_frontend`: 1400) or the run-time word `limb-pio-skew ( ns -- )`. The OSR word is
+    now built per byte by the CPU (data [+ parity] + stop; per-bus buffer sized for a maintenance chunk).
+  - Result with 1400 ns: **clean to 550 kbaud** (30/30; 500k 500/500, 550k 300/300, 0 bad frames), 575k 6/30, 600k and
+    up 0/30 (the node hears about 10% of the pings, so it is the forward path). The cap fits the residual-skew rule:
+    3 cycles is 0.375 bit, and 1.4 us minus that over one bit crosses 0.41 bit at about 560 kbaud. More hold-back
+    (up to about 5 cycles) would need a tighter slot and might reach about 700 kbaud; 1 Mbaud would need the falls
+    advanced by more than a bit and the bus swing (about 0.6 us slew) does not fit in 1 us.
+  - Simulator: `board-NanoRP2040/Scripts/limb_pio_sim.py` compares every edge of the transmit waveform, cycle for
+    cycle, for adv 0-3 in 8N1 and 8E1. The two-stage loader still passes (2/2) with the new program.
+  - The UART_IO high level sags from about 3.3 V to 2.7 V roughly 1 us after each rise, probably the comparator
+    (still live on the breadboard) pulling against the driven pin; the PCB can park it with its threshold control.
+
 **Over the analog bus (older note, kept for the reply path):** the ROM loader's TX (PA9) is not inverted, and the node's Q1 sink inverts
 the line. In loader mode PA9 idles high, which turns Q1 on (about 9 mA standing) and puts D12 low at idle with
 active-high data, which the Nano's SCI cannot receive (SCMR.SINV inverts only the data bits, not the start/stop

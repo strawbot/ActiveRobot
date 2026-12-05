@@ -27,6 +27,7 @@ Words // limb bus (Robot/io/limb_bus over Board/limb_pio_uart.c); buses exist on
 	limb-pio-skew	limb_pio_uart_cli_skew	// ( ns -- ) bench: pre-compensate a front end whose falling edge is ns later than its rising one (hold rising edges back 0..3 PIO cycles); 0 = off
 	limb-pio-drive	limb_pio_uart_cli_drive	// ( n -- ) bench: UART_IO pad drive strength on every bus, 0..3 = 2/4/8/12 mA (reset default 1 = 4 mA)
 	ldr-bus			limb_loader_cli_bus		// ( n -- ) which limb bus the ldr-* words load through (default 0)
+	ldr-bus-baud	limb_loader_cli_bus_baud	// ( n -- ) bench: stage 2's rate for ldr2-go (default the bus baud); the node's RAM mini-loader image must be built for the same rate
 	ldr-go			node_loader_cli_go		// send the embedded node image to a node sitting in its STM32 ROM loader (put it there with the node's `loader` word): blind, paced, 8E1, ends with the option-byte commit; the bus returns to 8N1 afterwards
 	ldr2-go			node_loader_cli_go2		// two-stage load of a node in its ROM loader: stage 1 blind (RAM mini-loader), stage 2 acknowledged frames with CRC at the bus baud, then the node boots the app
 	ldr-commit		node_loader_cli_commit	// sync + only the option-byte write (nSWBOOT0=0/nBOOT0=1) to a node whose loader already holds a good image; the retry for a failed final step

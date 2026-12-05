@@ -10,4 +10,8 @@ void limb_loader_init(void);
 // CLI word ldr-bus ( n -- ): which limb bus the ldr-* words load through (default 0).
 void limb_loader_cli_bus(void);
 
+// CLI word ldr-bus-baud ( n -- ): bench, stage 2's rate (the bus is left at it after stage 1). The RAM mini-loader
+// image must be built for the same rate (board-NucleoG431/ramload: make STUB_BAUD=n).
+void limb_loader_cli_bus_baud(void);
+
 #endif // BOARD_LIMB_LOADER_H

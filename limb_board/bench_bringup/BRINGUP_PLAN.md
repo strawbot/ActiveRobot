@@ -434,6 +434,21 @@ receiver off (`limb_uart_loader_begin/send/end`). Replies are never read.
   - The UART_IO high level sags from about 3.3 V to 2.7 V roughly 1 us after each rise, probably the comparator
     (still live on the breadboard) pulling against the driven pin; the PCB can park it with its threshold control.
 
+- **Factory bring-up at 500 kbaud (2026-12-05, experiment): a full node update takes 5.2 s instead of 9.1 s.** RP2040
+  controller on the breadboard front end (R102 4.7 kΩ, bleed 2.2 kΩ, pre-emphasis 1400 ns), node in its ROM loader
+  (`loader` word), `ldr2-go` with stage 2 at 500 kbaud: stage 1 1.3 s (ROM loader, fixed at 19200) + stage 2 3.9 s
+  (43268 bytes, every image CRC32-checked, 2 retries, node booted the app) vs 1.3 s + 7.8 s at 100 kbaud. The speedup is
+  only 2x for a 5x faster link: the wire time is about 0.9 s of the 3.9 s, the rest is per-frame acknowledgement and
+  flash erase/program time (split not measured). How it was run: RAM mini-loader built for the rate
+  (`make STUB_BAUD=500000 OUT=ramload_500k` in `board-NucleoG431/ramload`), `Board/node_image.h` made with it,
+  `500000 ldr-bus-baud` on the controller (bench word), node app left at its 100 kbaud build (so the 500 kbaud ping
+  after the load timed out and the 100 kbaud one passed). Not done: a node app built for 500 kbaud.
+  **Why it matters beyond loading:** this is the first data point for the information-exchange protocol. The link is
+  now 5x faster than the 100 kbaud the frame formats (`limb_bus.h`: 7-byte frames, 4-byte payloads) were sized for. If
+  more can be sent in less time, the protocol can carry different information (more state per cycle, bulk streams,
+  bigger maintenance chunks) rather than the same frames faster; the per-frame overhead and the acknowledgement
+  round trip, not the baud, are what the 2x loader result says to look at first.
+
 **Over the analog bus (older note, kept for the reply path):** the ROM loader's TX (PA9) is not inverted, and the node's Q1 sink inverts
 the line. In loader mode PA9 idles high, which turns Q1 on (about 9 mA standing) and puts D12 low at idle with
 active-high data, which the Nano's SCI cannot receive (SCMR.SINV inverts only the data bits, not the start/stop

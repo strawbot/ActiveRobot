@@ -34,6 +34,7 @@ static const node_loader_image_t image = {
 
 static unsigned g_bus;
 static uint32_t g_loader_baud = LIMB_LOADER_BAUD;
+static uint32_t g_bus_baud = LIMB_UART_BAUD; // stage 2 and afterwards; the RAM mini-loader image must be built for the same rate
 
 static bool loader_begin(void) {
     if (limb_pio_uart_busy(g_bus)) { return false; }
@@ -42,7 +43,7 @@ static bool loader_begin(void) {
 }
 
 static void loader_end(void) {
-    limb_pio_uart_set_format(g_bus, LIMB_UART_BAUD, false);
+    limb_pio_uart_set_format(g_bus, g_bus_baud, false);
 }
 
 static void loader_set_baud(uint32_t baud) { g_loader_baud = baud; }
@@ -67,6 +68,14 @@ void limb_loader_init(void) {
 #endif
 }
 
+// ldr-bus-baud ( n -- ): bench. The rate the bus is left at after stage 1, i.e. stage 2's rate. The RAM mini-loader
+// (board-NucleoG431/ramload, make STUB_BAUD=n) has its rate compiled in: it must match.
+void limb_loader_cli_bus_baud(void) {
+    uint32_t b = (uint32_t)ret();
+    if (b < 1000U || b > 2000000U) { print("ldr-bus-baud: 1000..2000000\n"); return; }
+    g_bus_baud = b;
+}
+
 void limb_loader_cli_bus(void) {
     unsigned n = (unsigned)ret();
     if (limb_pio_uart_bus(n) == NULL) { print("ldr-bus: no such bus\n"); return; }
@@ -79,5 +88,6 @@ void limb_loader_cli_bus(void) {
 
 void limb_loader_init(void) {}
 void limb_loader_cli_bus(void) { (void)ret(); }
+void limb_loader_cli_bus_baud(void) { (void)ret(); }
 
 #endif

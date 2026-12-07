@@ -15,7 +15,7 @@
 @font-face { font-family:'JetBrains Mono'; font-style:normal; font-weight:600; font-display:swap; src:url('media/fonts/jetbrains-mono-latin-600-normal.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
   html, body { margin:0; height:100%; background:#050807; overflow:hidden; }
   body { font-family:'IBM Plex Sans', Arial, sans-serif; color:#14201e; }
-  #viewport { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #viewport { position:fixed; inset:0; }
   #stage { position:absolute; width:1920px; height:1080px; left:50%; top:50%; transform-origin:0 0; }
   .slide { position:absolute !important; inset:0; width:1920px; height:1080px; box-sizing:border-box;
            overflow:hidden; opacity:0; visibility:hidden; transition:opacity .35s ease, visibility 0s linear .35s; }
@@ -42,8 +42,7 @@
          background:rgba(10,16,15,.78); color:#f2f0e9; border-radius:999px; padding:6px 8px;
          font:14px/1 'JetBrains Mono', monospace; opacity:0; transition:opacity .3s; z-index:10; }
   body:hover #bar, #bar:focus-within, body.touch #bar { opacity:1; }
-  #bar button { background:none; border:0; color:inherit; font:inherit; font-size:18px; padding:6px 10px;
-                cursor:pointer; border-radius:999px; }
+  #bar button { background:none; border:0; color:inherit; font:inherit; font-size:18px; padding:6px 10px; cursor:pointer; border-radius:999px; }
   #bar button:hover, #bar button:focus-visible { background:rgba(255,255,255,.14); outline:none; }
   #count { min-width:64px; text-align:center; }
 </style>
@@ -565,7 +564,7 @@
   <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">22</p>
   
 </section>
-<section class="slide" id="fwupdate" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#0a100f">
+<section class="slide" id="fwupdate" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#5a6560">
   <div style="display:flex; flex-direction:column; gap:16px">
     <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Step 11 · Firmware update over the bus</p>
     <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Reflashing a node takes about half a second</h2>
@@ -807,25 +806,540 @@
 
 <a class="live" target="_blank" rel="noopener" href="../gait-lab/" style="position:absolute; top:120px; right:128px; padding:14px 28px; background:#0B7A62; color:#F2F0E9; border-radius:999px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; font-weight:600; text-decoration:none">Try the Gait Lab &#8599;</a>
 </section>
-<section class="slide" id="next" data-transition="fade" style="background:#0A100F;color:#F2F0E9;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:56px">
-<div style="display:flex;flex-direction:column;gap:16px">
-<p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:24px;letter-spacing:4px;text-transform:uppercase;color:#1FC8A0">What comes next</p>
-<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#F2F0E9">From one bench node to a walking limb</h2>
-</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:40px 72px">
-<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">01</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Add the digital comparator stage on the controller for the upstream link</p></div>
-<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">02</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Finish Stage 2: measure the real upstream baud rate and timing constants</p></div>
-<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">03</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Fix the bus voltage, which several circuits still depend on</p></div>
-<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">04</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Get a second node on the bench and run discovery (Stage 4)</p></div>
-<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">05</p><p style="font-size:30px;line-height:1.4;color:#D8E4E0">Build the independent watchdog that kills drive on a lost heartbeat</p></div>
-<div style="display:flex;flex-direction:row;gap:28px"><p style="font-family:'JetBrains Mono', 'Courier New', monospace;font-size:32px;color:#D9A030">06</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif;font-size:30px;line-height:1.4;color:#D8E4E0">Fabricate sma_node and limb_controller and drive real muscle wires on the bus</p></div>
-</div>
-<p style="position:absolute;left:128px;bottom:64px;width:1300px;font-size:24px;color:#8FA8A2">Source: protocol §9 open items; BRINGUP_PLAN.md; Strawbot v2 list</p>
-<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;text-align:right;color:#8FA8A2">31</p>
-
+<section class="slide" id="recent" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#d9a030">Since the last update · 21 Nov – 7 Dec</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Two weeks of progress, in eight steps</h2>
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; grid-template-rows:1fr 1fr; gap:24px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">01 · LIMB NODE</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">Program blank boards straight from the factory</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">02 · LIMB NODE</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">Two-stage boot loader: hardware, speed, integrity</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#1fc8a0; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f">03 · LIMB BUS</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#0a100f">Self-tuning edge timing: 3× the baud rate</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">04 · BODY</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">Touch-tone recognition on the body controller</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">05 · BODY</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">Infrastructure for voice recognition and control</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">06 · BODY</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">LED signalling of the robot’s state</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be">07 · MOBILITY</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">An RC car as an alternate mobility platform</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:36px 36px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be">08 · MOBILITY</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:34px; line-height:1.3; color:#f2f0e9">A new carrier PCB for the RC car</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: ActiveRobot git log and bench notes, 21 Nov – 7 Dec 2026</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">31</p>
+  
+</section>
+<section class="slide" id="blankload" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Limb node · Factory programming</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Blank boards program themselves over the bus</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:88px; align-items:center">
+    <div style="width:560px; display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:180px; font-weight:600; line-height:1; letter-spacing:-6px; color:#0b7a62">13/13</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#2a3532">bench loads passed over the limb bus: 3 from verified-blank flash, 10 with no SWD probe at all.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:20px; flex:1">
+      <div style="display:flex; flex-direction:row; gap:24px; align-items:flex-start; padding:20px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; color:#0b7a62">1</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.35; color:#2a3532">A new G431 arrives with empty flash; its BOOT0 pin held high once starts the ROM loader built into the chip</p>
+      </div>
+      <div style="display:flex; flex-direction:row; gap:24px; align-items:flex-start; padding:20px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; color:#0b7a62">2</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.35; color:#2a3532">The Nano R4 limb controller talks to that loader on USART1, the same pins as the limb bus</p>
+      </div>
+      <div style="display:flex; flex-direction:row; gap:24px; align-items:flex-start; padding:20px 28px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; color:#0b7a62">3</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.35; color:#2a3532">Erase, write the boot stub and app, then set the option bytes so the chip resets into the app</p>
+      </div>
+      <div style="display:flex; flex-direction:row; gap:24px; align-items:flex-start; padding:20px 28px; background:#dcefe8; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; color:#0b7a62">4</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.35; color:#14201e">Later updates need no pin at all: the app’s <b>loader</b> word hands the chip back to the ROM loader</p>
+      </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: BRINGUP_PLAN.md, G431 ROM bootloader (3–4 Dec); AN2606, AN3155</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">32</p>
+  
+</section>
+<section class="slide" id="twostage" data-transition="fade" style="display:flex; flex-direction:column; gap:44px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Limb node · Two-stage boot loader</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">A tiny RAM loader makes it 4½× faster and checked</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:20px; align-items:stretch">
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1; padding:24px 28px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">STAGE 1 · ROM LOADER, BLIND</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#d8e4e0">At 19200 baud, write a 1308-byte mini-loader into RAM and jump to it. No replies needed.</p>
+    </div>
+    <x-shape kind="arrow-right" style="width:56px; height:32px; align-self:center; background:#5a6b67"></x-shape>
+    <div style="display:flex; flex-direction:column; gap:10px; flex:1; padding:24px 28px; background:#141c1a; border:2px solid #1fc8a0; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">STAGE 2 · OUR RAM LOADER</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#d8e4e0">At 100 kbaud: PING, ERASE, WRITE, CRC32, BOOT, each framed, acknowledged and retried.</p>
+    </div>
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px">
+    <div style="display:flex; flex-direction:column; gap:12px; padding:0 0 0 28px; border-left:6px solid #a9c4be">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#f2f0e9">Hardware</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">Nothing extra on the node: it uses the loader already in the chip’s ROM and the two bus wires.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px; padding:0 0 0 28px; border-left:6px solid #d9a030">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#f2f0e9">Speed</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">A full 43 KB image in about 8 s, down from 36 s for the blind ROM-only load.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px; padding:0 0 0 28px; border-left:6px solid #1fc8a0">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#f2f0e9">Integrity</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">CRC-16 on every frame and CRC32 on the whole image: a lost frame is resent, never silently kept.</p>
+    </div>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; flex-direction:row; gap:24px; align-items:center">
+      <p style="width:220px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be">Blind · 36 s</p>
+      <div style="width:1200px; height:28px; background:#5a6b67; border-radius:6px"></div>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:24px; align-items:center">
+      <p style="width:220px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">Two-stage · 8 s</p>
+      <div style="width:267px; height:28px; background:#1fc8a0; border-radius:6px"></div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: commit d316731 (4 Dec); BRINGUP_PLAN.md, two-stage loader</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">33</p>
+  
+</section>
+<section class="slide" id="limbedge" data-transition="fade" style="display:flex; flex-direction:column; gap:32px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Limb Bus learning · 1 of 5</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">The bus rises fast but falls late</h2>
+  </div>
+  <img src="media/b42bb8cf5f91347a7ccb616923f17a71.png" alt="Scope capture at 100 kbaud sending 0 1 0 1 0: the red bus voltage rises to 20 V within about 0.1 microseconds of the transmit edge, but falls about 4 microseconds after the transmit pin goes low; measured high width 13.93 microseconds in a 20 microsecond period, 69.66 percent duty. The yellow load current follows the bus." style="width:1664px; height:500px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+  <div style="display:flex; flex-direction:row; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #0b7a62">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">RISING EDGE</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Follows the transmit pin within about 0.1 µs.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #b07a1a">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#b07a1a">FALLING EDGE</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Lands about 4 µs late: a 10 µs bit stays high for 13.9 µs.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #14201e">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#14201e">RESULT</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A 50 % square wave arrives at 70 %. The asymmetry caps the baud rate.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Bench capture, 7 Dec: 0 1 0 1 0 at 100 kbaud</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">34</p>
+  
+</section>
+<section class="slide" id="limb300" data-transition="fade" style="display:flex; flex-direction:column; gap:32px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Limb Bus learning · 2 of 5</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">At 300 kbaud nothing gets through</h2>
+  </div>
+  <img src="media/9b86b1599f8e4ab68143d5cfbd61fa6e.png" alt="Scope capture at 300 kbaud with no adjustment: the transmit pin toggles every 3.33 microseconds but the red bus voltage only sags from 20 V to about 17 V before rising again; the yellow load current barely changes. The bus never goes low." style="width:1664px; height:520px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+  <div style="display:flex; flex-direction:row; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #14201e">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#14201e">BIT TIME</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">3.33 µs, shorter than the 4 µs falling-edge delay.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #b07a1a">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#b07a1a">ON THE BUS</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">The voltage only sags from 20 V to about 17 V before the next rise.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #b07a1a">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#b07a1a">RESULT</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">No low level ever reaches the node. Every bit reads as a 1.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Bench capture, 7 Dec: 0 1 0 1 0 at 300 kbaud, no adjustment</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">35</p>
+  
+</section>
+<section class="slide" id="limbsample" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Limb Bus learning · 3 of 5</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Why a late edge can still be read</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:72px">
+    <div style="display:flex; flex-direction:column; gap:12px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be">A 1 THEN A 0, 4 SAMPLES PER BIT</p>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">reads 1 1 ✗</p></div>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">reads 1 1 ✗</p></div>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">reads 1 0 ✓</p></div>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">reads 1 0 ✓ ideal</p></div>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">reads 1 0 ✓</p></div>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">reads 1 0 ✓</p></div>
+      <div style="display:flex; flex-direction:row; gap:4px; align-items:center"><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#0a100f; background:#1fc8a0; border:1px solid #3a4a46; border-radius:4px">1</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; margin-left:14px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:40px; height:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:40px; text-align:center; color:#a9c4be; background:#141c1a; border:1px solid #3a4a46; border-radius:4px">0</p><p style="width:300px; margin-left:24px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">reads 0 0 ✗</p></div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:28px; flex:1">
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#f2f0e9">Majority vote</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">A UART samples each bit 8 or 16 times, timed from the start bit, and votes. That rejects glitches, and also lets an edge move and still read right.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#f2f0e9">Two allowances</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">The receiver tolerates a falling edge that is somewhat late; the transmitter can still send a valid bit with an edge that is somewhat early.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; color:#1fc8a0">Headroom</h3>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#d8e4e0">The space between the two is room to shift the edge and raise the baud rate, with or without a circuit change.</p>
+      </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">UART receiver majority sampling; Limb Bus bench notes, 7 Dec</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">36</p>
+  
+</section>
+<section class="slide" id="limb300fix" data-transition="fade" style="display:flex; flex-direction:column; gap:32px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Limb Bus learning · 4 of 5</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Move the falling edge early, and 300 kbaud works</h2>
+  </div>
+  <img src="media/00802eb50bff6551c951e856c5bd2c02.png" alt="Scope capture at 300 kbaud with the falling edge adjusted: the transmit pin now goes low shortly after it rises, well before the end of the bit; the red bus voltage rises to 20 V, holds, then falls fully to near 0 V, with a measured high width of 4.55 microseconds in a 6.665 microsecond period. The yellow load current follows." style="width:1664px; height:520px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px; object-fit:contain">
+  <div style="display:flex; flex-direction:row; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #0b7a62">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">TRANSMIT</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">The pin drops early, ahead of the bit boundary, to cover the bus delay.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #0b7a62">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0b7a62">ON THE BUS</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A full swing from 20 V to near 0 V; high for 4.55 µs of a 6.67 µs cycle.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #14201e">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#14201e">RESULT</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Three times the baud rate with no change to the circuit.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Bench capture, 7 Dec: 0 1 0 1 0 at 300 kbaud, falling edge adjusted</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">37</p>
+  
+</section>
+<section class="slide" id="limbadapt" data-transition="fade" style="display:flex; flex-direction:column; gap:72px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">Limb Bus learning · 5 of 5</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">The bus tunes its own timing</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:14px; align-items:stretch">
+      <div style="display:flex; flex-direction:column; gap:12px; flex:1; padding:36px 30px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">1 · SEND</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.35; color:#f2f0e9">Transmit a known pattern on the bus</p>
+      </div>
+      <x-shape kind="arrow-right" style="width:44px; height:26px; align-self:center; background:#5a6b67"></x-shape>
+      <div style="display:flex; flex-direction:column; gap:12px; flex:1; padding:36px 30px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">2 · SENSE</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.35; color:#f2f0e9">The ADC watches the bus voltage</p>
+      </div>
+      <x-shape kind="arrow-right" style="width:44px; height:26px; align-self:center; background:#5a6b67"></x-shape>
+      <div style="display:flex; flex-direction:column; gap:12px; flex:1; padding:36px 30px; background:#141c1a; border:2px solid #3a4a46; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">3 · MEASURE</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.35; color:#f2f0e9">Find where the falling edge really lands</p>
+      </div>
+      <x-shape kind="arrow-right" style="width:44px; height:26px; align-self:center; background:#5a6b67"></x-shape>
+      <div style="display:flex; flex-direction:column; gap:12px; flex:1; padding:36px 30px; background:#1fc8a0; border-radius:14px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f">4 · ADJUST</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.35; color:#0a100f">Move the transmit falling edge earlier by that much</p>
+      </div>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #1fc8a0">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">ADAPTS</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#a9c4be">Different loads, wire lengths and limbs each get their own edge timing, so every bus runs as fast as it can.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #d9a030">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">REUSABLE</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#a9c4be">Change the circuit and the same routine finds the best baud rate for the new one.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex:1; padding:0 0 0 24px; border-left:6px solid #a9c4be">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be">LIMIT</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#a9c4be">The ADC samples every 2 µs, which sets the resolution of the edge measurement.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Limb Bus bench notes, 7 Dec</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">38</p>
+  
+</section>
+<section class="slide" id="dtmf" data-transition="fade" style="display:flex; flex-direction:column; gap:44px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#7a5410">Body controller · Hearing</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">The body controller hears touch tones</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:14px; align-items:center">
+    <div style="display:flex; flex-direction:column; gap:6px; flex:1; padding:20px 22px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">MIC</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">PDM bitstream, 1.28 MHz</p>
+    </div>
+    <x-shape kind="arrow-right" style="width:40px; height:24px; background:#a9b3ae"></x-shape>
+    <div style="display:flex; flex-direction:column; gap:6px; flex:1; padding:20px 22px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">CIC</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">3rd-order decimator to 16 kHz audio</p>
+    </div>
+    <x-shape kind="arrow-right" style="width:40px; height:24px; background:#a9b3ae"></x-shape>
+    <div style="display:flex; flex-direction:column; gap:6px; flex:1; padding:20px 22px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">GOERTZEL ×8</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">One filter per DTMF tone, 697–1633 Hz</p>
+    </div>
+    <x-shape kind="arrow-right" style="width:40px; height:24px; background:#a9b3ae"></x-shape>
+    <div style="display:flex; flex-direction:column; gap:6px; flex:1; padding:20px 22px; background:#f6e6bf; border-radius:14px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#7a5410">DIGIT</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#14201e">Confirmed over 4 blocks, with hold time</p>
+    </div>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:80px; align-items:flex-start">
+    <div style="display:flex; flex-direction:column; gap:36px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:12px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#14201e">Decimate first, then listen</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Filtering the raw bitstream worked in simulation but on the real mic every filter just tracked loudness. A proper CIC decimator removed the noise and cut the window from 51,200 samples to 640.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#14201e">A keypad remote control</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">2, 4, 6, 8 drive forward, left, right and back; 5 or 0 stops. <b>#</b> records a sequence with each key’s hold time, and <b>*</b> plays it back.</p>
+    </div>
+    </div>
+    <div style="width:460px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px">
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#a9b3ae">1</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">2</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">fwd</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#a9b3ae">3</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">4</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">left</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">5</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">stop</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">6</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">right</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#a9b3ae">7</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">8</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">back</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#fbfaf6; border:2px solid #d3cebf; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#a9b3ae">9</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">*</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">play</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">0</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">stop</p></div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:96px; background:#14201e; border-radius:12px"><p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:600; line-height:1; color:#f2f0e9">#</p><p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#d9a030">record</p></div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: board-NanoRP2040 pdm_dtmf.c, dtmf_control.c (24–27 Nov)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">39</p>
+  
+</section>
+<section class="slide" id="voice" data-transition="fade" style="display:flex; flex-direction:column; gap:44px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#d9a030">Body controller · Voice</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">The groundwork for spoken commands</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:14px; align-items:center">
+    <p style="flex:1; padding:18px 20px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#f2f0e9; background:#141c1a; border:2px solid #3a4a46; border-radius:12px">16 kHz audio, shared with DTMF</p>
+    <x-shape kind="arrow-right" style="width:36px; height:22px; background:#5a6b67"></x-shape>
+    <p style="flex:1; padding:18px 20px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#f2f0e9; background:#141c1a; border:2px solid #3a4a46; border-radius:12px">Energy gate skips silence</p>
+    <x-shape kind="arrow-right" style="width:36px; height:22px; background:#5a6b67"></x-shape>
+    <p style="flex:1; padding:18px 20px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#f2f0e9; background:#141c1a; border:2px solid #3a4a46; border-radius:12px">256-point FFT, 20 mel bands</p>
+    <x-shape kind="arrow-right" style="width:36px; height:22px; background:#5a6b67"></x-shape>
+    <p style="flex:1; padding:18px 20px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.3; color:#0a100f; background:#d9a030; border-radius:12px">INT8 neural net on the second core</p>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:12px">
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">stop</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">go</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">left</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">right</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">back</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">sleep</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">fast</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">play</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#0a100f; background:#1fc8a0; border-radius:999px">off</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be; border:2px solid #3a4a46; border-radius:999px">unknown</p>
+    <p style="padding:8px 20px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#a9c4be; border:2px solid #3a4a46; border-radius:999px">silence</p>
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#f2f0e9">Trained off-board</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">A small DS-CNN, trained on synthetic voices, public recordings and the board’s own mic, exported as INT8 C.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#f2f0e9">Data from the robot</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">voice-record captures labelled clips on the board; YMODEM pulls them off over the CLI’s serial port.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#f2f0e9">Tones aren’t words</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#a9c4be">Any window that held a DTMF tone is dropped, so a keypress is never misheard as a command.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: board-NanoRP2040 voice_cmd.c, train_and_export_voice.py (27–28 Nov)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">40</p>
+  
+</section>
+<section class="slide" id="leds" data-transition="fade" style="display:flex; flex-direction:column; gap:48px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#7a5410">Body controller · Signalling</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">One LED shows what the robot heard</h2>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:28px">
+    <div style="display:flex; flex-direction:row; gap:32px; align-items:center">
+      <div style="width:330px; display:flex; flex-direction:column; gap:4px">
+        <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:30px; font-weight:600; color:#14201e">Heartbeat</p>
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">double blink, 1 s</p>
+      </div>
+      <div style="position:relative; width:1200px; height:40px; background:#e4e0d4; border-radius:4px">
+<div style="position:absolute; left:0px; top:0; width:6px; height:40px; background:#0b7a62; border-radius:4px"></div><div style="position:absolute; left:120px; top:0; width:6px; height:40px; background:#0b7a62; border-radius:4px"></div><div style="position:absolute; left:600px; top:0; width:6px; height:40px; background:#0b7a62; border-radius:4px"></div><div style="position:absolute; left:720px; top:0; width:6px; height:40px; background:#0b7a62; border-radius:4px"></div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:32px; align-items:center">
+      <div style="width:330px; display:flex; flex-direction:column; gap:4px">
+        <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:30px; font-weight:600; color:#14201e">Touch tone</p>
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">100 ms flutter</p>
+      </div>
+      <div style="position:relative; width:1200px; height:40px; background:#e4e0d4; border-radius:4px">
+<div style="position:absolute; left:0px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:120px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:240px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:360px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:480px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:600px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:720px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:840px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:960px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div><div style="position:absolute; left:1080px; top:0; width:60px; height:40px; background:#d9a030; border-radius:4px"></div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:32px; align-items:center">
+      <div style="width:330px; display:flex; flex-direction:column; gap:4px">
+        <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:30px; font-weight:600; color:#14201e">Voice heard</p>
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">200 ms blink</p>
+      </div>
+      <div style="position:relative; width:1200px; height:40px; background:#e4e0d4; border-radius:4px">
+<div style="position:absolute; left:0px; top:0; width:120px; height:40px; background:#b07a1a; border-radius:4px"></div><div style="position:absolute; left:240px; top:0; width:120px; height:40px; background:#b07a1a; border-radius:4px"></div><div style="position:absolute; left:480px; top:0; width:120px; height:40px; background:#b07a1a; border-radius:4px"></div><div style="position:absolute; left:720px; top:0; width:120px; height:40px; background:#b07a1a; border-radius:4px"></div><div style="position:absolute; left:960px; top:0; width:120px; height:40px; background:#b07a1a; border-radius:4px"></div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:32px; align-items:center">
+      <div style="width:330px; display:flex; flex-direction:column; gap:4px">
+        <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:30px; font-weight:600; color:#14201e">Ready</p>
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">400 ms blink</p>
+      </div>
+      <div style="position:relative; width:1200px; height:40px; background:#e4e0d4; border-radius:4px">
+<div style="position:absolute; left:0px; top:0; width:240px; height:40px; background:#14201e; border-radius:4px"></div><div style="position:absolute; left:480px; top:0; width:240px; height:40px; background:#14201e; border-radius:4px"></div><div style="position:absolute; left:960px; top:0; width:240px; height:40px; background:#14201e; border-radius:4px"></div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:32px">
+      <div style="width:330px"></div>
+      <div style="width:1200px; display:flex; flex-direction:row; justify-content:space-between">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">0 s</p>
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">1 s</p>
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#5a6560">2 s</p>
+      </div>
+    </div>
+  </div>
+  <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.4; color:#4a5560">Each state has its own pace, so you can tell them apart by eye without a serial console. Each runs for a set time, then the LED falls back to the heartbeat.</p>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: board-NanoRP2040 Board/clocks.c (27–28 Nov)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">41</p>
+  
+</section>
+<section class="slide" id="rccar" data-transition="fade" style="display:flex; flex-direction:row; gap:72px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:40px; flex:1">
+    <div style="display:flex; flex-direction:column; gap:16px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#0b7a62">Alternate mobility platform</p>
+      <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">An RC car carries the body controller today</h2>
+    </div>
+    <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.45; color:#2a3532">While the limb boards are being made, a toy RC car gets a new brain: its factory board is replaced by the Nano RP2040 Connect. Hearing, voice, LEDs and power can be tested on something that already moves.</p>
+    <ul style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:28px; line-height:1.5; color:#4a5560">
+      <li>Two motors on a DRV8833 H-bridge: forward, reverse and pivot</li>
+      <li>Driven by touch tones now; voice commands next</li>
+      <li>Record a manoeuvre with <b>#</b>, replay it with <b>*</b></li>
+      <li>Motors refuse to run while the pack is charging</li>
+    </ul>
+  </div>
+  <div style="width:580px; display:flex; flex-direction:column; gap:16px">
+    <img src="media/cd4ac9c25e5da8a4e7eeae26640a495d.jpg" alt="The RC car as bought: a yellow stunt car with clear domed canopy, four large clear-and-green wheels and a raised wheelie bar" style="width:580px; height:388px; border-radius:16px; object-fit:cover">
+    <img src="media/57284550bb9793e90addd4b3c8aefea4.jpg" alt="The same car opened up: the yellow shell with its LED wiring set aside, and the black chassis showing the two drive motors and the battery between them" style="width:580px; height:388px; border-radius:16px; object-fit:cover">
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: board-NanoRP2040 rc_drive.c, dtmf_control.c (24 Nov – 1 Dec)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">42</p>
+  
+</section>
+<section class="slide" id="rcpcb" data-transition="fade" style="display:flex; flex-direction:column; gap:40px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">RC car · Carrier board</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">A two-layer board that drops into the car</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px">
+    <div style="width:420px; display:flex; flex-direction:column; gap:12px">
+      <img src="media/0b494d61c040cb8b858bc6ac010f3acf.jpg" alt="The car's original single-sided receiver board, marked SY-19107R 2019/12/15, with its slide switch, antenna wire and motor wires, above the green 14500 3.7 V 400 mAh cell in the opened chassis" style="width:420px; height:560px; border-radius:12px; object-fit:cover">
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#a9c4be">The factory board it replaces</p>
+    </div>
+    <div style="width:560px; display:flex; flex-direction:column; gap:16px">
+      <img src="media/8e770bec7261603851cbf11c7fece4e2.png" alt="Render of the RC car board's top side: the Arduino Nano RP2040 Connect footprint across the middle, the barrel jack at the left, the slide switch at the right, motor pads along the top edge" style="width:560px; height:290px; background:#ffffff; border-radius:12px; object-fit:contain">
+      <img src="media/8930fce20edba1f9b017a8c6896ca538.png" alt="Render of the RC car board's bottom side: DRV8833 motor driver with motor pads, a row of six LED resistors and the LED header, the MT3608 boost converter with inductor and schottky diode, the DW01A and FS8205A battery protection and the MCP73831 charger" style="width:560px; height:290px; background:#ffffff; border-radius:12px; object-fit:contain">
+    </div>
+    <div style="display:flex; flex-direction:column; gap:24px; flex:1">
+      <div style="display:flex; flex-direction:column; gap:6px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">SIZE</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#f2f0e9">56 × 26 mm, 2 layers, 1.2 mm, in the factory board’s place. Nano on top, the rest underneath.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">POWER</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#f2f0e9">LiPo charger, protection and boost: MCP73831, DW01A with FS8205A, MT3608.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#1fc8a0">DRIVE</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#f2f0e9">DRV8833 dual H-bridge, 1.5 A per channel, plus six LED drivers.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px">
+        <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; color:#d9a030">STATUS</p>
+        <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.35; color:#f2f0e9">Routed, checked and packaged for PCBWay: Gerbers, BOM and placement files.</p>
+      </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: board-NanoRP2040/PCB, rc_car fab_output README (30 Nov – 4 Dec)</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">43</p>
+  
+</section>
+<section class="slide" id="next" data-transition="fade" style="display:flex; flex-direction:column; gap:56px; padding:128px 128px 160px; background:#0a100f">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">What comes next</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#f2f0e9">Building robots one piece at a time</h2>
+  </div>
+  <div style="display:grid; gap:72px; row-gap:40px; grid-template-columns:1fr 1fr">
+    <div style="display:flex; flex-direction:row; gap:28px">
+      <p style="width:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:32px; color:#d9a030">01</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#d8e4e0">Improve voice and tone recognition finding ways to reduce background noise</p>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:28px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:32px; color:#d9a030">02</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#d8e4e0">Wait for boards to return from factory</p>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:28px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:32px; color:#d9a030">03</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#d8e4e0">Get webserver up and running over WiFi</p>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:28px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:32px; color:#d9a030">04</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#d8e4e0">Get remote control working over BlueTooth</p>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:28px">
+      <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:32px; color:#d9a030">05</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#d8e4e0">Assemble new limbs with inline circuit boards</p>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:28px">
+      <p style="width:40px; font-family:'JetBrains Mono', 'Courier New', monospace; font-size:32px; color:#d9a030">06</p>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:30px; line-height:1.4; color:#d8e4e0">Build power leash for Strawbot - consider power and comms just like Limb Bus</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: protocol §9 open items; BRINGUP_PLAN.md; Strawbot v2 list</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">44</p>
+  
 </section>
 <section class="slide" id="30f2ad82" style="background:#0a100f">
   <h1 id="42da5cc8" style="position:absolute; top:calc(50% - 40px); left:128px; width:1500px; font-family:'Space Grotesk', Arial, sans-serif; font-size:140px; line-height:1; letter-spacing:-3px; color:#f2f0e9; transform:translateY(-50%)">Updates to follow...</h1>
+</section>
+<section class="slide" id="c439243b" style="background:#f2f0e9">
+  <h2 id="dbce1427" style="position:absolute; top:112px; left:128px; width:1664px; font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; line-height:1.1; letter-spacing:-1px; color:#14201e">Five domains</h2>
+  <div id="fdcf24a4" style="position:absolute; top:360px; left:128px; width:1400px; display:flex; flex-direction:column; gap:48px">
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Structure - from straws to 3D printing for manufacturing</p>
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Actuators - muscles for movement; strong but inefficient</p>
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Sensors - lots available; everything is a sensor</p>
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Intelligence - finally here along with better tools</p>
+    <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Energy - progress; efficiency is still an issue</p>
+  </div>
 </section>
 </div></div>
 <div id="bar" role="toolbar" aria-label="Slide controls">
@@ -840,26 +1354,21 @@
   const slides = [...stage.querySelectorAll(':scope > .slide')];
   const count = document.getElementById('count');
   let i = 0;
-
   function fit() {
     const s = Math.min(innerWidth / 1920, innerHeight / 1080);
     stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
   }
-
   function show(n, push = true) {
     i = Math.max(0, Math.min(slides.length - 1, n));
     slides.forEach((el, k) => {
       const on = k === i;
       el.classList.toggle('active', on);
       el.setAttribute('aria-hidden', on ? 'false' : 'true');
-      el.querySelectorAll('video.clip').forEach(v => {
-        if (on) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
-      });
+      el.querySelectorAll('video.clip').forEach(v => { if (on) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); });
     });
     count.textContent = `${i + 1} / ${slides.length}`;
     if (push) history.replaceState(null, '', '#' + (i + 1));
   }
-
   const next = () => show(i + 1), prev = () => show(i - 1);
   document.getElementById('next').onclick = e => { e.stopPropagation(); next(); };
   document.getElementById('prev').onclick = e => { e.stopPropagation(); prev(); };
@@ -867,7 +1376,6 @@
     e.stopPropagation();
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   };
-
   addEventListener('keydown', e => {
     if (['ArrowRight','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); next(); }
     else if (['ArrowLeft','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
@@ -875,14 +1383,12 @@
     else if (e.key === 'End') show(slides.length - 1);
     else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
   });
-
   document.getElementById('viewport').addEventListener('click', e => {
     if (e.target.closest('a')) return;
     const v = e.target.closest('video.clip');
     if (v) { v.paused ? v.play() : v.pause(); return; }
     (e.clientX < innerWidth / 3) ? prev() : next();
   });
-
   let x0 = null;
   addEventListener('touchstart', e => { document.body.classList.add('touch'); x0 = e.touches[0].clientX; }, {passive:true});
   addEventListener('touchend', e => {
@@ -890,7 +1396,6 @@
     const dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
   });
-
   addEventListener('resize', fit);
   addEventListener('hashchange', () => show((parseInt(location.hash.slice(1)) || 1) - 1, false));
   fit();

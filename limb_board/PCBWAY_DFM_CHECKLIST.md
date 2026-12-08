@@ -40,6 +40,16 @@ full detail on each.
    candidate part named at all and also turned out to need a voltage rating
    (24V, for the 20V bus it's in series with) that most same-footprint parts
    in that current rating don't meet.
+6. **(rc_car order, Dec 2026) A hand-built BOM-quote-template spreadsheet
+   silently dropped two components.** `rc_car_BOM_PCBWay.xlsx` had two rows
+   (R10, R12) where the Item # column was filled in but every other column —
+   Designator included — was blank, so PCBWay's quote simply never priced or
+   sourced those two parts. Both resistors existed in the real, live BOM
+   (`rc_car_BOM.csv`); they just never made it into the hand-built xlsx. This
+   is the same failure shape as item 3's blank-reference case, one level up:
+   a *generation* step silently skipped rows instead of a *rename* step
+   silently collapsing them. Caught only by counting rows in the fab's
+   returned review against the live BOM's row count and noticing a mismatch.
 
 ## Checklist — run this before the *first* submission of any future board/panel
 
@@ -76,6 +86,12 @@ full detail on each.
   docs for that board, not just the component's printed value. Pin that part
   number in the BOM if a real match exists; if none exists, say so explicitly
   in the order notes rather than leaving the field blank for the fab to guess.
+- [ ] **Row count of any generated/hand-built quote spreadsheet matches the
+  live BOM, component for component.** Before sending any BOM-quote-template
+  file (xlsx, csv, or otherwise) to a fab, count its populated component rows
+  and diff its designator list against the live BOM export — don't just
+  spot-check a few rows. A row with some columns filled and others blank
+  (especially Designator) is a dropped component, not a formatting quirk.
 
 Updating this file with new entries after future review rounds (on this or any
 other board) is expected — it's a running list, not a one-time pass.

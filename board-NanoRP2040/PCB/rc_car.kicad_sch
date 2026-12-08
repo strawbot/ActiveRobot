@@ -8614,7 +8614,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7uH"
+		(property "Value" "4.7uH, 1A (Murata LQH32PN4R7NN0L -- was a 220mA part, insufficient WiFi-TX margin)"
 			(at 145.034 77.724 90)
 			(show_name no)
 			(do_not_autoplace no)

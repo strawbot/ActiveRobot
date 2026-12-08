@@ -10,7 +10,7 @@
 "J2","Nano_RP2040_Connect_pins_1-30_per_ABX00053_datasheet_SS5","local:Arduino_Nano_SMD","1","DNP"
 "J3","Motor_harness_A+_A-_B+_B-","local:SolderPads_1x04_P2.54mm","1",""
 "J4","LED_harness_6_plus_GND","Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical","1",""
-"L1","4.7uH","Inductor_SMD:L_1210_3225Metric","1",""
+"L1","4.7uH, 1A (Murata LQH32PN4R7NN0L -- was a 220mA part, insufficient WiFi-TX margin)","Inductor_SMD:L_1210_3225Metric","1",""
 "Q1","FS8205A","Package_TO_SOT_SMD:SOT-23-6","1",""
 "R1","5.1k (sets ~196mA / 0.5C charge current for 400mAh cell)","Resistor_SMD:R_0805_2012Metric","1",""
 "R2","10k (STAT pull-up)","Resistor_SMD:R_0805_2012Metric","1",""

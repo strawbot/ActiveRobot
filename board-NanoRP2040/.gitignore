@@ -12,3 +12,13 @@ Board/help.c
 src/build_timestamp.c
 # Generated on every build by Scripts/gen_boot2.py
 src/boot2_padded.S
+
+# Voice tooling output (regenerable): python caches, live-session streams/exports, trainer outputs, TTS cache, run logs
+Scripts/__pycache__/
+Scripts/live_out/
+Scripts/tts_cache/
+Scripts/voice_model.keras
+Scripts/voice_model.tflite
+Scripts/voice_model_weights.h
+Scripts/voice_replay.npz
+Scripts/train_run*.log

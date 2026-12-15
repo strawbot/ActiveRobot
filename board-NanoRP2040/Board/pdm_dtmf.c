@@ -18,16 +18,19 @@
 // Goertzel ever sees it. The fix is this file's real subject: a proper
 // decimation filter first, then Goertzel on the resulting clean PCM.
 //
-// Decimation: a 3rd-order CIC (cascaded integrator-comb) filter, the
-// efficient-to-compute equivalent of convolving with a 3-stage boxcar
-// (sinc^3) kernel -- exactly the filter OpenPDMFilter.c uses (it builds
-// the same kernel by explicit convolution; CIC gets the identical result
-// from pure adds/subtracts, no multiplies, which is why it's the normal
-// choice for this on hardware with no DSP unit). Three integrators run
-// continuously at the raw 1.28MHz bit rate (i1 += x; i2 += i1; i3 += i2,
-// with x = +-1); every PDM_CIC_DECIM (80) raw bits, i3 is sampled and run
-// through three comb/difference stages at the decimated rate, giving one
-// output every 80 bits -- PDM_PCM_FS = 1.28MHz/80 = 16000Hz. The
+// Decimation: a 4th-order CIC (cascaded integrator-comb) filter (upgraded
+// from 3rd-order this session -- see pdm_dtmf_feed's own comment for why),
+// the efficient-to-compute equivalent of convolving with a 4-stage boxcar
+// (sinc^4) kernel -- the 3rd-order version exactly matched the filter
+// OpenPDMFilter.c uses (it builds the sinc^3 kernel by explicit
+// convolution; CIC gets the identical result from pure adds/subtracts, no
+// multiplies, which is why it's the normal choice for this on hardware
+// with no DSP unit); the 4th stage trades a bit more of that for sharper
+// stopband rejection. Four integrators run continuously at the raw PDM bit
+// rate (i1 += x; i2 += i1; i3 += i2; i4 += i3, with x = +-1); every
+// PDM_CIC_DECIM raw bits, i4 is sampled and run through four comb/
+// difference stages at the decimated rate, giving one output every
+// PDM_CIC_DECIM bits -- PDM_PCM_FS = PDM_CLK_HZ/PDM_CIC_DECIM. The
 // integrators are plain uint32_t and never reset: CIC relies on wraparound
 // arithmetic being well-defined (unsigned overflow in C is, unlike
 // signed), and the comb stages' *differences* come out correct regardless
@@ -72,10 +75,17 @@
 #include <string.h>
 #include "pdm_dtmf.h"
 #include "tea.h"
+#include "pdm_cic_lut.h"
 #include "clocks.h"
 
-// 1.28MHz (pdm_mic.c's PDM_CLK_HZ) / 80 = 16000Hz exactly.
-#define PDM_CIC_DECIM 80
+// 2.56MHz (pdm_mic.c's PDM_CLK_HZ) / 160 = 16000Hz exactly -- decimation
+// doubled alongside PDM_CLK_HZ's own doubling (see pdm_mic.c's header) to
+// keep this exact output rate, which the Goertzel coefficients/DTMF_N
+// below are tuned for. No gain-shift change needed here (unlike
+// voice_cmd.c's own copy of this decimator): DTMF decoding compares
+// against a freshly-calibrated baseline (dtmf-calibrate), which absorbs
+// the resulting 2^3=8x absolute gain increase automatically.
+#define PDM_CIC_DECIM 160
 #define PDM_PCM_FS 16000
 #define DTMF_N 640 // 40ms @ 16kHz, 25Hz resolution
 
@@ -102,12 +112,13 @@ static const char dtmf_digit_map[4][4] = {
 #define DTMF_DISCRIM_RATIO_NUM 3
 #define DTMF_DISCRIM_RATIO_DEN 2
 
-// CIC3 decimator state. Integrators are plain uint32_t and never reset --
-// see this file's header for why that's correct, not a bug.
-static uint32_t cic_i1 = 0, cic_i2 = 0, cic_i3 = 0;
+// CIC4 decimator state (upgraded from CIC3 -- see pdm_dtmf_feed's comment
+// below). Integrators are plain uint32_t and never reset -- see this
+// file's header for why that's correct, not a bug.
+static uint32_t cic_i1 = 0, cic_i2 = 0, cic_i3 = 0, cic_i4 = 0;
 static uint32_t cic_raw_count = 0;
-static uint32_t cic_i3_prev1 = 0;
-static int32_t cic_c1_prev = 0, cic_c2_prev = 0;
+static uint32_t cic_i4_prev1 = 0;
+static int32_t cic_c1_prev = 0, cic_c2_prev = 0, cic_c3_prev = 0;
 
 // DC blocker state (operates on the decimated/combed CIC output).
 static int32_t dc_prev_in = 0, dc_prev_out = 0;
@@ -384,28 +395,49 @@ bool pdm_dtmf_calibrating(uint32_t *elapsed_ms, uint32_t *total_ms) {
 }
 
 void pdm_dtmf_feed(const uint8_t *buf, int n_bytes) {
+    pdm_cic_lut_init();
     for (int i = 0; i < n_bytes; i++) {
         uint8_t byte = buf[i];
         // MSB-first = chronological (oldest..newest), the same bit-order
         // convention used elsewhere this session.
-        for (int b = 7; b >= 0; b--) {
-            int32_t x = ((byte >> b) & 1) ? 1 : -1;
-
-            cic_i1 += (uint32_t)x;
-            cic_i2 += cic_i1;
-            cic_i3 += cic_i2;
-            cic_raw_count++;
+        {
+            pdm_cic4_step_byte(&cic_i1, &cic_i2, &cic_i3, &cic_i4, byte);
+            cic_raw_count += 8;
             if (cic_raw_count >= PDM_CIC_DECIM) {
                 cic_raw_count = 0;
-                int32_t c1 = (int32_t)(cic_i3 - cic_i3_prev1);
-                cic_i3_prev1 = cic_i3;
+                int32_t c1 = (int32_t)(cic_i4 - cic_i4_prev1);
+                cic_i4_prev1 = cic_i4;
                 int32_t c2 = c1 - cic_c1_prev;
                 cic_c1_prev = c1;
                 int32_t c3 = c2 - cic_c2_prev;
                 cic_c2_prev = c2;
+                int32_t c4 = c3 - cic_c3_prev;
+                cic_c3_prev = c3;
 
-                int32_t dc_out = c3 - dc_prev_in + (995 * dc_prev_out) / 1000;
-                dc_prev_in = c3;
+                // 4th-order upgrade (was 3rd): one more integrator/comb
+                // stage for a steeper stopband rolloff against aliased
+                // sigma-delta quantization noise -- see voice_cmd.c's
+                // mirrored comment for the motivating measurement (this
+                // session's quiet-room mic-fft-scan came back flat/
+                // broadband, not shaped like real room noise).
+                // Unlike voice_cmd.c, this path doesn't need a gain
+                // shift for calibration purposes (dtmf-calibrate absorbs
+                // any constant gain into its own baseline), but the raw
+                // magnitude still needs to stay well inside int32 before
+                // the Goertzel recurrence accumulates it over DTMF_N=640
+                // samples -- >>7 approximates away the new order's extra
+                // ~PDM_CIC_DECIM (160) gain (2^7=128 is the closer
+                // power-of-2 to 160 than 2^8=256), the same "no exact
+                // power-of-2 shift for a non-power-of-2 decimation
+                // factor" approximation voice_cmd.c's own shifts already
+                // accept.
+                c4 >>= 7;
+
+                // A CIC compensation filter ({-1,9,9,-1}/16) was tried on
+                // this path too, mirroring voice_cmd.c, and reverted along
+                // with it -- see voice_cmd.c's comment at the same spot.
+                int32_t dc_out = c4 - dc_prev_in + (995 * dc_prev_out) / 1000;
+                dc_prev_in = c4;
                 dc_prev_out = dc_out;
 
                 dtmf_feed_pcm_sample(dc_out);

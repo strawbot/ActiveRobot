@@ -44,10 +44,20 @@ static const char *const WORDS[] = {
 #define PREROLL_HOPS 20       // ~320ms of pre-onset context, prepended
 #define MAX_CAPTURE_HOPS 94   // ~1.5s safety cap on one word's capture
 #define CALIBRATE_HOPS 62     // ~1s background-energy measurement
+#define REFILL_EXTRA_HOPS 4   // ~64ms discarded after a save, beyond the preroll refill
+#define ONSET_MIN_ENERGY 1500000u // absolute floor on the trigger (rms ~1200). A calibration
+                                  // that lands in an unusually quiet moment (baseline 4668,
+                                  // rms 68, vs ~90000 normally) put the relative threshold
+                                  // below the room's real noise and the recorder "heard"
+                                  // words that were not spoken. Speech here peaks at rms
+                                  // 4000-10000; room noise is 300-1000.
 #define ONSET_RATIO 3         // onset: energy > baseline * this
-#define ONSET_DEBOUNCE_HOPS 2    // ~32ms above threshold to confirm onset
+#define ONSET_DEBOUNCE_HOPS 5    // ~80ms above threshold to confirm onset: a desk tap or
+                                 // button click is <50ms and used to trigger (and so
+                                 // front-load) clips at the old 2 hops (~32ms)
 #define OFFSET_DEBOUNCE_HOPS 19  // ~300ms below threshold to confirm word end
-#define SESSION_END_HOPS 500      // ~8s quiet between words -> end session early.
+#define SESSION_END_HOPS 1875     // ~30s quiet between words -> end session early (8s ended a session
+                                  // when the user was still reading the prompt).
 #define FIRST_WORD_GRACE_HOPS 1875 // ~30s grace before the very first word only.
 // Confirmed on real hardware, twice: 2s (the original value) was nowhere
 // near enough, and even 8s wasn't enough for the FIRST word specifically
@@ -72,9 +82,11 @@ static uint32_t g_clip_samples = 0;
 
 static uint64_t g_calib_sum = 0;
 static uint32_t g_calib_hops_done = 0;
+static uint32_t g_threshold = ONSET_MIN_ENERGY; // onset/offset energy threshold, set after calibration
 static uint32_t g_baseline = 1; // never 0 -- used as a divisor-adjacent threshold base
 
 static uint32_t g_above_run = 0, g_below_run = 0;
+static uint32_t g_refill = 0; // hops since the last flash save (see ST_WAITING)
 
 static uint32_t g_target_cycles = 0;
 static uint32_t g_cycle = 0, g_word_idx = 0;
@@ -152,6 +164,8 @@ static void process_hop(void) {
         if (g_calib_hops_done >= CALIBRATE_HOPS) {
             g_baseline = (uint32_t)(g_calib_sum / g_calib_hops_done);
             if (g_baseline < 1) g_baseline = 1;
+            g_threshold = g_baseline * ONSET_RATIO;
+            if (g_threshold < ONSET_MIN_ENERGY) g_threshold = ONSET_MIN_ENERGY;
             print("voice-record: baseline="); printDec(g_baseline);
             print(" -- ready, say \""); print(WORDS[0]); print("\" first");
             printCr();
@@ -169,7 +183,17 @@ static void process_hop(void) {
         memcpy(&g_preroll[g_preroll_pos * VOICE_HOP_SIZE], g_hop_buf, sizeof(g_hop_buf));
         g_preroll_pos = (g_preroll_pos + 1) % PREROLL_HOPS;
 
-        if (energy > g_baseline * ONSET_RATIO) {
+        // Right after save_clip() the sample stream has a hole (flash erase
+        // parks Core0 for ~100s of ms; the PDM ring overflows) and a filter
+        // transient behind it. Don't arm onset until the preroll ring holds
+        // only post-hole audio: PREROLL_HOPS + a few hops to flush the transient.
+        if (g_refill < PREROLL_HOPS + REFILL_EXTRA_HOPS) {
+            g_refill++;
+            g_above_run = 0;
+            break;
+        }
+
+        if (energy > g_threshold) {
             g_above_run++;
             g_below_run = 0;
         } else {
@@ -184,7 +208,10 @@ static void process_hop(void) {
 
         if (g_above_run >= ONSET_DEBOUNCE_HOPS) {
             // Onset confirmed -- unroll the preroll ring in chronological
-            // order, then this hop, into g_clip; switch to capturing.
+            // order into g_clip; switch to capturing. The ring's newest slot
+            // already holds THIS hop (stored above), so it must not be
+            // appended again: doing so repeated one 16ms hop at exactly the
+            // 320ms splice -- an audible click in every clip.
             int r = g_preroll_pos;
             uint32_t pos = 0;
             for (int i = 0; i < PREROLL_HOPS; i++) {
@@ -192,8 +219,6 @@ static void process_hop(void) {
                 pos += VOICE_HOP_SIZE;
                 r = (r + 1) % PREROLL_HOPS;
             }
-            memcpy(&g_clip[pos], g_hop_buf, sizeof(g_hop_buf));
-            pos += VOICE_HOP_SIZE;
             g_clip_samples = pos;
             g_above_run = 0;
             g_below_run = 0;
@@ -207,7 +232,7 @@ static void process_hop(void) {
             g_clip_samples += VOICE_HOP_SIZE;
         }
 
-        if (energy > g_baseline * ONSET_RATIO) {
+        if (energy > g_threshold) {
             g_below_run = 0;
         } else {
             g_below_run++;
@@ -216,6 +241,7 @@ static void process_hop(void) {
         bool capture_full = (g_clip_samples >= (PREROLL_HOPS + MAX_CAPTURE_HOPS) * VOICE_HOP_SIZE);
         if (g_below_run >= OFFSET_DEBOUNCE_HOPS || capture_full) {
             save_clip();
+            g_refill = 0;
             advance_word();
             if (g_state != ST_IDLE) {
                 g_state = ST_WAITING;
@@ -301,6 +327,7 @@ void voice_record_start(uint32_t cycles) {
 
     print("voice-record: measuring background noise, stay quiet for ~1s...");
     printCr();
+    g_refill = PREROLL_HOPS + REFILL_EXTRA_HOPS; // preroll was kept warm through calibration
     g_state = ST_CALIBRATING;
 }
 

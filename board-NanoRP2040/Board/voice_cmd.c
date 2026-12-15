@@ -2,7 +2,7 @@
 // See voice_cmd.h for the public API and why this replaces pdm_melspec.c.
 //
 // Pipeline, per raw PDM byte buffer (PDM_BUF_BYTES, ~1.6ms @ 1.28MHz):
-//   1. CIC3 decimate + DC-block the raw bits down to 8kHz PCM -- the exact
+//   1. CIC4 decimate + DC-block the raw bits down to 8kHz PCM -- the exact
 //      same math as pdm_dtmf.c's decimator (see that file's header), just
 //      with VOICE_PDM_CIC_DECIM=160 instead of pdm_dtmf.c's 80, since
 //      voice_frontend.c / the trained voice_model_weights.h assume 8kHz
@@ -51,23 +51,50 @@
 #include "voice_frontend.h"
 #include "voice_infer.h"
 #include "pdm_dtmf.h"
+#include "pdm_cic_lut.h"
 #include "voice_record.h"
+#include "pdm_stream.h"
 #include "fs_xfer.h"
 #include "multicore.h"
 #include "printers.h"
 #include "clocks.h"
 
-// 1.28MHz (pdm_mic.c's PDM_CLK_HZ) / 160 = 8000Hz exactly -- half
+// 2.56MHz (pdm_mic.c's PDM_CLK_HZ) / 320 = 8000Hz exactly -- half
 // pdm_dtmf.c's 16kHz, matching train_and_export_voice.py's SAMPLE_RATE.
-#define VOICE_PDM_CIC_DECIM 160
+// Decimation doubled alongside PDM_CLK_HZ's own doubling (see pdm_mic.c's
+// header) to keep this exact output rate, so none of voice_frontend.c,
+// voice_infer.c, or the trained voice_model_weights.h need to change.
+#define VOICE_PDM_CIC_DECIM 320
 
-// CIC3 decimator state -- integrators are plain uint32_t and never reset,
-// same reasoning as pdm_dtmf.c's identical fields.
-static uint32_t cic_i1 = 0, cic_i2 = 0, cic_i3 = 0;
+// CIC4 decimator state (upgraded from CIC3 -- see the extra integrator/
+// comb stage and the shift comment in voice_cmd_feed below) -- integrators
+// are plain uint32_t and never reset, same reasoning as pdm_dtmf.c's
+// identical fields.
+static uint32_t cic_i1 = 0, cic_i2 = 0, cic_i3 = 0, cic_i4 = 0;
 static uint32_t cic_raw_count = 0;
-static uint32_t cic_i3_prev1 = 0;
-static int32_t cic_c1_prev = 0, cic_c2_prev = 0;
+static uint32_t cic_i4_prev1 = 0;
+static int32_t cic_c1_prev = 0, cic_c2_prev = 0, cic_c3_prev = 0;
 static int32_t dc_prev_in = 0, dc_prev_out = 0;
+
+// 120 Hz mains-hum notch (2nd-order IIR, fs=8 kHz, r=0.98 => ~50 Hz wide).
+// Measured: the room's 120 Hz buzz (and weaker 240/360 harmonics) is the
+// dominant in-band signal in a quiet recording, same on the laptop mic, so
+// it is acoustic/mains pickup, not board noise. Q14 coefficients; state is
+// kept in Q8 so the high-Q feedback doesn't limit-cycle on truncation.
+#define NOTCH_A   32622   //  2cos(w)        * 2^14, w = 2*pi*120/8000
+#define NOTCH_B1  31970   //  2r*cos(w)      * 2^14
+#define NOTCH_B2  15735   //  r^2            * 2^14
+static int32_t nx1 = 0, nx2 = 0;           // input history, Q0
+static int32_t ny1 = 0, ny2 = 0;           // output history, Q8
+
+static int32_t hum_notch(int32_t x) {
+    int64_t acc = ((int64_t)x << 14) - (int64_t)nx1 * NOTCH_A + ((int64_t)nx2 << 14);
+    acc = (acc >> 6)                       // numerator Q14 -> Q8
+        + (((int64_t)ny1 * NOTCH_B1 - (int64_t)ny2 * NOTCH_B2) >> 14);
+    nx2 = nx1; nx1 = x;
+    ny2 = ny1; ny1 = (int32_t)acc;
+    return (int32_t)(acc >> 8);
+}
 
 static voice_frontend_t g_fe;
 static bool g_initialized = false;
@@ -93,12 +120,21 @@ static int32_t g_last_score = 0;
 // automatic print below.
 static bool g_report_silence = true;
 
-// Hops (16ms each) since a tone last showed up in pdm_dtmf_level's
-// per-block candidate -- a large sentinel means "no tone in recent
-// memory". A window is treated as tone, not voice, if this is under
-// VOICE_NUM_FRAMES (60) when the window completes, i.e. a tone occurred
-// somewhere within the same ~960ms the CNN's spectrogram covers.
-static int g_hops_since_tone = 1000;
+// Confidence filter. voice_infer_run() reports how far the winning class beat
+// the runner-up (INT8 output units). Stray answers -- a noise burst or a word's
+// tail classified as some word -- win narrowly; real words usually win by 25-60.
+// Measured on 45 prompts: right answers 6..60, wrong/stray 8..22, so any cutoff
+// trades a few missed words for fewer wrong ones. A window below the cutoff is
+// printed as "voice: unsure" and does NOT count as heard (no blink, no command).
+// Tune live with the voice-min-margin CLI word; 0 (the default) turns the filter off.
+static int32_t g_min_margin = 0;   // OFF: at 15 it dropped as many real words as strays (45 prompts: 36/45 vs 42/45 unfiltered)
+
+// Tone-vs-voice gate: a window whose tone score reached TONE_WINDOW_SCORE at
+// any point while it was being collected is a tone, not a word, and is not
+// classified. The score is per 16 ms hop (see the update in feed_pcm_sample).
+static int g_tone_score = 0;  // +1 per hop whose Goertzel reading decodes to a tone, -1 otherwise (floor 0)
+static int g_tone_peak = 0;   // highest g_tone_score since the last window completed
+#define TONE_WINDOW_SCORE 15  // peak at/over this = a sustained tone (~240 ms net), not speech
 
 // Runs on Core1 (popped off the FIFO by core1_entry() in main.c).
 static void core1_voice_infer_action(void) {
@@ -116,6 +152,7 @@ void voice_cmd_init(void) {
 }
 
 static void feed_pcm_sample(int16_t sample) {
+    pdm_stream_feed_sample(sample); // no-op unless mic-stream is on; sees every sample, recording or not
     // While a voice-record session is running, give it every sample and
     // suspend normal recognition entirely -- otherwise the live CNN
     // would also fire on the very words being recorded for training,
@@ -133,14 +170,21 @@ static void feed_pcm_sample(int16_t sample) {
     // counter, then check whether THIS block's raw Goertzel reading
     // decodes to a tone (not debounced; a live snapshot is exactly what
     // this needs, see pdm_dtmf_level's own doc comment).
-    if (g_hops_since_tone < 1000) g_hops_since_tone++;
     uint32_t dtmf_norm[8];
     char dtmf_candidate;
     pdm_dtmf_level(dtmf_norm, &dtmf_candidate);
-    if (dtmf_candidate != 0) g_hops_since_tone = 0;
+    // Speech brushes DTMF frequencies for a hop or two now and then (the old
+    // "any tone in the last 60 hops" rule dropped every spoken word); a real
+    // tone holds for many hops in a row, which the running score separates.
+    if (dtmf_candidate != 0) { if (g_tone_score < 100) g_tone_score++; }
+    else if (g_tone_score > 0) g_tone_score--;
+    if (g_tone_score > g_tone_peak) g_tone_peak = g_tone_score;
 
     if (voice_frontend_push_samples(&g_fe, g_pcm_block, g_spec_for_core1)) {
-        if (g_hops_since_tone < VOICE_NUM_FRAMES) {
+        pdm_stream_offer_spec(&g_spec_for_core1[0][0], VOICE_NUM_FRAMES, VOICE_NUM_MELS);
+        bool tone_window = g_tone_peak >= TONE_WINDOW_SCORE;
+        g_tone_peak = g_tone_score;
+        if (tone_window) {
             // Confirmed on real hardware: this print (and "voice: heard
             // ..." below) shares emitq with fs_xfer.c's YMODEM protocol
             // bytes, with no mutual exclusion between them -- one of
@@ -156,31 +200,67 @@ static void feed_pcm_sample(int16_t sample) {
 
 void voice_cmd_feed(const uint8_t *buf, int n_bytes) {
     voice_cmd_init();
+    pdm_cic_lut_init();
 
     for (int i = 0; i < n_bytes; i++) {
         uint8_t byte = buf[i];
         // MSB-first = chronological, same convention as pdm_dtmf_feed.
-        for (int b = 7; b >= 0; b--) {
-            int32_t x = ((byte >> b) & 1) ? 1 : -1;
-
-            cic_i1 += (uint32_t)x;
-            cic_i2 += cic_i1;
-            cic_i3 += cic_i2;
-            cic_raw_count++;
+        {
+            pdm_cic4_step_byte(&cic_i1, &cic_i2, &cic_i3, &cic_i4, byte);
+            cic_raw_count += 8;
             if (cic_raw_count >= VOICE_PDM_CIC_DECIM) {
                 cic_raw_count = 0;
-                int32_t c1 = (int32_t)(cic_i3 - cic_i3_prev1);
-                cic_i3_prev1 = cic_i3;
+                int32_t c1 = (int32_t)(cic_i4 - cic_i4_prev1);
+                cic_i4_prev1 = cic_i4;
                 int32_t c2 = c1 - cic_c1_prev;
                 cic_c1_prev = c1;
                 int32_t c3 = c2 - cic_c2_prev;
                 cic_c2_prev = c2;
+                int32_t c4 = c3 - cic_c3_prev;
+                cic_c3_prev = c3;
 
-                int32_t dc_out = c3 - dc_prev_in + (995 * dc_prev_out) / 1000;
-                dc_prev_in = c3;
+                // A CIC's gain scales as (decimation factor)^order. This
+                // was a 3rd-order filter; the quiet-room on-device FFT
+                // scan this session (mic-fft-scan) came back nearly FLAT
+                // from 1.25-7.5kHz, the signature of insufficiently-
+                // rejected sigma-delta quantization noise rather than
+                // real (low-frequency-weighted) room acoustic noise --
+                // pdm_dtmf.c's own header already named a sharper
+                // decimator as the lever for exactly this. Added a 4th
+                // integrator/comb stage (cic_i4/cic_c3_prev above) for a
+                // steeper stopband rolloff, same sinc^N-kernel reasoning
+                // as the original CIC3 choice.
+                //
+                // Shift: was >>6, composed of two independent 2^3=8x
+                // factors (the dtmf-relative decimation-doubling, and the
+                // PDM_CLK_HZ doubling -- see the prior version of this
+                // comment, preserved in git history). The new 4th order
+                // adds one more full factor of VOICE_PDM_CIC_DECIM (320)
+                // to the gain on top of those, i.e. ~2^8.32 -- >>8
+                // approximates it (320/256=1.25x over, vs 320/512=0.625x
+                // under for >>9; closer multiplicatively). Combined: >>14.
+                // Verified on real hardware afterward: a pulled "stop"
+                // clip peaked at 15170/32767 (~46% of full scale), no
+                // rail-clipping. THAT PEAK WAS MOSTLY DROPPED-BUFFER CLICKS
+                // (see pdm_mic.c's ring); with the clicks gone the same
+                // utterance peaks ~16x lower, so the shift is now 3 bits
+                // less (>>11, +18 dB) was tried and clipped a loud "stop" (14% of
+                // samples at the rail), and >>12 (+12 dB) still touched the rail on a loud
+                // "stop", so it is >>13 (+6 dB).
+                c4 >>= 13;
+
+                // CIC compensation filter ({-1,9,9,-1}/16) was tried here
+                // and reverted -- it over-boosted the high end badly
+                // enough on real hardware that speech sounded "drowned
+                // and abbreviated" rather than less muffled. See the
+                // sweep-rig measurements before reintroducing anything
+                // like it -- tune against a measured response, not a
+                // textbook coefficient set applied blind.
+                int32_t dc_out = c4 - dc_prev_in + (995 * dc_prev_out) / 1000;
+                dc_prev_in = c4;
                 dc_prev_out = dc_out;
 
-                int32_t clipped = dc_out;
+                int32_t clipped = hum_notch(dc_out);
                 if (clipped > 32767) clipped = 32767;
                 if (clipped < -32768) clipped = -32768;
                 feed_pcm_sample((int16_t)clipped);
@@ -190,9 +270,10 @@ void voice_cmd_feed(const uint8_t *buf, int n_bytes) {
 
     if (g_result_pending) {
         g_result_pending = false;
-        if (g_last_cmd != VOICE_CMD_SILENCE) blink_voice_heard(1);
+        bool unsure = g_last_cmd != VOICE_CMD_SILENCE && g_last_score < g_min_margin;
+        if (g_last_cmd != VOICE_CMD_SILENCE && !unsure) blink_voice_heard(1);
         if (!fs_xfer_rx_active() && (g_report_silence || g_last_cmd != VOICE_CMD_SILENCE)) {
-            print("voice: heard \""); print(VOICE_CMD_NAMES[g_last_cmd]);
+            print(unsure ? "voice: unsure \"" : "voice: heard \""); print(VOICE_CMD_NAMES[g_last_cmd]);
             print("\" score="); printDec((uint32_t)(g_last_score < 0 ? -g_last_score : g_last_score));
             printCr();
         }
@@ -202,6 +283,14 @@ void voice_cmd_feed(const uint8_t *buf, int n_bytes) {
 void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score) {
     *out_cmd = g_last_cmd;
     *out_score = g_last_score;
+}
+
+void voice_cmd_set_min_margin(int32_t margin) {
+    g_min_margin = margin;
+}
+
+int32_t voice_cmd_get_min_margin(void) {
+    return g_min_margin;
 }
 
 void voice_cmd_set_report_silence(bool on) {

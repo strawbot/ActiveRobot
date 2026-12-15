@@ -17,6 +17,13 @@ void pdm_mic_read_window(uint32_t *out_min_popcount, uint32_t *out_max_popcount,
 // external scope can see them. See pdm_mic.c's own comment for details.
 void pdm_mic_start_scope_mirror(void);
 
+// RX FIFO fill level (0..4) seen at DMA-complete ISR entry, counts since last call.
+void pdm_mic_read_isr_fifo_hist(uint32_t out[5]);
+// {buffers completed, dropped (still pending), processed, max process us, total process us} since last call.
+void pdm_mic_read_proc_stats(uint32_t out[5]);
+// Total us spent in {fft-scan feed, dtmf feed, voice feed} since last call.
+void pdm_mic_read_stage_us(uint32_t out[3]);
+
 // Reads and resets a plain running mean popcount since the last call --
 // avg_x1000 is the mean (0-8 scale) times 1000, for a clean quiet-vs-tone
 // numeric comparison instead of a scope image.

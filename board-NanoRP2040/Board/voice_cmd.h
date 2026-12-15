@@ -31,10 +31,15 @@ void voice_cmd_init(void);
 // Core1 only ever writes the shared result fields voice_cmd_last() reads).
 void voice_cmd_feed(const uint8_t *buf, int n_bytes);
 
-// Last recognized command and its raw argmax score, regardless of whether
+// Last recognized command and its confidence margin (top logit minus runner-up, INT8 output units), regardless of whether
 // it has already been auto-printed. VOICE_CMD_SILENCE / score 0 before
 // anything has ever been recognized.
 void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score);
+
+// Smallest winning margin (see voice_cmd_last) that counts as "heard"; anything
+// narrower is printed as "voice: unsure" and ignored. 0 disables the filter.
+void voice_cmd_set_min_margin(int32_t margin);
+int32_t voice_cmd_get_min_margin(void);
 
 // On/off switch for voice_cmd_feed's automatic "voice: heard ..." print
 // when the recognized command is SILENCE -- on by default. Ambient noise

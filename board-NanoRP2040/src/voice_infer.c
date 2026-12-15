@@ -48,12 +48,17 @@ static void conv2d_3x3_s2(
         for (int x = 0; x < out_w; x++) {
             for (int c = 0; c < out_c; c++) {
                 int32_t acc = bias[c];
+                /* TF "SAME" padding with stride 2 on an even input pads 0 before and
+                 * 1 after ((out-1)*2 + 3 - in = 1, split pad_total/2 before), so the
+                 * window starts AT y*2, not y*2 - 1. The -1 version was shifted one
+                 * pixel in time and frequency and agreed with TFLite on only 93 of
+                 * 247 test windows; this matches all 247 (Scripts/check_board_infer.py). */
                 for (int ky = 0; ky < 3; ky++) {
-                    int iy = y * 2 + ky - 1;
-                    if (iy < 0 || iy >= in_h) continue;
+                    int iy = y * 2 + ky;
+                    if (iy >= in_h) continue;
                     for (int kx = 0; kx < 3; kx++) {
-                        int ix = x * 2 + kx - 1;
-                        if (ix < 0 || ix >= in_w) continue;
+                        int ix = x * 2 + kx;
+                        if (ix >= in_w) continue;
                         int32_t pixel = (int32_t)in[iy * in_w + ix] - in_zp;
                         int8_t w = weights[((ky * 3 + kx) * out_c) + c];
                         acc += pixel * (int32_t)w;
@@ -164,12 +169,16 @@ voice_cmd_t voice_infer_run(const int8_t spectrogram[VOICE_NUM_FRAMES][VOICE_NUM
      * weights per output channel), so raw int32 accumulators are NOT on a
      * common scale across classes and can't be compared directly -- each
      * must be rescaled by its own class's weight_scale before comparing.
-     * OP6_INPUT_SCALE is shared across classes (same pooled input) and
-     * strictly positive, so dropping it doesn't change which class wins.
+     * Logits are scaled into the model's own INT8 output units (what TFLite's
+     * output tensor holds: acc * input_scale * weight_scale / output_scale; the
+     * shared output zero point drops out of differences). *out_score is the
+     * MARGIN: top logit minus runner-up, in those units. A real word wins by a
+     * wide margin; the stray answers a noise burst or a word tail produce win
+     * narrowly, so voice_cmd.c can reject low-margin windows.
      */
-    int32_t best_raw = 0;
-    float best_real = -3.0e38f;
+    float best = -3.0e38f, second = -3.0e38f;
     voice_cmd_t best_cmd = VOICE_CMD_SILENCE;
+    const float to_q = OP6_INPUT_SCALE / OP6_OUTPUT_SCALE;
 
     for (int cls = 0; cls < VOICE_NUM_CLASSES; cls++) {
         int32_t acc = op6_bias[cls];
@@ -177,14 +186,16 @@ voice_cmd_t voice_infer_run(const int8_t spectrogram[VOICE_NUM_FRAMES][VOICE_NUM
             int32_t pixel = (int32_t)pooled[c] - OP6_INPUT_ZP;
             acc += pixel * (int32_t)op6_weight[cls * 16 + c];
         }
-        float real = (float)acc * op6_weight_scale[cls];
-        if (real > best_real) {
-            best_real = real;
-            best_raw = acc;
+        float logit = (float)acc * op6_weight_scale[cls] * to_q;
+        if (logit > best) {
+            second = best;
+            best = logit;
             best_cmd = (voice_cmd_t)cls;
+        } else if (logit > second) {
+            second = logit;
         }
     }
 
-    if (out_score) *out_score = best_raw;
+    if (out_score) *out_score = (int32_t)(best - second + 0.5f);
     return best_cmd;
 }

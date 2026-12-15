@@ -5,6 +5,7 @@
 #define PDM_MIC_CLI_H_
 
 void mic_level_cli(void);
+void mic_dma_stats_cli(void);
 void mic_scope_mirror_cli(void);
 void mic_average_cli(void);
 void mic_rawminmax_cli(void);

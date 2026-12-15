@@ -31,7 +31,7 @@
 
 #define CFG_TUD_CDC                 1
 #define CFG_TUD_CDC_RX_BUFSIZE      256
-#define CFG_TUD_CDC_TX_BUFSIZE      256
+#define CFG_TUD_CDC_TX_BUFSIZE      1024 // a mic-stream frame is 262 bytes; room for several
 #define CFG_TUD_CDC_EP_BUFSIZE      64
 
 #define CFG_TUD_DFU_RUNTIME         0

@@ -24,6 +24,7 @@ Words // limb bus (Robot/io/limb_bus over Board/limb_pio_uart.c); buses exist on
 	limb-pio-status	limb_pio_uart_cli_status	// per bus: GPIO pair, PIO/state machine, baud, byte and frame counters, FIFO-overrun and framing-error flags
 	limb-pio-baud	limb_pio_uart_cli_baud	// ( n -- ) bench: every limb bus to n baud, 8N1; set the node to the same rate with its limb-baud and reboot it between rates
 	limb-pio-tx55	limb_pio_uart_cli_tx55	// bench: send eight 0x55 bytes on bus 0, a regular edge pattern for a scope
+	limb-pio-square	limb_pio_uart_cli_square	// ( n -- ) bench, for a scope: 0 stop; 1 repeat 32-byte 0x55 bursts on bus 0 (an unbroken 1-0-1-0, one edge per bit) with the limb-pio-skew hold-back; 2 alternate bursts with it off and on
 	limb-pio-skew	limb_pio_uart_cli_skew	// ( ns -- ) bench: pre-compensate a front end whose falling edge is ns later than its rising one (hold rising edges back 0..3 PIO cycles); 0 = off
 	limb-pio-drive	limb_pio_uart_cli_drive	// ( n -- ) bench: UART_IO pad drive strength on every bus, 0..3 = 2/4/8/12 mA (reset default 1 = 4 mA)
 	limb-sense		limb_sense_cli			// bench: with SENSE_OUT on A0, capture ~4 ms of it at 500 kS/s while bus 0 sends eight 0x55 bytes; print the bus levels, mean low/high pulse widths and the low pulse as a percent of a bit (blocks the CLI ~5 ms)
@@ -55,6 +56,7 @@ End
 
 Words // pdm-mic
 	mic-level		mic_level_cli		// report PDM mic bit-popcount min/max/spread since last call, then reset the window
+	mic-dma-stats		mic_dma_stats_cli	// RX FIFO fill level histogram at each DMA-complete ISR entry since last call (4+ = overflow risk)
 	mic-scope-mirror	mic_scope_mirror_cli	// echo the real (unprobeable) mic clock/data onto D8/D9 for an external scope
 	mic-average		mic_average_cli		// report mean popcount x1000 since the last call, for a clean quiet-vs-tone numeric comparison
 	mic-rawminmax	mic_rawminmax_cli	// report raw per-byte min/max popcount since the last call -- immune to AC-signal mean cancellation
@@ -68,6 +70,9 @@ Words // pdm-mic
 	dtmf-level		dtmf_level_cli		// live snapshot of the 8 Goertzel magnitudes normalized against their calibrated baseline (1000=at baseline)
 	voice-last		voice_last_cli		// last recognized voice command and its argmax score (also auto-printed the moment it's recognized)
 	voice-record	voice_record_cli	// (cycles) record training clips: stay quiet ~1s, then say stop/go/left/right/back/sleep/fast/play/off in order, repeated `cycles` times -- saved to fs as rec_<word>_<NN>
+	mic-stream		mic_stream_cli		// start streaming the 8 kHz mic PCM to the host as framed binary (see Board/pdm_stream.c); stops on mic-stream-stop or when the port closes
+	mic-stream-stop		mic_stream_stop_cli	// stop the mic stream
+	voice-min-margin	voice_min_margin_cli	// (n) ignore answers whose winning margin is below n ("voice: unsure"); 0 = filter off (the default); right words score 6..60, strays 8..22
 	voice-report-silence	voice_report_silence_cli	// (0|1) on/off switch for auto-printing recognized SILENCE results (on by default; non-silence results always print)
 End
 

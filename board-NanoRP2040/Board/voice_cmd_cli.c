@@ -39,6 +39,16 @@ void voice_record_cli(void) {
 // (0|1) on/off switch for auto-printing "voice: heard "SILENCE"..." every
 // time ambient noise crosses the VAD threshold and gets classified as
 // silence -- see voice_cmd_set_report_silence's header comment.
+// (n) confidence cutoff: answers whose winning margin is below n are "unsure"
+// and ignored. 0 = off.
+void voice_min_margin_cli(void) {
+    int32_t n = (int32_t)ret();
+    if (n < 0) n = 0;
+    voice_cmd_set_min_margin(n);
+    print("voice-min-margin: "); printDec((uint32_t)n);
+    printCr();
+}
+
 void voice_report_silence_cli(void) {
     uint32_t on = (uint32_t)ret();
     voice_cmd_set_report_silence(on != 0);

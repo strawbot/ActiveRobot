@@ -44,7 +44,7 @@
 //      against sigma-delta quantization noise.
 //   3. Report: once the duration elapses, the averaged spectrum is
 //      scanned for the top N bins (by magnitude, above the caller's
-//      threshold) and reported as bin*1.28MHz/FFTSCAN_N frequencies.
+//      threshold) and reported as bin*FFTSCAN_FS_HZ/FFTSCAN_N frequencies.
 //
 // This runs cooperatively: pdm_fft_scan_feed() is called from pdm_mic.c's
 // pdm_process_buffer(), which already runs via later() rather than at
@@ -66,8 +66,13 @@
 #define FFTSCAN_N 4096
 #define FFTSCAN_HALF (FFTSCAN_N / 2)
 // pdm_mic.c's PDM_CLK_HZ -- the FFT runs directly on the raw sampled
-// bitstream, no decimation.
-#define FFTSCAN_FS_HZ 1280000
+// bitstream, no decimation. Kept as its own literal (not an #include of
+// pdm_mic.c's private #define) for the same reason pdm_dtmf.c/voice_cmd.c
+// each keep their own decimation constant; must be hand-updated alongside
+// PDM_CLK_HZ itself (was 1280000 when PDM_CLK_HZ was 1.28MHz -- missed in
+// the first pass of the 2.56MHz clock change, which silently made every
+// reported peak frequency here read exactly half its true value).
+#define FFTSCAN_FS_HZ 2560000
 
 #define FFTSCAN_MAX_RESULTS 32
 
@@ -78,8 +83,8 @@
 // Without this cap the peak-finder below just reports the noise shelf
 // (seen directly: a first version of this scan, with no cap, reported
 // "peaks" at 250-280kHz). FFTSCAN_AUDIO_MAX_BIN is the last bin still
-// under 8000Hz: floor(8000 / (FFTSCAN_FS_HZ/FFTSCAN_N)) = floor(8000*4096/1280000) = 25.
-#define FFTSCAN_AUDIO_MAX_BIN 25
+// under 8000Hz: floor(8000 / (FFTSCAN_FS_HZ/FFTSCAN_N)) = floor(8000*4096/2560000) = 12.
+#define FFTSCAN_AUDIO_MAX_BIN 12
 
 static volatile bool fftscan_active = false;
 static volatile bool fftscan_done = false;

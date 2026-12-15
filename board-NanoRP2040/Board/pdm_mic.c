@@ -20,12 +20,33 @@
 // PIO/DMA *technique* is borrowed from that library, not its pin numbers.
 //
 // Clock rate: MP34DT06J's datasheet states a ~1.2-3.25MHz normal-mode PDM
-// clock range. 1.28MHz (Arduino's own documented-safe 20kHz-sample-rate
-// derived rate; see PDM_CLK_HZ's comment) sits inside it. Generated here by
-// a 2-instruction PIO loop (one side-set toggle per instruction, so one
-// full clock period = 2 PIO cycles), with the SM's own clock divider
-// computed from the real clk_sys frequency via clock_get_hz() rather than
-// assuming a fixed 125MHz.
+// clock range. 2.56MHz sits in the middle of it, comfortably clear of
+// either edge (unlike pushing to the ~3.25MHz ceiling, which this exact
+// board has already shown edge-of-spec quirks near -- see the 16kHz/-128
+// note below). Generated here by a 2-instruction PIO loop (one side-set
+// toggle per instruction, so one full clock period = 2 PIO cycles), with
+// the SM's own clock divider computed from the real clk_sys frequency via
+// clock_get_hz() rather than assuming a fixed 125MHz.
+//
+// 2.56MHz (double the original 1.28MHz) was chosen over other candidates
+// in-range for two reasons together, not just the first:
+//   1. Oversampling ratio is the primary lever on a sigma-delta/PDM mic's
+//      achievable SNR -- confirmed as a real, audible problem: on-device
+//      voice recordings pulled for training came back distractingly
+//      "scratchy"/noisy even after the CIC gain fix (see voice_cmd.c's own
+//      header). Doubling the raw bit rate while holding the decimated
+//      output rate fixed (pdm_dtmf.c/voice_cmd.c's own decimation factors
+//      doubled to match, below) pushes the modulator's quantization noise
+//      further from the audio band before any filter has to reject it.
+//   2. At clk_sys=125MHz (the unmodified pico-sdk default; confirmed no
+//      override exists anywhere in this project), the PIO SM's own clock
+//      divider (clk_sys / (PDM_CLK_HZ*2), since one PDM clock period is 2
+//      PIO cycles) comes out to an EXACT multiple of 1/256 -- the
+//      hardware's own fractional-divider resolution -- only at a handful
+//      of rates in-range (1.28/1.6/2.0/2.56/3.2MHz; everything else leaves
+//      a residual the divider's dithering has to average out). 2.56MHz is
+//      the most aggressive of those that isn't right at the datasheet's
+//      3.25MHz ceiling.
 //
 // PIO program and capture scheme: an exact, hardware-register-verified
 // replica of Arduino's own real pdm.pio (fetched from GitHub, and
@@ -103,12 +124,16 @@
 // stuck/invalid ("-128") readings on this exact board and recommends
 // 20kHz instead, i.e. 20000*64 = 1.28MHz -- using that documented-safe
 // rate rather than the one their own docs flag as buggy.
-#define PDM_CLK_HZ   1280000.0f
+#define PDM_CLK_HZ   2560000.0f
 
 // Each FIFO entry now carries only 8 fresh sample bits (see pdm_mic_init's
-// PIO program comment), not 32 -- 256 bytes keeps the same ~1.6ms-per-buffer
-// wall-clock duration (2048 bits) that an earlier 32-bit-word version of
-// this driver used.
+// PIO program comment), not 32 -- 256 bytes (2048 bits) was originally
+// sized for a ~1.6ms-per-buffer wall-clock duration at 1.28MHz, matching
+// an earlier 32-bit-word version of this driver; at the current 2.56MHz
+// it's ~0.8ms per buffer instead, which only means pdm_dma_isr (and the
+// later()-queued pdm_process_buffer) fires twice as often -- the
+// single-pending-buffer drop-if-busy design below already tolerates that
+// without changing PDM_BUF_BYTES itself.
 #define PDM_BUF_BYTES 256
 
 static bool pdm_mic_initialized = false;
@@ -118,9 +143,18 @@ static uint pdm_sm;
 static int pdm_dma_chan_a;
 static uint pdm_offset;
 
-static uint8_t pdm_buf_a[PDM_BUF_BYTES];
-static uint8_t pdm_buf_b[PDM_BUF_BYTES];
-static volatile bool pdm_writing_into_a = true;
+// Ring of completed buffers (replaces the old two-buffer, drop-if-busy
+// scheme). Measured: the decimators + feature stage take ~0.7ms avg but up to
+// ~3ms in bursts against a 0.8ms/buffer budget, and every dropped buffer is a
+// time discontinuity in the audio -- an audible click, which was the "scratchy
+// AM-radio" noise (impulses locked to the 2048-bit buffer joints). A ring
+// absorbs the bursts; it only drops if the consumer falls >15 buffers behind.
+#define PDM_RING_SLOTS 16
+static uint8_t pdm_ring[PDM_RING_SLOTS][PDM_BUF_BYTES];
+static volatile uint32_t pdm_ring_head = 0;    // slot the DMA is writing
+static volatile uint32_t pdm_ring_tail = 0;    // oldest completed, unprocessed slot
+static volatile uint32_t pdm_ring_filled = 0;  // completed, not yet processed
+static volatile bool pdm_proc_queued = false;
 
 // ~25.6ms of audio per decimated sample (4096 bytes * 8 bits / 1.28MHz) --
 // long enough to average out sigma-delta quantization noise, short enough
@@ -157,7 +191,6 @@ static uint16_t pdm_program_instructions[2];
 // first buffer's pointer is simply overwritten (that window is dropped)
 // rather than queuing unboundedly — acceptable for this first-pass level
 // metric, not for a real audio pipeline.
-static uint8_t *volatile pdm_pending_buf = 0;
 
 // Independent of the decimated min/max tracking below: a plain running
 // sum/count, for a one-shot "average popcount over exactly N bytes"
@@ -172,10 +205,11 @@ static volatile uint32_t pdm_raw_words_accum = 0;
 // blind to tone amplitude; this instead tracks how far any single 8-bit
 // (6.25us at 1.28MHz) snapshot swings from that baseline, which an
 // average, however it's windowed, cannot reveal. In practice an 8-bit
-// window is still far too short relative to an audio period to show much
-// swing on its own -- the FFT capture below is the metric that actually
-// proved this driver detects real sound; this is kept as a cheap go/no-go
-// number, not the primary evidence.
+// window (3.125us at the current 2.56MHz PDM_CLK_HZ) is still far too
+// short relative to an audio period to show much swing on its own -- the
+// FFT capture below is the metric that actually proved this driver
+// detects real sound; this is kept as a cheap go/no-go number, not the
+// primary evidence.
 static volatile uint32_t pdm_raw_min_popcount = 8;
 static volatile uint32_t pdm_raw_max_popcount = 0;
 
@@ -187,17 +221,21 @@ static volatile uint32_t pdm_raw_max_popcount = 0;
 // when quiet; every other metric in this file is too coarse a statistic to
 // show it. Packed 4 fresh bytes per 32-bit word (MSB-first, chronological)
 // so mic-fft-dump's CLI format and the host-side FFT script don't need to
-// change. 2048 words = 8192 bytes = 65536 bits = 51.2ms at 1.28MHz --
-// ~19.5Hz resolution, easily enough to resolve a ~1kHz tone.
+// change. 2048 words = 8192 bytes = 65536 bits = 25.6ms at the current
+// 2.56MHz PDM_CLK_HZ (was 51.2ms at the original 1.28MHz) -- 39Hz
+// resolution, easily enough to resolve a ~1kHz tone. Whatever reads
+// mic-fft-dump's output must use PDM_CLK_HZ's current value for its own
+// frequency axis, not a baked-in 1.28MHz.
 #define FFT_CAPTURE_WORDS 2048
 static uint32_t pdm_fft_capture[FFT_CAPTURE_WORDS];
 static volatile uint32_t pdm_fft_capture_index = 0;
 static volatile bool pdm_fft_capturing = false;
 
-static void pdm_process_buffer(void) {
-    uint8_t *buf = pdm_pending_buf;
-    if (!buf) return;
-    pdm_pending_buf = 0;
+static volatile uint32_t pdm_stat_isr, pdm_stat_drop, pdm_stat_proc, pdm_stat_proc_max_us, pdm_stat_proc_sum_us;
+static volatile uint32_t pdm_stat_t_fft, pdm_stat_t_dtmf, pdm_stat_t_voice;
+
+static void pdm_process_one(uint8_t *buf) {
+    uint32_t t0 = timer_hw->timerawl;
 
     if (pdm_fft_capturing) {
         uint32_t idx = pdm_fft_capture_index;
@@ -215,17 +253,22 @@ static void pdm_process_buffer(void) {
     // A no-op whenever mic-fft-scan hasn't been started; see
     // pdm_fft_scan.c for the on-device decimate/FFT/average/report
     // pipeline this feeds.
+    uint32_t ta = timer_hw->timerawl;
     pdm_fft_scan_feed(buf, PDM_BUF_BYTES);
+    uint32_t tb = timer_hw->timerawl;
 
     // Continuous DTMF decoder -- always running, no start/stop. See
     // pdm_dtmf.c.
     pdm_dtmf_feed(buf, PDM_BUF_BYTES);
+    uint32_t tc = timer_hw->timerawl;
 
     // Continuous voice-command recognition -- always running, no
     // start/stop. See voice_cmd.c (supersedes the old pdm_melspec.c,
     // which did the same FFT/mel stage but with no trained model behind
     // it yet).
     voice_cmd_feed(buf, PDM_BUF_BYTES);
+    uint32_t td = timer_hw->timerawl;
+    pdm_stat_t_fft += tb - ta; pdm_stat_t_dtmf += tc - tb; pdm_stat_t_voice += td - tc;
 
     uint32_t sum = 0;
     uint32_t local_raw_min = pdm_raw_min_popcount;
@@ -251,6 +294,11 @@ static void pdm_process_buffer(void) {
         pdm_block_sum = 0;
         pdm_block_words = 0;
     }
+
+    uint32_t dt = timer_hw->timerawl - t0;
+    pdm_stat_proc++;
+    pdm_stat_proc_sum_us += dt;
+    if (dt > pdm_stat_proc_max_us) pdm_stat_proc_max_us = dt;
 }
 
 // Single-channel ping-pong, re-armed from the ISR on every completion,
@@ -265,29 +313,62 @@ static void pdm_process_buffer(void) {
 // starves run() at the interrupt level — explaining the watchdog resets
 // that traced back to this driver. Re-arming through an explicit trigger
 // write here, every time, sidesteps the whole question.
+// Drains up to 2 completed buffers per scheduler slice (keeps run() responsive),
+// re-queueing itself while more are waiting. Only one instance is ever queued.
+static void pdm_process_buffer(void) {
+    for (int n = 0; n < 2 && pdm_ring_filled > 0; n++) {
+        pdm_process_one(pdm_ring[pdm_ring_tail]);
+        pdm_ring_tail = (pdm_ring_tail + 1) % PDM_RING_SLOTS;
+        uint32_t save = save_and_disable_interrupts();
+        pdm_ring_filled--;
+        restore_interrupts(save);
+    }
+    uint32_t save = save_and_disable_interrupts();
+    bool more = pdm_ring_filled > 0;
+    if (!more) pdm_proc_queued = false;
+    restore_interrupts(save);
+    if (more) later(pdm_process_buffer);
+}
+
+static volatile uint32_t pdm_isr_fifo_hist[5];
+
+void pdm_mic_read_stage_us(uint32_t out[3]) {
+    out[0] = pdm_stat_t_fft; out[1] = pdm_stat_t_dtmf; out[2] = pdm_stat_t_voice;
+    pdm_stat_t_fft = pdm_stat_t_dtmf = pdm_stat_t_voice = 0;
+}
+
+void pdm_mic_read_proc_stats(uint32_t out[5]) {
+    out[0] = pdm_stat_isr; out[1] = pdm_stat_drop; out[2] = pdm_stat_proc; out[3] = pdm_stat_proc_max_us; out[4] = pdm_stat_proc_sum_us;
+    pdm_stat_isr = pdm_stat_drop = pdm_stat_proc = pdm_stat_proc_max_us = pdm_stat_proc_sum_us = 0;
+}
+
+
+void pdm_mic_read_isr_fifo_hist(uint32_t out[5]) {
+    for (int i = 0; i < 5; i++) { out[i] = pdm_isr_fifo_hist[i]; pdm_isr_fifo_hist[i] = 0; }
+}
+
 static void pdm_dma_isr(void) {
     if (!dma_channel_get_irq0_status(pdm_dma_chan_a)) return;
+    uint32_t lvl = pio_sm_get_rx_fifo_level(pdm_pio, pdm_sm);
+    pdm_isr_fifo_hist[lvl > 4 ? 4 : lvl]++;
     dma_channel_acknowledge_irq0(pdm_dma_chan_a);
 
-    uint8_t *finished_buf = pdm_writing_into_a ? pdm_buf_a : pdm_buf_b;
-    uint8_t *next_buf = pdm_writing_into_a ? pdm_buf_b : pdm_buf_a;
-    pdm_writing_into_a = !pdm_writing_into_a;
-
-    dma_channel_set_write_addr(pdm_dma_chan_a, next_buf, false);
+    pdm_stat_isr++;
+    bool overrun = (pdm_ring_filled >= PDM_RING_SLOTS - 1);
+    if (overrun) {
+        pdm_stat_drop++;   // consumer hopelessly behind: rewrite this slot, losing it
+    } else {
+        pdm_ring_filled++;
+        pdm_ring_head = (pdm_ring_head + 1) % PDM_RING_SLOTS;
+    }
+    dma_channel_set_write_addr(pdm_dma_chan_a, pdm_ring[pdm_ring_head], false);
     dma_channel_set_trans_count(pdm_dma_chan_a, PDM_BUF_BYTES, true);
 
     // later() appends to TimbreOS's fixed-depth (NUM_ACTIONS=80) action
-    // queue every time it's called; calling it unconditionally on every
-    // IRQ, as an earlier version of this file did, can out-pace run()
-    // draining that queue and overflow it — a fatal ACTION_OVERRUN that
-    // halts the CPU via system_failure(), which is what was actually
-    // tripping the watchdog (run() never gets back around to pat_dog()
-    // once halted). Only queue pdm_process_buffer when nothing is already
-    // pending; it clears pdm_pending_buf when it runs, so the next real
-    // completion queues exactly one more — never more than one in flight.
-    bool was_pending = (pdm_pending_buf != 0);
-    pdm_pending_buf = finished_buf;
-    if (!was_pending) {
+    // queue; calling it on every IRQ can overflow it (fatal ACTION_OVERRUN),
+    // so exactly one pdm_process_buffer is ever queued at a time.
+    if (!overrun && !pdm_proc_queued) {
+        pdm_proc_queued = true;
         later(pdm_process_buffer);
     }
 }
@@ -354,7 +435,6 @@ void pdm_mic_init(void) {
     pio_sm_init(pdm_pio, pdm_sm, offset, &c);
     pio_sm_set_enabled(pdm_pio, pdm_sm, true);
 
-    pdm_writing_into_a = true;
     dma_channel_config cfg_a = dma_channel_get_default_config(pdm_dma_chan_a);
     // push_thresh=8 + shift-LEFT means each FIFO entry's fresh 8 sampled
     // bits land in the LOW byte; the upper 24 bits are stale leftovers
@@ -370,7 +450,7 @@ void pdm_mic_init(void) {
     channel_config_set_read_increment(&cfg_a, false);
     channel_config_set_write_increment(&cfg_a, true);
     channel_config_set_dreq(&cfg_a, pio_get_dreq(pdm_pio, pdm_sm, false));
-    dma_channel_configure(pdm_dma_chan_a, &cfg_a, pdm_buf_a, &pdm_pio->rxf[pdm_sm],
+    dma_channel_configure(pdm_dma_chan_a, &cfg_a, pdm_ring[0], &pdm_pio->rxf[pdm_sm],
                            PDM_BUF_BYTES, true);
 
     dma_channel_set_irq0_enabled(pdm_dma_chan_a, true);

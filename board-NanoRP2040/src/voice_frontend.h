@@ -12,7 +12,8 @@ typedef struct {
     int16_t prev_half[VOICE_HOP_SIZE];
     int8_t  spectrogram[VOICE_NUM_FRAMES][VOICE_NUM_MELS];
     uint8_t frame_write_idx;
-    uint8_t active_frames;
+    uint8_t active_frames;   /* 0 = idle; else frames in the current onset-armed window */
+    uint8_t onset_run;       /* consecutive loud frames while idle */
     uint8_t cooldown_frames;
 } voice_frontend_t;
 

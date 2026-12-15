@@ -1,3 +1,6 @@
+#define ONSET_ENERGY 600000u
+#define ONSET_FRAMES 3
+#define ONSET_PREROLL 6   /* keep equal to ONSET_PREROLL in Scripts/train_and_export_voice.py */
 #include "voice_frontend.h"
 #include <string.h>
 
@@ -151,14 +154,27 @@ bool voice_frontend_push_samples(voice_frontend_t *fe, const int16_t *pcm_128, i
         return false;
     }
 
-    /* Simple VAD gate: trigger inference after 45 speech frames (~720 ms) */
-    if (frame_energy > 4000) {
-        fe->active_frames++;
-    } else if (fe->active_frames > 0) {
-        fe->active_frames--;
+    /* Onset-armed window. The model was trained on clips whose word starts
+     * near frame 0, so the window must start just before the word. The old
+     * gate (45 loud frames, net of quiet ones, ~720 ms) never fired on an
+     * isolated word, whose loud part is only ~250 ms: it needed continuous
+     * speech. Instead: ONSET_FRAMES consecutive loud frames mark the word
+     * start; the window then runs until it holds VOICE_NUM_FRAMES frames,
+     * beginning ONSET_PREROLL frames before the first loud one.
+     * frame_energy is mean-square/2 (see above): 600000 is rms ~1100, above
+     * room noise (rms 30-1000) and well below speech (rms 4000-10000). */
+    if (fe->active_frames == 0) {            /* idle: look for an onset */
+        if (frame_energy > ONSET_ENERGY) {
+            if (++fe->onset_run >= ONSET_FRAMES) {
+                fe->active_frames = ONSET_FRAMES + ONSET_PREROLL;  /* frames in the window so far */
+                fe->onset_run = 0;
+            }
+        } else {
+            fe->onset_run = 0;
+        }
+        return false;
     }
-
-    if (fe->active_frames >= 45) {
+    if (++fe->active_frames >= VOICE_NUM_FRAMES) {
         /* Unroll circular spectrogram into chronological order for Core 1 */
         uint8_t r = fe->frame_write_idx;
         for (int t = 0; t < VOICE_NUM_FRAMES; t++) {
@@ -166,7 +182,7 @@ bool voice_frontend_push_samples(voice_frontend_t *fe, const int16_t *pcm_128, i
             r = (r + 1) % VOICE_NUM_FRAMES;
         }
         fe->active_frames = 0;
-        fe->cooldown_frames = 35; /* ~560 ms refractory period to prevent double triggers */
+        fe->cooldown_frames = 20; /* ~320 ms: let the word's tail die before listening for the next onset */
         return true;
     }
     return false;

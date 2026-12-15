@@ -31,6 +31,28 @@ void mic_level_cli(void) {
     printCr();
 }
 
+void mic_dma_stats_cli(void) {
+    pdm_mic_init();
+    uint32_t h[5];
+    pdm_mic_read_isr_fifo_hist(h);
+    print("mic-dma: FIFO level at ISR entry 0/1/2/3/4+ = ");
+    for (int i = 0; i < 5; i++) { printDec(h[i]); print(i < 4 ? " / " : ""); }
+    printCr();
+    uint32_t p[5];
+    uint32_t st[3];
+    pdm_mic_read_stage_us(st);
+    pdm_mic_read_proc_stats(p);
+    print("mic-dma: buffers="); printDec(p[0]);
+    print(" dropped="); printDec(p[1]);
+    print(" processed="); printDec(p[2]);
+    print(" proc_max_us="); printDec(p[3]);
+    print(" proc_avg_us="); printDec(p[2] ? p[4] / p[2] : 0);
+    print(" per-buf us: fft="); printDec(p[2] ? st[0] / p[2] : 0);
+    print(" dtmf="); printDec(p[2] ? st[1] / p[2] : 0);
+    print(" voice="); printDec(p[2] ? st[2] / p[2] : 0);
+    printCr();
+}
+
 void mic_scope_mirror_cli(void) {
     pdm_mic_start_scope_mirror();
     print("mic: scope mirror running -- probe D8 (clock) and D9 (data)");

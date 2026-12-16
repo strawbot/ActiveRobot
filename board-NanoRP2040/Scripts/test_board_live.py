@@ -39,7 +39,7 @@ def main():
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
                 m = re.search(r'(heard|unsure) "(\w+)" score=(\d+)', line.decode(errors="replace"))
-                if m: got.append((("" if m.group(1) == "heard" else "~") + m.group(2).lower(), int(m.group(3))))   # names are in capitals; score = confidence margin; "~word" = ignored as unsure
+                if m: got.append((("" if m.group(1) == "heard" else "~") + ("silence" if m.group(2).lower() == "unknown" else m.group(2).lower()), int(m.group(3))))   # names are in capitals; score = confidence margin; "~word" = ignored as unsure
         return got
 
     print("\033[2J\033[H\n\n\033[1;44;37m   SILENCE - do not speak yet (calibrating, ~12 s)   \033[0m\n", flush=True)

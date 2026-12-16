@@ -93,6 +93,31 @@ static void fft256_q15(int16_t *real, int16_t *imag) {
     }
 }
 
+/* Does the 60-hop window now in the ring look like a spoken word? See GATE_* in voice_frontend.h. */
+static bool window_gate_ok(const voice_frontend_t *fe) {
+    uint8_t z[VOICE_NUM_FRAMES];
+    int nl = 0, run = 0, longest = 0, first = -1, last = -1;
+    uint8_t r = fe->frame_write_idx;                 /* oldest hop */
+    for (int t = 0; t < VOICE_NUM_FRAMES; t++) {
+        if (fe->hop_loud[r]) {
+            z[nl++] = fe->hop_zcr[r];
+            if (++run > longest) longest = run;
+            if (first < 0) first = t;
+            last = t;
+        } else {
+            run = 0;
+        }
+        r = (r + 1) % VOICE_NUM_FRAMES;
+    }
+    if (nl == 0 || longest < GATE_RUN_MIN || longest > GATE_RUN_MAX || last - first + 1 < GATE_SPAN_MIN) return false;
+    for (int i = 1; i < nl; i++) {                   /* insertion sort: nl <= 60 */
+        uint8_t v = z[i]; int j = i - 1;
+        while (j >= 0 && z[j] > v) { z[j + 1] = z[j]; j--; }
+        z[j + 1] = v;
+    }
+    return z[nl / 2] >= GATE_ZCR_MIN;
+}
+
 void voice_frontend_init(voice_frontend_t *fe) {
     init_fft_tables();
     memset(fe, 0, sizeof(voice_frontend_t));
@@ -102,6 +127,12 @@ bool voice_frontend_push_samples(voice_frontend_t *fe, const int16_t *pcm_128, i
     int16_t real[VOICE_FFT_SIZE];
     int16_t imag[VOICE_FFT_SIZE];
     uint32_t frame_energy = 0;
+    uint16_t zcr = 0;
+
+    /* Sign changes across the 256-sample frame (previous hop, then this one): the gate's zero-crossing count. */
+    bool neg = fe->prev_half[0] < 0;
+    for (int i = 1; i < VOICE_HOP_SIZE; i++) { bool n = fe->prev_half[i] < 0; zcr += n != neg; neg = n; }
+    for (int i = 0; i < VOICE_HOP_SIZE; i++) { bool n = pcm_128[i] < 0; zcr += n != neg; neg = n; }
 
     /* Assemble 256-sample overlapped frame and apply Q15 Hann window */
     for (int i = 0; i < VOICE_HOP_SIZE; i++) {
@@ -147,6 +178,8 @@ bool voice_frontend_push_samples(voice_frontend_t *fe, const int16_t *pcm_128, i
         if (val < -128) val = -128;
         fe->spectrogram[col][m] = (int8_t)val;
     }
+    fe->hop_loud[col] = frame_energy > ONSET_ENERGY;
+    fe->hop_zcr[col] = (uint8_t)zcr;
     fe->frame_write_idx = (col + 1) % VOICE_NUM_FRAMES;
 
     if (fe->cooldown_frames > 0) {
@@ -175,14 +208,16 @@ bool voice_frontend_push_samples(voice_frontend_t *fe, const int16_t *pcm_128, i
         return false;
     }
     if (++fe->active_frames >= VOICE_NUM_FRAMES) {
+        fe->active_frames = 0;
+        fe->cooldown_frames = 20; /* ~320 ms: let the word's tail die before listening for the next onset */
+        if (!fe->gate_off && !window_gate_ok(fe)) { fe->windows_gated++; return false; }
+        fe->windows_passed++;
         /* Unroll circular spectrogram into chronological order for Core 1 */
         uint8_t r = fe->frame_write_idx;
         for (int t = 0; t < VOICE_NUM_FRAMES; t++) {
             memcpy(out_spec[t], fe->spectrogram[r], VOICE_NUM_MELS);
             r = (r + 1) % VOICE_NUM_FRAMES;
         }
-        fe->active_frames = 0;
-        fe->cooldown_frames = 20; /* ~320 ms: let the word's tail die before listening for the next onset */
         return true;
     }
     return false;

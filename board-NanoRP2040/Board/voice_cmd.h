@@ -39,6 +39,15 @@ void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score);
 // Smallest winning margin (see voice_cmd_last) that counts as "heard"; anything
 // narrower is printed as "voice: unsure" and ignored. 0 disables the filter.
 void voice_cmd_set_min_margin(int32_t margin);
+
+// Window gate (see GATE_* in src/voice_frontend.h): on by default. Windows that do not look like a spoken word
+// are dropped before the CNN. Stats count windows handed on / dropped since boot.
+void voice_cmd_set_gate(bool on);
+void voice_cmd_gate_stats(uint32_t *passed, uint32_t *gated);
+
+// Deaf mode (voice-listen CLI word): while off, results are not reported at all.
+void voice_cmd_set_listening(bool on);
+bool voice_cmd_get_listening(void);
 int32_t voice_cmd_get_min_margin(void);
 
 // On/off switch for voice_cmd_feed's automatic "voice: heard ..." print

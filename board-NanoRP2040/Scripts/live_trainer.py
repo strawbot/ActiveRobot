@@ -62,7 +62,7 @@ class Adapter:
         for d in clip_dirs:
             for path in sorted(glob.glob(os.path.join(d, "rec_*.raw"))):
                 word = os.path.basename(path)[4:-4].rsplit("_", 1)[0]
-                if word in WORDS:
+                if word in WORDS or word == "unknown":
                     self._add(path, T.clip_to_window(np.fromfile(path, dtype="<i2"), len(self.orig) + 7), CLASSES.index(word))
         print(f"[adapt] {len(self.orig)} replay clips, {len(self.sx)} synthetic replay samples", flush=True)
 
@@ -75,14 +75,27 @@ class Adapter:
         with self.lock:
             return self.model(features_float(window[None]), training=False).numpy()[0]
 
+    def probs(self, window):
+        z = self.predict(window); e = np.exp(z - z.max())
+        return e / e.sum()
+
     def learn(self, src, window, label):
         self._add(src, window, label)
-        own_x, own_y = self.pool[src]
-        others = [k for k in self.pool if k != src]
+        self._fit(src, [src], self.steps)
+
+    def learn_many(self, items, steps):
+        """items: [(src, window, label)] -- e.g. one quiet-watch's worth of false triggers."""
+        for src, window, label in items:
+            self._add(src, window, label)
+        self._fit(items[0][0], [s for s, _, _ in items], steps)
+
+    def _fit(self, tag, srcs, steps):
+        own_x = np.concatenate([self.pool[s][0] for s in srcs]); own_y = np.concatenate([self.pool[s][1] for s in srcs])
+        others = [k for k in self.pool if k not in srcs]
         with self.lock:
-            self.stack.append((src, self.model.get_weights()))
+            self.stack.append((tag, self.model.get_weights()))
             del self.stack[:-5]
-            for _ in range(self.steps):
+            for _ in range(steps):
                 a = self.rng.choice(len(own_x), min(16, len(own_x)), replace=False)
                 parts_x, parts_y = [own_x[a]], [own_y[a]]
                 if others:
@@ -256,7 +269,7 @@ def live(ad, args):
                 for fl, text in ms.lines[lines_seen:]:
                     import re
                     m = re.search(r'heard "(\w+)"', text)
-                    if m and m.group(1).lower() != "silence": hear.append((fl * len(fr), m.group(1).lower()))
+                    if m and m.group(1).lower() not in ("silence", "unknown"): hear.append((fl * len(fr), m.group(1).lower()))
                 lines_seen = len(ms.lines)
                 key = os.read(fd_in, 1).decode(errors="ignore") if fd_in is not None and select.select([fd_in], [], [], 0)[0] else ""
                 if key == "q": break
@@ -322,6 +335,131 @@ def live(ad, args):
     ad.export(OUT_DIR)
 
 
+def cut_windows(pcm):
+    """[(start sample, 1 s of audio)] for every window the board's onset logic would cut from a continuous stream:
+    ONSET_FRAMES loud hops, window ONSET_PREROLL hops earlier, then the rest of the window plus a 20-hop cooldown."""
+    hop = T.HOP_SIZE
+    hops = len(pcm) // hop
+    e = ((pcm[:hops * hop].astype(np.int64).reshape(hops, hop) ** 2) >> 8).sum(axis=1)
+    loud = e > T.ONSET_ENERGY
+    out, h = [], 0
+    while h <= hops - T.ONSET_FRAMES:
+        if loud[h:h + T.ONSET_FRAMES].all():
+            s = (h - T.ONSET_PREROLL - 1) * hop
+            if s >= 0 and s + T.CLIP_SAMPLES <= len(pcm): out.append((s, pcm[s:s + T.CLIP_SAMPLES].copy()))
+            h += 60 - T.ONSET_PREROLL + 20
+        else:
+            h += 1
+    return out
+
+
+def quiet(ad, args):
+    """Quiet watch. The board keeps listening while you make ordinary noise and talk about anything EXCEPT the 9
+    command words, so every window it cuts is a false trigger. Counts them (board and host model), then learns the
+    windows as `unknown` so the next export triggers less on room noise and everyday speech.
+    Safeguards against untraining a word: p pauses (board deaf, audio discarded) so you can speak freely, and any
+    window where a command word is recognised strongly is held out of the negatives unless you opt it back in."""
+    from mic_stream import MicStream
+    import termios, tty, re
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    buf = np.zeros(FS * 3600, np.int16); n = 0
+    events = []                                   # (sample, word, score): the board's non-silence answers
+    segs, seg0, paused = [], None, False          # stretches of audio that count (not calibration, not paused)
+    fd_in = sys.stdin.fileno() if sys.stdin.isatty() else None
+    old = termios.tcgetattr(fd_in) if fd_in is not None else None
+    if fd_in is not None: tty.setcbreak(fd_in)
+    t0 = int(CAL_S * FS)
+
+    def counted():
+        return sum(b - a for a, b in segs) + ((n - seg0) if seg0 is not None else 0)
+
+    try:
+        with MicStream() as ms:
+            def say(text):
+                if args.board: os.write(ms.fd, text)
+            say(b"5 dtmf-calibrate\r\n")
+            lines_seen, last = 0, 0
+            for fr in ms.frames():
+                buf[n:n + len(fr)] = fr; n += len(fr)
+                for fl, text in ms.lines[lines_seen:]:
+                    m = re.search(r'heard "(\w+)" score=(\d+)', text)
+                    if m and n > t0 and not paused and m.group(1).lower() not in ("silence", "unknown"):
+                        events.append((n, m.group(1).lower(), int(m.group(2))))
+                lines_seen = len(ms.lines)
+                if seg0 is None and n > t0 and not paused: seg0 = n
+                key = os.read(fd_in, 1).decode(errors="ignore") if fd_in is not None and select.select([fd_in], [], [], 0)[0] else ""
+                if key == "p" and n > t0:
+                    paused = not paused
+                    if paused:
+                        if seg0 is not None: segs.append((seg0, n)); seg0 = None
+                        say(b"0 voice-listen\r\n")
+                    else:
+                        say(b"1 voice-listen\r\n"); seg0 = n + FS      # skip a second so the resume is not inside a window
+                if key == "q" or (args.minutes and counted() > args.minutes * 60 * FS): break
+                if n - last >= FS:
+                    last = n
+                    left = f"   ({max(0, args.minutes * 60 - counted() / FS):.0f} s left)" if args.minutes else ""
+                    if n <= t0:
+                        msg = "\033[1;43;30m  calibrating the tone detector -- stay SILENT  \033[0m"
+                    elif paused:
+                        msg = "\033[1;43;30m  PAUSED -- the board is deaf, nothing is counted or learned: speak freely.  p = resume  \033[0m"
+                    else:
+                        msg = "\033[1;44;97m  QUIET WATCH -- do NOT say the 9 words; talk about anything else, make noise, type, clap  \033[0m"
+                    print("\033[2J\033[H\n\n" + msg + f"\n\n  {counted() / FS / 60:.1f} min counted   windows the board cut: {len(ms.specs)}   "
+                          f"false triggers (a command word answered): {len(events)}{left}\n\n  p = pause (speak freely)   q = stop\n", flush=True)
+            if paused: say(b"1 voice-listen\r\n")
+    finally:
+        if old is not None: termios.tcsetattr(fd_in, termios.TCSADRAIN, old)
+    if seg0 is not None: segs.append((seg0, n))
+    mins = max(sum(b - a for a, b in segs) / FS / 60, 1e-9)
+    wins = []
+    for a, b in segs:
+        wins += [(s + a, w) for s, w in cut_windows(buf[a:b])]
+    probs = [ad.probs(T.clip_to_window(w, 5000 + k)) for k, (_, w) in enumerate(wins)]
+    preds = [CLASSES[int(np.argmax(p))] for p in probs]
+    host_fp = [k for k, p in enumerate(preds) if p not in ("silence", "unknown")]
+    # What the board said for each window: its answer arrives ~1 s after the window starts.
+    board_for = {}
+    for e, w, sc in events:
+        ks = [k for k, (s, _) in enumerate(wins) if s + int(0.8 * FS) <= e]
+        if ks and e - wins[ks[-1]][0] < 3 * FS: board_for[ks[-1]] = (w, sc)
+    print(f"\nQuiet watch: {mins:.1f} min counted, {len(wins)} windows cut from the stream (the board cut {len(ms.specs)})")
+    print(f"  board false triggers: {len(events)}   = {len(events) / mins:.1f} per minute   {dict(zip(*np.unique([w for _, w, _ in events], return_counts=True)))}")
+    print(f"  host model false triggers on the same windows: {len(host_fp)}   = {len(host_fp) / mins:.1f} per minute")
+    if events: print("  board margins:", sorted(s for _, _, s in events))
+    os.makedirs(OUT_DIR, exist_ok=True)
+    buf[:n].tofile(os.path.join(OUT_DIR, f"quiet_stream_{stamp}.raw"))
+    if args.measure or not wins: return
+    # A window where a command word is recognised STRONGLY may really be a command said by mistake: teaching it as
+    # `unknown` would untrain that word. Those are held out unless the user opts them back in.
+    strong = [k for k in range(len(wins))
+              if (preds[k] in WORDS and probs[k].max() >= args.strong) or (k in board_for and board_for[k][1] >= args.strong_margin)]
+    keep = set(range(len(wins))) - set(strong)
+    print(f"  {len(strong)} windows are held out of the negatives: a command word was recognised strongly "
+          f"(host p>={args.strong} or board margin>={args.strong_margin})")
+    if strong and fd_in is not None:
+        print("Held out. If one of these was really just noise (you did NOT say a command word), add it back:")
+        for j, k in enumerate(strong):
+            b = f"   board {board_for[k][0].upper()}:{board_for[k][1]}" if k in board_for else ""
+            print(f"  {j + 1}. t={wins[k][0] / FS:6.1f} s  host {preds[k].upper()} p={probs[k].max():.2f}{b}")
+        for tok in input("numbers to learn as noise anyway (or 'all'), Enter for none: ").split():
+            if tok == "all": keep.update(strong)
+            elif tok.isdigit() and 1 <= int(tok) <= len(strong): keep.add(strong[int(tok) - 1])
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    next_q = 1 + max([int(f.rsplit("_Q", 1)[1][:-4]) for f in glob.glob(os.path.join(LIVE_DIR, "rec_unknown_Q*.raw"))] + [0])
+    items = []
+    for k in sorted(keep):
+        file = os.path.join(LIVE_DIR, f"rec_unknown_Q{next_q:03d}.raw"); next_q += 1
+        wins[k][1].tofile(file)
+        items.append((file, T.clip_to_window(wins[k][1], next_q), CLASSES.index("unknown")))
+    print(f"\nLearning {len(items)} quiet windows as unknown ...", flush=True)
+    if not items: return
+    ad.learn_many(items, steps=min(200, 8 * max(1, len(items) // 4)))
+    after = [CLASSES[int(np.argmax(ad.predict(w)))] for _, w, _ in items]
+    print(f"  host false triggers on those windows now: {sum(p not in ('silence', 'unknown') for p in after)} of {len(items)}")
+    ad.export(OUT_DIR)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--simulate", metavar="DIR")
@@ -332,6 +470,13 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--steps", type=int, default=8)
     ap.add_argument("--rounds", type=int, default=2, help="simulate: passes over the clips")
+    ap.add_argument("--quiet", action="store_true",
+                    help="quiet watch: you say none of the 9 words, so every window the board cuts is a false trigger; "
+                         "counts them and (unless --measure) learns them as `unknown`")
+    ap.add_argument("--minutes", type=float, default=0, help="quiet: stop by itself after this long (0 = until q)")
+    ap.add_argument("--strong", type=float, default=0.8, help="quiet: host probability of a command word at/above which a window is held out of the negatives")
+    ap.add_argument("--strong-margin", type=int, default=30, help="quiet: board margin at/above which a window is held out")
+    ap.add_argument("--measure", action="store_true", help="quiet: only count false triggers, learn and save nothing")
     ap.add_argument("--no-board", dest="board", action="store_false")
     ap.add_argument("--min-peak", type=int, default=3500)
     ap.add_argument("--max-clips", type=int, default=0)
@@ -343,6 +488,7 @@ def main():
     print("[adapt] starting from", model, flush=True)
     ad = Adapter(model, args.replay, args.clips, lr=args.lr, steps=args.steps, seed=args.seed)
     if args.simulate: simulate(ad, args.simulate, args.rounds)
+    elif args.quiet: quiet(ad, args)
     else: live(ad, args)
 
 

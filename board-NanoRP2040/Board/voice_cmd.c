@@ -129,6 +129,13 @@ static bool g_report_silence = true;
 // Tune live with the voice-min-margin CLI word; 0 (the default) turns the filter off.
 static int32_t g_min_margin = 0;   // OFF: at 15 it dropped as many real words as strays (45 prompts: 36/45 vs 42/45 unfiltered)
 
+// Deaf mode: while off, recognition results are dropped -- nothing printed,
+// no blink, no command -- so the room can talk freely. The frontend keeps
+// running (a result is still computed), only the reporting is muted.
+static bool g_listening = true;
+void voice_cmd_set_listening(bool on) { g_listening = on; }
+bool voice_cmd_get_listening(void) { return g_listening; }
+
 // Tone-vs-voice gate: a window whose tone score reached TONE_WINDOW_SCORE at
 // any point while it was being collected is a tone, not a word, and is not
 // classified. The score is per 16 ms hop (see the update in feed_pcm_sample).
@@ -270,9 +277,12 @@ void voice_cmd_feed(const uint8_t *buf, int n_bytes) {
 
     if (g_result_pending) {
         g_result_pending = false;
-        bool unsure = g_last_cmd != VOICE_CMD_SILENCE && g_last_score < g_min_margin;
-        if (g_last_cmd != VOICE_CMD_SILENCE && !unsure) blink_voice_heard(1);
-        if (!fs_xfer_rx_active() && (g_report_silence || g_last_cmd != VOICE_CMD_SILENCE)) {
+        // UNKNOWN (a sound that is none of the 9 words) is "nothing heard", like SILENCE:
+        // no blink, and only printed with voice-report-silence on.
+        bool is_word = g_listening && g_last_cmd != VOICE_CMD_SILENCE && g_last_cmd != VOICE_CMD_UNKNOWN;
+        bool unsure = is_word && g_last_score < g_min_margin;
+        if (is_word && !unsure) blink_voice_heard(1);
+        if (g_listening && !fs_xfer_rx_active() && (g_report_silence || is_word)) {
             print(unsure ? "voice: unsure \"" : "voice: heard \""); print(VOICE_CMD_NAMES[g_last_cmd]);
             print("\" score="); printDec((uint32_t)(g_last_score < 0 ? -g_last_score : g_last_score));
             printCr();
@@ -283,6 +293,15 @@ void voice_cmd_feed(const uint8_t *buf, int n_bytes) {
 void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score) {
     *out_cmd = g_last_cmd;
     *out_score = g_last_score;
+}
+
+void voice_cmd_set_gate(bool on) {
+    g_fe.gate_off = !on;
+}
+
+void voice_cmd_gate_stats(uint32_t *passed, uint32_t *gated) {
+    *passed = g_fe.windows_passed;
+    *gated = g_fe.windows_gated;
 }
 
 void voice_cmd_set_min_margin(int32_t margin) {

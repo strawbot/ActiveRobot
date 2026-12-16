@@ -171,14 +171,14 @@ def clip_to_window(pcm_i16, seed=0):
 
 
 def load_real_recordings():
-    counts = {w: 0 for w in TARGET_WORDS}
-    clips = {w: [] for w in TARGET_WORDS}
+    counts = {w: 0 for w in TARGET_WORDS + ["unknown"]}    # "unknown": quiet-watch windows (live_trainer.py --quiet), the board's own false triggers
+    clips = {w: [] for w in TARGET_WORDS + ["unknown"]}
     holdout_takes = set(t for t in os.environ.get("HOLDOUT_TAKE", "").split(",") if t)
     dirs = [d for d in REAL_RECORDINGS_DIR.split(":") if os.path.isdir(d)]    # REAL_DIR may list several folders
     for path in sorted(p for d in dirs for p in glob.glob(f"{d}/rec_*.raw")):
         base = os.path.basename(path)[len("rec_"):-len(".raw")]
         word = base.rsplit("_", 1)[0]  # rec_<word>_<NN>.raw -> <word>
-        if word not in TARGET_WORDS:
+        if word not in clips:
             continue
         clip = clip_to_window(np.fromfile(path, dtype="<i2"), len(clips[word]) + 7)
         if base.rsplit("_", 1)[1] in holdout_takes:
@@ -565,7 +565,7 @@ if __name__ == "__main__":
     real_clips = load_real_recordings()
     if any(real_clips.values()):
         x_real_raw, y_real = [], []
-        for w in TARGET_WORDS:
+        for w in TARGET_WORDS + ["unknown"]:
             for clip in real_clips[w]:
                 x_real_raw.append(clip)
                 y_real.append(ALL_CLASSES.index(w))

@@ -49,6 +49,26 @@ void voice_min_margin_cli(void) {
     printCr();
 }
 
+// (0|1) listening on/off: 0 = deaf -- recognition results are dropped (no print,
+// no blink) until switched back on. For talking in the room without commands.
+void voice_listen_cli(void) {
+    uint32_t on = (uint32_t)ret();
+    voice_cmd_set_listening(on != 0);
+    print("voice-listen: "); print(on != 0 ? "on" : "off");
+    printCr();
+}
+
+// (0|1) window gate on/off, then prints "passed N gated M": windows handed to the model / dropped as not word-shaped.
+void voice_gate_cli(void) {
+    uint32_t on = (uint32_t)ret();
+    voice_cmd_set_gate(on != 0);
+    uint32_t passed, gated;
+    voice_cmd_gate_stats(&passed, &gated);
+    print("voice-gate: "); print(on != 0 ? "on" : "off");
+    print("  passed "); printDec(passed); print("  gated "); printDec(gated);
+    printCr();
+}
+
 void voice_report_silence_cli(void) {
     uint32_t on = (uint32_t)ret();
     voice_cmd_set_report_silence(on != 0);

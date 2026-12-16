@@ -50,6 +50,44 @@ full detail on each.
    a *generation* step silently skipped rows instead of a *rename* step
    silently collapsing them. Caught only by counting rows in the fab's
    returned review against the live BOM's row count and noticing a mismatch.
+7. **(found retroactively, Dec 2026, not a PCBWay catch) Via holes landing
+   inside a pad's solder-paste opening, same net.** Neither KiCad's DRC nor a
+   custom `.kicad_dru` rule can see this — KiCad's clearance check treats
+   touching same-net copper as "connected," not a violation (confirmed
+   empirically: a rule conditioned on `A.Type == 'Via' && B.Type == 'Pad'`
+   produced zero hits against a synthetic same-net via-on-pad case).
+   `check_via_on_pad.py` (next to this file) checks for it directly from the
+   pad/via geometry instead, matched to this project's own real ground truth
+   (see the "Via-in-pad note" above): it tests the via's *hole* against the
+   pad's *paste* opening specifically, not bare copper, and skips DNP
+   footprints and pads with no paste layer at all — exactly why PCBWay waved
+   off the Body-A2 hit as N/A (that pad has no paste layer, period) while
+   Q4's was real (fixed by moving the via off the pad). A first, cruder
+   hole-vs-copper version of this script over-reported badly (78 hits, mostly
+   vias merely brushing a neighboring pad's copper edge — normal tight
+   routing, not a real concern).
+   Running the corrected version against both boards actually sent to a fab:
+   `sma_node_lite.kicad_pcb` has 2 distinct spots whose hole sits inside a
+   paste opening (C4 pad 2 and C6 pad 2, both same-net), each showing up 12x
+   in `full_robot_panel.kicad_pcb` (once per limb-board copy), plus 2 more
+   specific to the body board (Q101 pad 2, Q601 pad 3); `rc_car.kicad_pcb`
+   has one, at U1 pad 2 (PACK_GND). **None of these were ever flagged by
+   PCBWay** (only Q4 and A2 were, and both are accounted for above) — these
+   boards are not to be changed, full stop.
+   But that's not the same as these spots being *confirmed safe* — checked
+   Q4's actual pre-fix position via the sma_node_lite `.history` folder's own
+   commit trail (and re-ran this script against that historical snapshot
+   directly, not just eyeballed coordinates): Q4's hole sat 0.64mm from its
+   pad's center right before the fix, moved to 0.8mm right after. C4 (0.47mm)
+   and C6 (0.446mm) are *both closer to their pad's center than Q4 ever was*,
+   on a *smaller* pad (0.56x0.62mm vs Q4's 1.475x0.6mm) — so there's no
+   geometric line separating "the kind of overlap PCBWay flags" from "the
+   kind it doesn't." The more likely explanation is PCBWay's review isn't
+   exhaustive across a 12-up panel, not that C4/C6-style overlap is
+   inherently fine. Treat a hit on an *existing, already-shipped* board as
+   "known, unflagged by the fab, left alone by instruction" — not as proof
+   the check is over-sensitive. Treat the same hit on *any new* via/pad
+   placement as a real thing to fix before submission, same as Q4 was.
 
 ## Checklist — run this before the *first* submission of any future board/panel
 
@@ -92,6 +130,18 @@ full detail on each.
   and diff its designator list against the live BOM export — don't just
   spot-check a few rows. A row with some columns filled and others blank
   (especially Designator) is a dropped component, not a formatting quirk.
+- [ ] **Via-hole-in-pad check.** Run `check_via_on_pad.py` (same directory as
+  this file) against the exact board/panel file being submitted, using
+  KiCad's own bundled Python (not the system one — see the script's own
+  header for the exact command). It flags a via hole landing inside a pad's
+  *paste* opening on its own net — the thing PCBWay actually cares about —
+  not mere copper-to-copper proximity. On an *existing, already-shipped*
+  board, a hit there that the fab never flagged stays as-is (see item 7
+  above) — but don't read that as proof it's safe; PCBWay's own review
+  turned out not to be exhaustive across a 12-up panel. On *any new*
+  via/pad placement, fix every hit this reports before submitting — one of
+  the two real catches on this order (Q4) was exactly this, at a smaller
+  overlap than several spots the fab's review happened to miss.
 
 Updating this file with new entries after future review rounds (on this or any
 other board) is expected — it's a running list, not a one-time pass.

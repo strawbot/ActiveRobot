@@ -75,6 +75,7 @@ Words // pdm-mic
 	voice-min-margin	voice_min_margin_cli	// (n) ignore answers whose winning margin is below n ("voice: unsure"); 0 = filter off (the default); right words score 6..60, strays 8..22
 	voice-listen	voice_listen_cli	// (0|1) 0 = deaf: recognition results are dropped (nothing printed, no blink) so you can talk freely; 1 = back to listening (default)
 	voice-gate	voice_gate_cli	// (0|1) window gate: 1 (default) drops windows that are not word-shaped (zero-crossings, loud-run length) before the CNN; 0 = off. Prints windows passed/gated since boot
+	voice-arm	voice_arm_cli	// (seconds) wake name: commands other than STOP are accepted this long after "marvin" was heard (each command restarts the timer); 0 = no name needed (always armed). Default 8
 	voice-report-silence	voice_report_silence_cli	// (0|1) on/off switch for auto-printing recognized SILENCE results (on by default; non-silence results always print)
 End
 

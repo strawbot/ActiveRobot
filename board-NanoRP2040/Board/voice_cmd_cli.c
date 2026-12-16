@@ -69,6 +69,15 @@ void voice_gate_cli(void) {
     printCr();
 }
 
+// (seconds) wake-name timeout: commands other than STOP are accepted for this long after the name was heard
+// (each accepted command restarts it); 0 = no name needed. Default 8.
+void voice_arm_cli(void) {
+    uint32_t s = (uint32_t)ret();
+    voice_cmd_set_arm_seconds(s);
+    print("voice-arm: "); if (s) { printDec(s); print(" s after the name"); } else print("off (always armed)");
+    printCr();
+}
+
 void voice_report_silence_cli(void) {
     uint32_t on = (uint32_t)ret();
     voice_cmd_set_report_silence(on != 0);

@@ -16,7 +16,10 @@ import edge_tts
 # ==============================================================================
 # 1. CONFIGURATION (Edit TARGET_WORDS anytime to augment your vocabulary)
 # ==============================================================================
-TARGET_WORDS = ["stop", "go", "left", "right", "back", "sleep", "fast", "play", "off"]
+# The robot's wake name ("marvin", two syllables, in Google Speech Commands so the base model has crowd data for it)
+# is the last word: firmware (Board/voice_cmd.c) arms command listening when it hears VOICE_CMD_MARVIN.
+WAKE_WORD = "marvin"
+TARGET_WORDS = ["stop", "go", "left", "right", "back", "sleep", "fast", "play", "off", WAKE_WORD]
 ALL_CLASSES = TARGET_WORDS + ["unknown", "silence"]
 
 SAMPLE_RATE = 8000      # 8 kHz captures speech formants up to 4 kHz & halves RP2040 FFT work

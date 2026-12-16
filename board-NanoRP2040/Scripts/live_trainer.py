@@ -177,7 +177,11 @@ class Stats:
         return 1.0 if not L else 1.0 - sum(r["ok"] for r in L) / len(L)
 
 
+FOCUS = None     # --focus WORD: half of all prompts are this word (e.g. the wake name while it has few clips)
+
+
 def pick_word(stats, prev):
+    if FOCUS and prev != FOCUS and random.random() < 0.5: return FOCUS
     ws = [(w, 1.0 + 3.0 * stats.weakness(w)) for w in WORDS if w != prev]
     return random.choices([w for w, _ in ws], [p for _, p in ws])[0]
 
@@ -261,6 +265,7 @@ def live(ad, args):
         with MicStream() as ms:
             if args.board:
                 os.write(ms.fd, b"5 dtmf-calibrate\r\n")     # the recogniser drops every window until this has run
+                os.write(ms.fd, b"0 voice-arm\r\n")          # answer every word, not only after the wake name: the trainer scores raw recognition
             draw(None, st, "calibrating the board's tone detector, then prompts start" if args.board else "starting", 0, args.board)
             next_at = int((CAL_S if args.board else LEAD_S) * FS)
             lines_seen, hear = 0, []
@@ -378,6 +383,7 @@ def quiet(ad, args):
             def say(text):
                 if args.board: os.write(ms.fd, text)
             say(b"5 dtmf-calibrate\r\n")
+            say(b"0 voice-arm\r\n")                      # count raw false triggers, not only those after a (false) wake name
             lines_seen, last = 0, 0
             for fr in ms.frames():
                 buf[n:n + len(fr)] = fr; n += len(fr)
@@ -411,6 +417,11 @@ def quiet(ad, args):
     finally:
         if old is not None: termios.tcsetattr(fd_in, termios.TCSADRAIN, old)
     if seg0 is not None: segs.append((seg0, n))
+    os.makedirs(OUT_DIR, exist_ok=True)
+    report = os.path.join(OUT_DIR, f"quiet_watch_{stamp}.txt")
+    def log(text=""):                    # to the screen AND appended to the report file at once, so nothing is lost to a screen clear
+        print(text, flush=True)
+        with open(report, "a") as f: f.write(text + "\n")
     mins = max(sum(b - a for a, b in segs) / FS / 60, 1e-9)
     wins = []
     for a, b in segs:
@@ -423,19 +434,19 @@ def quiet(ad, args):
     for e, w, sc in events:
         ks = [k for k, (s, _) in enumerate(wins) if s + int(0.8 * FS) <= e]
         if ks and e - wins[ks[-1]][0] < 3 * FS: board_for[ks[-1]] = (w, sc)
-    print(f"\nQuiet watch: {mins:.1f} min counted, {len(wins)} windows cut from the stream (the board cut {len(ms.specs)})")
-    print(f"  board false triggers: {len(events)}   = {len(events) / mins:.1f} per minute   {dict(zip(*np.unique([w for _, w, _ in events], return_counts=True)))}")
-    print(f"  host model false triggers on the same windows: {len(host_fp)}   = {len(host_fp) / mins:.1f} per minute")
-    if events: print("  board margins:", sorted(s for _, _, s in events))
-    os.makedirs(OUT_DIR, exist_ok=True)
+    log(f"\nQuiet watch: {mins:.1f} min counted, {len(wins)} windows cut from the stream (the board cut {len(ms.specs)})")
+    log(f"  board false triggers: {len(events)}   = {len(events) / mins:.1f} per minute   {dict(zip(*np.unique([w for _, w, _ in events], return_counts=True)))}")
+    log(f"  host model false triggers on the same windows: {len(host_fp)}   = {len(host_fp) / mins:.1f} per minute")
+    if events: log("  board margins:", sorted(s for _, _, s in events))
     buf[:n].tofile(os.path.join(OUT_DIR, f"quiet_stream_{stamp}.raw"))
+    log(f"  report: {report}")
     if args.measure or not wins: return
     # A window where a command word is recognised STRONGLY may really be a command said by mistake: teaching it as
     # `unknown` would untrain that word. Those are held out unless the user opts them back in.
     strong = [k for k in range(len(wins))
               if (preds[k] in WORDS and probs[k].max() >= args.strong) or (k in board_for and board_for[k][1] >= args.strong_margin)]
     keep = set(range(len(wins))) - set(strong)
-    print(f"  {len(strong)} windows are held out of the negatives: a command word was recognised strongly "
+    log(f"  {len(strong)} windows are held out of the negatives: a command word was recognised strongly "
           f"(host p>={args.strong} or board margin>={args.strong_margin})")
     if strong and fd_in is not None:
         print("Held out. If one of these was really just noise (you did NOT say a command word), add it back:")
@@ -452,11 +463,11 @@ def quiet(ad, args):
         file = os.path.join(LIVE_DIR, f"rec_unknown_Q{next_q:03d}.raw"); next_q += 1
         wins[k][1].tofile(file)
         items.append((file, T.clip_to_window(wins[k][1], next_q), CLASSES.index("unknown")))
-    print(f"\nLearning {len(items)} quiet windows as unknown ...", flush=True)
+    log(f"\nLearning {len(items)} quiet windows as unknown ...")
     if not items: return
     ad.learn_many(items, steps=min(200, 8 * max(1, len(items) // 4)))
     after = [CLASSES[int(np.argmax(ad.predict(w)))] for _, w, _ in items]
-    print(f"  host false triggers on those windows now: {sum(p not in ('silence', 'unknown') for p in after)} of {len(items)}")
+    log(f"  host false triggers on those windows now: {sum(p not in ('silence', 'unknown') for p in after)} of {len(items)}")
     ad.export(OUT_DIR)
 
 
@@ -477,12 +488,15 @@ def main():
     ap.add_argument("--strong", type=float, default=0.8, help="quiet: host probability of a command word at/above which a window is held out of the negatives")
     ap.add_argument("--strong-margin", type=int, default=30, help="quiet: board margin at/above which a window is held out")
     ap.add_argument("--measure", action="store_true", help="quiet: only count false triggers, learn and save nothing")
+    ap.add_argument("--focus", metavar="WORD", help="live: half of the prompts are this word (e.g. marvin while it has few clips)")
     ap.add_argument("--no-board", dest="board", action="store_false")
     ap.add_argument("--min-peak", type=int, default=3500)
     ap.add_argument("--max-clips", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     random.seed(args.seed)
+    global FOCUS
+    FOCUS = args.focus
     model = args.model or next(p for p in [os.path.join(OUT_DIR, "voice_model_live.keras"), os.path.join(HERE, "voice_model.keras")]
                                if os.path.exists(p))
     print("[adapt] starting from", model, flush=True)

@@ -40,6 +40,11 @@ void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score);
 // narrower is printed as "voice: unsure" and ignored. 0 disables the filter.
 void voice_cmd_set_min_margin(int32_t margin);
 
+// Wake name: commands (other than STOP) are accepted only for this many seconds after the robot
+// hears its name (VOICE_CMD_MARVIN), each accepted command restarting the timer. 0 = no name needed.
+void voice_cmd_set_arm_seconds(uint32_t seconds);
+uint32_t voice_cmd_get_arm_seconds(void);
+
 // Window gate (see GATE_* in src/voice_frontend.h): on by default. Windows that do not look like a spoken word
 // are dropped before the CNN. Stats count windows handed on / dropped since boot.
 void voice_cmd_set_gate(bool on);

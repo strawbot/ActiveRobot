@@ -38,7 +38,7 @@ void voice_frontend_init(voice_frontend_t *fe);
  * ~1%, ~77% of false triggers are dropped. */
 #define GATE_ZCR_MIN 13      /* of 255 sign-change slots, ~0.05 */
 #define GATE_RUN_MIN 6
-#define GATE_RUN_MAX 24
+#define GATE_RUN_MAX 30      /* 24 clipped two-syllable "marvin" (runs up to 25 hops); 30 costs no false-trigger rejection */
 #define GATE_SPAN_MIN 6
 
 bool voice_frontend_push_samples(voice_frontend_t *fe, const int16_t *pcm_128, int8_t out_spec[VOICE_NUM_FRAMES][VOICE_NUM_MELS]);

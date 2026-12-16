@@ -58,6 +58,7 @@
 #include "multicore.h"
 #include "printers.h"
 #include "clocks.h"
+#include "project_defs.h"   // ONE_SECOND
 
 // 2.56MHz (pdm_mic.c's PDM_CLK_HZ) / 320 = 8000Hz exactly -- half
 // pdm_dtmf.c's 16kHz, matching train_and_export_voice.py's SAMPLE_RATE.
@@ -128,6 +129,25 @@ static bool g_report_silence = true;
 // printed as "voice: unsure" and does NOT count as heard (no blink, no command).
 // Tune live with the voice-min-margin CLI word; 0 (the default) turns the filter off.
 static int32_t g_min_margin = 0;   // OFF: at 15 it dropped as many real words as strays (45 prompts: 36/45 vs 42/45 unfiltered)
+
+// Wake name. After g_arm_seconds without a name or an accepted command the robot falls back to
+// listening for its name (VOICE_CMD_MARVIN) only: every other word is printed as "ignored" and
+// does nothing. Hearing the name arms it for g_arm_seconds, and each accepted command
+// restarts that timer. STOP is always accepted (a false stop is harmless, a missed one is not).
+// g_arm_seconds = 0 turns the name requirement off (always armed), as before.
+static uint32_t g_arm_seconds = 8;
+static Long g_armed_until = 0;      // get_ticks() deadline of the armed period
+static bool g_was_armed = false;    // so the fall-back is announced once
+
+static bool is_armed(void) {
+    // Long is unsigned: take the difference as signed or it stays "positive" forever after the deadline.
+    return g_arm_seconds == 0 || (g_armed_until != 0 && (int32_t)(g_armed_until - get_ticks()) > 0);
+}
+
+static void arm_now(void) {
+    g_armed_until = get_ticks() + (Long)g_arm_seconds * ONE_SECOND;
+    g_was_armed = true;
+}
 
 // Deaf mode: while off, recognition results are dropped -- nothing printed,
 // no blink, no command -- so the room can talk freely. The frontend keeps
@@ -281,18 +301,41 @@ void voice_cmd_feed(const uint8_t *buf, int n_bytes) {
         // no blink, and only printed with voice-report-silence on.
         bool is_word = g_listening && g_last_cmd != VOICE_CMD_SILENCE && g_last_cmd != VOICE_CMD_UNKNOWN;
         bool unsure = is_word && g_last_score < g_min_margin;
-        if (is_word && !unsure) blink_voice_heard(1);
+        bool is_name = is_word && !unsure && g_last_cmd == VOICE_CMD_MARVIN;
+        // A command is accepted while armed (or STOP, any time); the name always is, and arms.
+        bool accepted = is_word && !unsure && (is_name || g_last_cmd == VOICE_CMD_STOP || is_armed());
+        if (accepted) blink_voice_heard(is_name ? 2 : 1);
         if (g_listening && !fs_xfer_rx_active() && (g_report_silence || is_word)) {
-            print(unsure ? "voice: unsure \"" : "voice: heard \""); print(VOICE_CMD_NAMES[g_last_cmd]);
+            print(unsure ? "voice: unsure \"" : (is_word && !accepted ? "voice: ignored \"" : "voice: heard \""));
+            print(VOICE_CMD_NAMES[g_last_cmd]);
             print("\" score="); printDec((uint32_t)(g_last_score < 0 ? -g_last_score : g_last_score));
             printCr();
         }
+        if (accepted && (is_name || is_armed())) {      // the name arms; a command while armed keeps it armed
+            bool was = g_was_armed && is_armed();
+            arm_now();
+            if (is_name && !was && g_arm_seconds && !fs_xfer_rx_active()) { print("voice: armed"); printCr(); }
+        }
+    }
+    if (g_was_armed && g_arm_seconds && !is_armed()) {
+        g_was_armed = false;
+        if (!fs_xfer_rx_active()) { print("voice: disarmed (say the name first)"); printCr(); }
     }
 }
 
 void voice_cmd_last(voice_cmd_t *out_cmd, int32_t *out_score) {
     *out_cmd = g_last_cmd;
     *out_score = g_last_score;
+}
+
+void voice_cmd_set_arm_seconds(uint32_t seconds) {
+    g_arm_seconds = seconds;
+    g_armed_until = 0;
+    g_was_armed = false;
+}
+
+uint32_t voice_cmd_get_arm_seconds(void) {
+    return g_arm_seconds;
 }
 
 void voice_cmd_set_gate(bool on) {

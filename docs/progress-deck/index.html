@@ -1988,6 +1988,58 @@
   <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: limb_board/panel, full_robot_panel fab_output README (21 Nov – 1 Dec)</p>
   <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">55</p>
 </section>
+<section class="slide" id="flexure" data-transition="fade" style="display:flex; flex-direction:column; gap:36px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#7a5410">Limb board · Sensing tension · 1 of 2</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Feeling tension in the wire, as a tendon does</h2>
+  </div>
+  <div style="display:flex; align-items:center; justify-content:center; padding:16px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px">
+    <img src="media/flexure_sketch.webp" alt="Sketch of the flexure board: top view with two muscle wires clamped at the right end of two tongues, each with two strain gauges; side view showing the wire held 3 mm above the board on two pins; end view showing the two clamps" style="width:1400px; height:362px">
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:40px">
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Tension at the clamp</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A brass clamp soldered across two pins 1 mm apart holds the wire 3 mm above the board. The pins are a cantilever, so a pull bends the tongue.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Wire on the back</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">The wire runs on the empty back of the board. The gauges and all other parts sit on the front, on two tongues cut into one end.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#0b7a62">Heat cancels out</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A matching gauge on the rigid board sees the same temperature but no strain, so the reading follows tension, not activation.</p>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1500px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: limb_board/sma_node_lite strain_flexure_prototype, commit c5aab53. Prototype design; no measurements here yet.</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">56</p>
+</section>
+<section class="slide" id="flexureread" data-transition="fade" style="display:flex; flex-direction:column; gap:36px; padding:128px 128px 160px; background:#f2f0e9">
+  <div style="display:flex; flex-direction:column; gap:16px">
+    <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#7a5410">Limb board · Sensing tension · 2 of 2</p>
+    <h2 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; font-weight:600; line-height:1.1; letter-spacing:-1px; color:#14201e">Reading tiny strain with a half bridge</h2>
+  </div>
+  <div style="display:flex; flex-direction:row; gap:48px; align-items:flex-start">
+    <div style="display:flex; align-items:center; justify-content:center; padding:16px; background:#ffffff; border:2px solid #d3cebf; border-radius:16px">
+      <img src="media/flexure_schematic.png" alt="Schematic: active and reference strain gauges with two 350 ohm 0.1% resistors on 3.3 V, a switch selecting between two gauge pairs, a low-side MOSFET controlled by the sense power enable pin, and a differential amplifier feeding the ADC" style="width:840px; height:553px">
+    </div>
+    <div style="display:flex; flex-direction:column; gap:22px; flex:1; min-width:0">
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">Active against reference</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">Each wire has an active and a matching dummy gauge. Two 350 Ω 0.1% resistors complete the bridge, so strain unbalances it and heat does not.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#14201e">One reader, two wires</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A switch picks wire A or B. The chip’s own op-amp measures the difference and its ADC reads it.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <h3 style="font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#0b7a62">On only when sampling</h3>
+      <p style="font-family:'IBM Plex Sans', Arial, sans-serif; font-size:26px; line-height:1.4; color:#4a5560">A low-side switch cuts the 9 to 14 mA bridge current. Strain is sampled every 5 to 10 drive cycles, skipping that cycle’s pulse for a quiet window.</p>
+    </div>
+    </div>
+  </div>
+  <p style="position:absolute; bottom:64px; left:128px; width:1500px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#5a6560">Source: sma_node_lite strain_flexure_prototype schematic, commit c5aab53. Prototype design; no measurements here yet.</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">57</p>
+</section>
 <section class="slide" id="next" data-transition="fade" style="display:flex; flex-direction:column; gap:56px; padding:128px 128px 160px; background:#0a100f">
   <div style="display:flex; flex-direction:column; gap:16px">
     <p style="font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; letter-spacing:4px; text-transform:uppercase; color:#1fc8a0">What comes next</p>
@@ -2020,11 +2072,11 @@
     </div>
   </div>
   <p style="position:absolute; bottom:64px; left:128px; width:1300px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; color:#8fa8a2">Source: protocol §9 open items; BRINGUP_PLAN.md; Strawbot v2 list</p>
-  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">56</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">58</p>
 </section>
 <section class="slide" id="30f2ad82" style="background:#0a100f">
   <h1 id="42da5cc8" style="position:absolute; top:calc(50% - 40px); left:128px; width:1500px; font-family:'Space Grotesk', Arial, sans-serif; font-size:140px; line-height:1; letter-spacing:-3px; color:#f2f0e9; transform:translateY(-50%)">Updates to follow...</h1>
-  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">57</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#8fa8a2">59</p>
 </section>
 <section class="slide" id="c439243b" style="background:#f2f0e9">
   <h2 id="dbce1427" style="position:absolute; top:112px; left:128px; width:1664px; font-family:'Space Grotesk', Arial, sans-serif; font-size:72px; line-height:1.1; letter-spacing:-1px; color:#14201e">Five domains</h2>
@@ -2035,7 +2087,7 @@
     <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Intelligence - finally here along with better tools</p>
     <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:48px; line-height:1.4; color:#5a6b67">• &nbsp;Energy - progress; efficiency is still an issue</p>
   </div>
-  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">58</p>
+  <p style="position:absolute; right:128px; bottom:64px; width:200px; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:24px; text-align:right; color:#5a6560">60</p>
 </section>
 </div></div>
 <div id="bar" role="toolbar" aria-label="Slide controls">

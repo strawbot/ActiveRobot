@@ -177,11 +177,12 @@ class Stats:
         return 1.0 if not L else 1.0 - sum(r["ok"] for r in L) / len(L)
 
 
-FOCUS = None     # --focus WORD: half of all prompts are this word (e.g. the wake name while it has few clips)
+FOCUS = []       # --focus WORD[,WORD..]: half of all prompts come from these words (e.g. the weak ones)
 
 
 def pick_word(stats, prev):
-    if FOCUS and prev != FOCUS and random.random() < 0.5: return FOCUS
+    f = [w for w in FOCUS if w != prev]
+    if f and random.random() < 0.5: return random.choice(f)
     ws = [(w, 1.0 + 3.0 * stats.weakness(w)) for w in WORDS if w != prev]
     return random.choices([w for w, _ in ws], [p for _, p in ws])[0]
 
@@ -488,7 +489,7 @@ def main():
     ap.add_argument("--strong", type=float, default=0.8, help="quiet: host probability of a command word at/above which a window is held out of the negatives")
     ap.add_argument("--strong-margin", type=int, default=30, help="quiet: board margin at/above which a window is held out")
     ap.add_argument("--measure", action="store_true", help="quiet: only count false triggers, learn and save nothing")
-    ap.add_argument("--focus", metavar="WORD", help="live: half of the prompts are this word (e.g. marvin while it has few clips)")
+    ap.add_argument("--focus", metavar="WORD", help="live: half of the prompts come from these words, comma separated (e.g. back,right,fast,play)")
     ap.add_argument("--no-board", dest="board", action="store_false")
     ap.add_argument("--min-peak", type=int, default=3500)
     ap.add_argument("--max-clips", type=int, default=0)
@@ -496,7 +497,7 @@ def main():
     args = ap.parse_args()
     random.seed(args.seed)
     global FOCUS
-    FOCUS = args.focus
+    FOCUS = [w for w in (args.focus or '').split(',') if w]
     model = args.model or next(p for p in [os.path.join(OUT_DIR, "voice_model_live.keras"), os.path.join(HERE, "voice_model.keras")]
                                if os.path.exists(p))
     print("[adapt] starting from", model, flush=True)
